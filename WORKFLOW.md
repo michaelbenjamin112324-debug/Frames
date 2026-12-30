@@ -180,6 +180,8 @@ Keep signs, brands and slogans invented. Study other games for what players like
 
 ### The first time
 
+If this folder already belongs to a repository (it has a hidden `.git` folder), do steps 1 to 3 and go on with "Every time after that".
+
 1. Install [GitHub Desktop](https://desktop.github.com). It brings Git and Git LFS with it. Sign in with your GitHub account.
 2. To keep your email address out of the history: on GitHub, **Settings > Emails > Keep my email addresses private**. Then in GitHub Desktop, **File > Options > Git**, choose the address that ends in `noreply.github.com`.
 3. **File > Add local repository**, and choose the folder that holds `Frames.uproject`.
@@ -202,7 +204,7 @@ One map or one fix per commit. Unreal files cannot be merged: if two people chan
 ### Before you make it public
 
 - **Your Windows folder name** is stored inside many texture files (`C:/Users/<name>/...`). Unreal writes it there on import. It is no password, but everyone could read it.
-- **`Config/DefaultEngine.ini`** holds a `SecurityToken` that Unreal made for sending files to Android devices. Frames does not use it. Delete the section `AndroidFileServerRuntimeSettings` first. Deleting it later does not remove it from the history.
+- **The Android token.** Unreal's AndroidFileServer plugin writes a `SecurityToken` into `Config/DefaultEngine.ini` at every start. It is switched off in `Frames.uproject` for that reason. If you ever switch it on, do not commit that section.
 - **A licence.** Without a LICENSE file others may look at your work but not use it. Decide what you want before you add one.
 - **Other people's work** in here may be shared as long as its licence files stay: the Quaternius guns (CC0), CrystalRecoil (MIT) and the fonts (OFL, Apache). `Content/Licences/Licences.txt` lists them.
 
