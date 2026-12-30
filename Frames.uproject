@@ -1,0 +1,10 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.9",
+	"Category": "",
+	"Description": "Movement shooter prototype",
+	"Modules": [ { "Name": "Frames", "Type": "Runtime", "LoadingPhase": "Default" } ],
+	"Plugins": [ { "Name": "CrystalRecoil", "Enabled": true },
+		{ "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "EditorScriptingUtilities", "Enabled": true, "TargetAllowList": [ "Editor" ] } ]
+}

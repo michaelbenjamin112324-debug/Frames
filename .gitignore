@@ -1,0 +1,28 @@
+# Made again by Unreal or the compiler
+Binaries/
+Intermediate/
+DerivedDataCache/
+Saved/
+.vs/
+.idea/
+*.sln
+*.VC.db
+*.pdb
+__pycache__/
+*.pyc
+
+# What BUILD AND OPEN.bat leaves behind
+build_log.txt
+build_errors.txt
+update.zip
+
+# The two mood pictures the look started from. Not ours to publish
+ArtSource/ArenaKit/References/
+
+# 100 MB of full-size pictures. Small copies are in Docs
+ArtSource/ArenaKit/Screenshots/
+
+# Private notes and keys, should there ever be any
+.env
+*.pem
+*.key

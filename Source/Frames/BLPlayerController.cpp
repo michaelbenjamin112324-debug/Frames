@@ -1,0 +1,261 @@
+#include "BLPlayerController.h"
+#include "BLBot.h"
+#include "BLCharacter.h"
+#include "BLClassMenu.h"
+#include "BLLoadouts.h"
+#include "BLMaps.h"
+#include "BLMenu.h"
+#include "BLPages.h"
+#include "BLProgress.h"
+#include "BLSounds.h"
+#include "BLStage.h"
+#include "Components/InputComponent.h"
+#include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "TimerManager.h"
+#include "UnrealClient.h"
+
+static TAutoConsoleVariable<int32> CVarMapTest(TEXT("bl.MapTest"), 0, TEXT("Test with bl.AutoStart 1: photographs the Maps page, then plays a while on every map in turn"));
+
+void ABLPlayerController::BeginPlay()
+{
+	Super::BeginPlay();
+	// Tuned for a card like the RTX 3060 at 1080p. Screen percentage is the first thing to change.
+	for (const TCHAR* Setting : { TEXT("sg.GlobalIlluminationQuality 2"), TEXT("sg.ReflectionQuality 2"), TEXT("sg.ShadowQuality 2"), TEXT("r.ScreenPercentage 75") })
+	{
+		ConsoleCommand(Setting, false);
+	}
+	OpenMenu(true);
+	if (CVarMapTest.GetValueOnGameThread() != 0) { MapTest(); }
+}
+
+void ABLPlayerController::EndPlay(const EEndPlayReason::Type Reason)
+{
+	RemoveMenuWidget();
+	Super::EndPlay(Reason);
+}
+
+void ABLPlayerController::SetupInputComponent()
+{
+	Super::SetupInputComponent();
+	InputComponent->BindAction("PauseMenu", IE_Pressed, this, &ABLPlayerController::PausePressed);
+	InputComponent->BindAction("Scoreboard", IE_Pressed, this, &ABLPlayerController::ScoreboardPressed);
+	InputComponent->BindAction("Scoreboard", IE_Released, this, &ABLPlayerController::ScoreboardReleased);
+}
+
+ABLCharacter* ABLPlayerController::GetFighter() const
+{
+	return Cast<ABLCharacter>(GetPawn());
+}
+
+void ABLPlayerController::PausePressed()
+{
+	if (bMatchRunning && !IsMenuOpen())
+	{
+		OpenMenu(false);
+	}
+}
+
+void ABLPlayerController::StartMatch()
+{
+	if (ABLCharacter* Fighter = GetFighter())
+	{
+		Fighter->ResetForMatch();
+	}
+	for (TActorIterator<ABLBot> It(GetWorld()); It; ++It)
+	{
+		It->ResetForMatch();
+	}
+	bMatchRunning = true;
+	bOver = false;
+	MatchTime = 0.f;
+	const UBLLoadouts* Data = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBLLoadouts>() : nullptr;
+	if (UBLProgress* Progress = UBLProgress::Get(this); Progress && Data && BLWeapons::Cost(Data->Get(Data->GetSelected())) == BLWeapons::Points) { Progress->Add(EBLCount::Builds); }
+	CloseMenu();
+}
+
+void ABLPlayerController::ResumeMatch()
+{
+	if (bMatchRunning && !bOver)
+	{
+		CloseMenu();
+	}
+}
+
+void ABLPlayerController::EndMatch()
+{
+	bMatchRunning = false;
+	bOver = false;
+	if (UBLProgress* Progress = UBLProgress::Get(this)) { Progress->Save(); }
+	bHasLastMatch = true; // the main menu shows the result
+	OpenMenu(true);
+}
+
+void ABLPlayerController::GetSides(int32& OutOurs, int32& OutTheirs) const
+{
+	const ABLCharacter* Fighter = GetFighter();
+	OutOurs = Fighter ? Fighter->GetStats().Kills : 0;
+	OutTheirs = 0;
+	for (TActorIterator<ABLBot> It(GetWorld()); It; ++It) { (It->bAlly ? OutOurs : OutTheirs) += It->Kills; }
+}
+
+void ABLPlayerController::PlayerTick(float DeltaTime)
+{
+	Super::PlayerTick(DeltaTime);
+	if (!bMatchRunning || bOver || IsMenuOpen()) { return; }
+	MatchTime += DeltaTime;
+	int32 Ours = 0, Theirs = 0;
+	GetSides(Ours, Theirs);
+	if (Ours < KillLimit && Theirs < KillLimit && MatchTime < TimeLimit) { return; }
+	bOver = true;
+	if (UBLProgress* Progress = UBLProgress::Get(this))
+	{
+		Progress->Add(EBLCount::Games);
+		if (Ours > Theirs) { Progress->Add(EBLCount::Wins); }
+		Progress->Save();
+	}
+	UBLSounds::Play(this, Ours > Theirs ? TEXT("Win") : TEXT("Lose"), 0.6f);
+	OpenMenu(false);
+}
+
+void ABLPlayerController::OpenPage(int32 Page)
+{
+	const TSharedRef<SBLPages> Pages = SNew(SBLPages).Owner(this).Page(Page);
+	ShowWidget(Pages, Pages->GetFirstButton(), !bMainOpen);
+}
+
+void ABLPlayerController::OpenEmblems() { OpenPage(0); }
+void ABLPlayerController::OpenControls() { OpenPage(1); }
+void ABLPlayerController::OpenSettings() { OpenPage(2); }
+void ABLPlayerController::OpenLicences() { OpenPage(3); }
+void ABLPlayerController::OpenMaps() { OpenPage(4); }
+
+void ABLPlayerController::GoToMap(int32 Index)
+{
+	if (bMatchRunning || !BLMaps::All().IsValidIndex(Index)) { return; }
+	if (Index == BLMaps::Current(GetWorld())) { ClosePage(); return; } // already here
+	if (UBLProgress* Progress = UBLProgress::Get(this)) { Progress->Save(); }
+	UGameplayStatics::OpenLevel(this, FName(BLMaps::All()[Index].Path)); // from the next frame on
+}
+
+void ABLPlayerController::MapTest()
+{
+	static int32 Visits = 0;
+	const int32 Here = BLMaps::Current(GetWorld());
+	UE_LOG(LogTemp, Display, TEXT("BOTLOG map test visit %d: %s"), ++Visits, Here == INDEX_NONE ? TEXT("not on the list") : BLMaps::All()[Here].Name);
+	FTimerHandle Page, Next;
+	GetWorldTimerManager().SetTimer(Page, FTimerDelegate::CreateWeakLambda(this, [this]
+	{
+		OpenMaps();
+		FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("ak_maps_%d"), Visits), true, false);
+	}), 1.f, false);
+	GetWorldTimerManager().SetTimer(Next, FTimerDelegate::CreateWeakLambda(this, [this, Here]
+	{
+		int32 Bots = 0;
+		for (TActorIterator<ABLBot> It(GetWorld()); It; ++It) { ++Bots; }
+		UE_LOG(LogTemp, Display, TEXT("BOTLOG map test leaving: match %d bots %d"), bMatchRunning ? 1 : 0, Bots);
+		if (Visits > BLMaps::All().Num() + 1) { UE_LOG(LogTemp, Display, TEXT("BOTLOG map test done")); return; }
+		if (bMatchRunning) { EndMatch(); }
+		GoToMap((Here + 1) % BLMaps::All().Num());
+	}), 9.f, false);
+}
+
+void ABLPlayerController::ClosePage() { OpenMenu(bMainOpen); }
+
+void ABLPlayerController::QuitToDesktop()
+{
+	UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+}
+
+void ABLPlayerController::OpenMenu(bool bMainMenu)
+{
+	const TSharedRef<SBLMenu> NewMenu = SNew(SBLMenu).Owner(this).MainMenu(bMainMenu);
+	bMainOpen = bMainMenu;
+	ShowWidget(NewMenu, NewMenu->GetFirstButton(), !bMainMenu);
+	if (bMainMenu && Stage()) { Stage()->Show(ABLStage::EShow::Squad); }
+}
+
+void ABLPlayerController::OpenClasses()
+{
+	if (bMatchRunning) { return; } // one class per match
+	const TSharedRef<SBLClassMenu> Classes = SNew(SBLClassMenu).Owner(this);
+	ShowWidget(Classes, Classes->GetFirstButton(), false);
+	if (Stage()) { Stage()->WeaponSlot = 0; Stage()->Show(ABLStage::EShow::Class); }
+}
+
+void ABLPlayerController::CloseClasses()
+{
+	OpenMenu(true); // the class screen only exists before a match
+}
+
+ABLStage* ABLPlayerController::Stage()
+{
+	// Open ground behind the friendly side, looking down the yard
+	if (!MenuStage) { MenuStage = GetWorld()->SpawnActor<ABLStage>(FVector(-3600, -450, 106), FRotator(0.f, 4.f, 0.f)); }
+	return MenuStage;
+}
+
+void ABLPlayerController::PreviewWeapon(int32 Slot)
+{
+	if (Stage()) { Stage()->WeaponSlot = Slot; }
+}
+
+void ABLPlayerController::ShowWidget(const TSharedRef<SWidget>& Widget, const TSharedPtr<SWidget>& Focus, bool bFreeze)
+{
+	RemoveMenuWidget();
+	bScoreboardHeld = false;
+	if (ABLCharacter* Fighter = GetFighter())
+	{
+		Fighter->ReleaseAllInput(); // no stuck keys when the match continues
+	}
+	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
+	if (!Viewport)
+	{
+		return;
+	}
+	Menu = Widget;
+	Viewport->AddViewportWidgetContent(Widget, 10);
+
+	FInputModeUIOnly Mode;
+	Mode.SetWidgetToFocus(Focus);
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	SetInputMode(Mode);
+	SetShowMouseCursor(true);
+	SetPause(bFreeze);
+	if (!bFreeze)
+	{
+		if (ABLCharacter* Fighter = GetFighter()) { Fighter->SetActorHiddenInGame(true); }
+		if (Stage()) { SetViewTarget(Stage()); }
+	}
+}
+
+void ABLPlayerController::CloseMenu()
+{
+	RemoveMenuWidget();
+	SetInputMode(FInputModeGameOnly());
+	SetShowMouseCursor(false);
+	SetPause(false);
+	if (MenuStage) { MenuStage->Show(ABLStage::EShow::Nothing); }
+	if (ABLCharacter* Fighter = GetFighter())
+	{
+		Fighter->SetActorHiddenInGame(false);
+		SetViewTarget(Fighter);
+	}
+}
+
+void ABLPlayerController::RemoveMenuWidget()
+{
+	if (Menu.IsValid())
+	{
+		if (UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
+		{
+			Viewport->RemoveViewportWidgetContent(Menu.ToSharedRef());
+		}
+		Menu.Reset();
+	}
+}

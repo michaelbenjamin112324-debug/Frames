@@ -1,0 +1,64 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "BLLook.h"
+#include "Components/SceneComponent.h"
+#include "BLBody.generated.h"
+
+class UMaterialInstanceDynamic;
+
+enum class EBLBone : uint8 { Hips, Chest, Head, ArmR, ForeR, ArmL, ForeL, LegR, ShinR, FootR, LegL, ShinL, FootL, Gun, Num };
+
+/** What the walk needs to know. */
+struct FBLStance
+{
+	float Speed = 0.f;  // m/s
+	float Way = 0.f;    // direction of travel relative to the facing, radians
+	float Stride = 0.f; // metres walked so far
+	float Aim = 0.f;    // up or down, radians
+	float Time = 0.f;
+	bool bGround = false; // stands on real ground: plants the feet on it
+};
+
+/**
+ * The armoured soldier: rigid plates on fourteen joints, moved by code. No skeletal mesh or animation assets.
+ * Put it between the feet, facing +X.
+ */
+UCLASS()
+class FRAMES_API UBLBody : public USceneComponent
+{
+	GENERATED_BODY()
+
+public:
+	/** Class 0 to 2 picks the silhouette. False when the models have not been imported. */
+	bool Build(const FBLUniform& InUniform, int32 InKit);
+	void Pose(const FBLStance& Stance);
+	/** A blow from a bullet or a blast, in radians per second along the way it goes. The upper body gives and swings back. */
+	void Hit(const FVector& Blow);
+	/** Takes over the exact pose and place of another body. */
+	void CopyPose(const UBLBody* Other);
+	/** 0 whole, 1 burnt away. */
+	void SetGone(float Value);
+
+	USceneComponent* Joint(EBLBone Bone) const { return Joints[static_cast<int32>(Bone)]; }
+	const FBLUniform& GetUniform() const { return Uniform; }
+	int32 GetKit() const { return Kit; }
+	static int32 ParentOf(int32 Bone);
+
+private:
+	void Turn(EBLBone Bone, double X, double Y, double Z);
+	void Swing(float DeltaSeconds);
+	/** Inverse kinematics: finds the ground under each foot, bends hip and knee to reach it, tilts the sole. */
+	void Plant(float DeltaSeconds, bool bGround);
+
+	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Joints;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;
+	FBLUniform Uniform;
+	int32 Kit = 0;
+	float Gone = 0.f;
+
+	FVector Jolt = FVector::ZeroVector, JoltSpeed = FVector::ZeroVector; // relative to the facing: X forwards, Y right
+	double Rise[2] = {};     // ground under the right and left foot, against the floor he stands on
+	FVector Slope[2] = { FVector::UpVector, FVector::UpVector };
+	double Sink = 0.0;       // the hips come down until the lower foot reaches
+};

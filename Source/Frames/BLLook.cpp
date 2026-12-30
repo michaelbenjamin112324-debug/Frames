@@ -1,0 +1,191 @@
+#include "BLLook.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
+#include "Engine/Texture.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/PackageName.h"
+
+#include "BLModels.inl"
+
+namespace
+{
+	template <typename T>
+	T* LoadLook(const TCHAR* Name)
+	{
+		const FString Package = FString::Printf(TEXT("/Game/Look/%s"), Name);
+		if (!FPackageName::DoesPackageExist(Package))
+		{
+			return nullptr;
+		}
+		return LoadObject<T>(nullptr, *FString::Printf(TEXT("%s.%s"), *Package, Name));
+	}
+
+	void PaintPlain(UStaticMeshComponent* Part, const FLinearColor& Color)
+	{
+		UMaterialInterface* Basic = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+		if (UMaterialInstanceDynamic* Mat = Part->CreateDynamicMaterialInstance(0, Basic))
+		{
+			Mat->SetVectorParameterValue(TEXT("Color"), Color);
+		}
+	}
+}
+
+void BLLook::Paint(UStaticMeshComponent* Part, const FLinearColor& Color, EBLSurface Surface, float Wear)
+{
+	if (Surface == EBLSurface::Glow)
+	{
+		Glow(Part, Color, Wear);
+		return;
+	}
+	UMaterialInterface* Material = LoadLook<UMaterialInterface>(TEXT("M_Surface"));
+	UMaterialInstanceDynamic* Mat = Material ? Part->CreateDynamicMaterialInstance(0, Material) : nullptr;
+	if (!Mat)
+	{
+		PaintPlain(Part, Color);
+		return;
+	}
+
+	const FVector Half = Part->GetRelativeScale3D().GetAbs() * 50.0;
+	const bool bConcrete = Surface == EBLSurface::Concrete;
+	const bool bSteel = Surface == EBLSurface::Steel;
+	float Tile = bConcrete ? 400.f : bSteel ? 200.f : 560.f;
+	if (Half.GetMax() < 60.0) { Tile = 90.f; }                 // guns and gear
+	else if (Half.GetMin() > 340.0 && Half.Z > 800.0) { Tile = 2600.f; } // skyline
+
+	const TCHAR* Set = bConcrete ? TEXT("Concrete") : bSteel ? TEXT("Steel") : TEXT("Panel");
+	if (UTexture* Detail = LoadLook<UTexture>(*FString::Printf(TEXT("T_%s_C"), Set))) { Mat->SetTextureParameterValue(TEXT("TexC"), Detail); }
+	if (UTexture* Relief = LoadLook<UTexture>(*FString::Printf(TEXT("T_%s_M"), Set))) { Mat->SetTextureParameterValue(TEXT("TexM"), Relief); }
+
+	Mat->SetVectorParameterValue(TEXT("Color"), Color);
+	Mat->SetVectorParameterValue(TEXT("HalfSize"), FLinearColor(Half.X, Half.Y, Half.Z));
+	Mat->SetVectorParameterValue(TEXT("WornColor"), bConcrete ? Color * 1.5f : FLinearColor(0.30f, 0.29f, 0.28f));
+	Mat->SetScalarParameterValue(TEXT("Tile"), Tile);
+	Mat->SetScalarParameterValue(TEXT("Wear"), Wear);
+	Mat->SetScalarParameterValue(TEXT("WornMetal"), bConcrete ? 0.f : 1.f);
+	Mat->SetScalarParameterValue(TEXT("Metal"), bConcrete ? 0.f : bSteel ? 0.75f : 0.1f);
+	Mat->SetScalarParameterValue(TEXT("Rough"), 1.f);
+}
+
+void BLLook::Glow(UStaticMeshComponent* Part, const FLinearColor& Color, float Strength)
+{
+	Part->SetCastShadow(false);
+	UMaterialInterface* Material = LoadLook<UMaterialInterface>(TEXT("M_Glow"));
+	UMaterialInstanceDynamic* Mat = Material ? Part->CreateDynamicMaterialInstance(0, Material) : nullptr;
+	if (!Mat)
+	{
+		PaintPlain(Part, Color);
+		return;
+	}
+	Mat->SetVectorParameterValue(TEXT("Color"), Color);
+	Mat->SetScalarParameterValue(TEXT("Strength"), Strength);
+}
+
+void BLLook::PaintModel(UStaticMeshComponent* Part, const FLinearColor& Main)
+{
+	UMaterialInterface* Material = LoadLook<UMaterialInterface>(TEXT("M_Gun"));
+	if (!Material)
+	{
+		return; // keeps the materials that came with the model
+	}
+	const TArray<FName> Slots = Part->GetMaterialSlotNames();
+	for (int32 Index = 0; Index < Slots.Num(); ++Index)
+	{
+		const FString Slot = Slots[Index].ToString();
+		UMaterialInstanceDynamic* Mat = Part->CreateDynamicMaterialInstance(Index, Material);
+		if (!Mat) { continue; }
+		const bool bMain = Slot.Contains(TEXT("Main")), bLight = Slot.Contains(TEXT("White")), bMid = Slot.Contains(TEXT("Grey")), bGlass = Slot.Contains(TEXT("Glass"));
+		Mat->SetVectorParameterValue(TEXT("Color"), bMain ? Main * 0.75f : bLight ? FLinearColor(0.26f, 0.26f, 0.245f) : bMid ? FLinearColor(0.085f, 0.09f, 0.10f) : bGlass ? FLinearColor(0.02f, 0.06f, 0.09f) : FLinearColor(0.02f, 0.021f, 0.024f));
+		Mat->SetScalarParameterValue(TEXT("Metal"), bMain ? 0.1f : bLight ? 0.25f : 0.65f);
+		Mat->SetScalarParameterValue(TEXT("Rough"), bGlass ? 0.08f : bLight ? 0.55f : 0.42f);
+	}
+}
+
+// ---------------------------------------------------------------- soldiers, hands, scenery
+
+FBLUniform FBLUniform::Friend()
+{
+	FBLUniform Out;
+	Out.Paint = FLinearColor(0.02f, 0.24f, 0.30f);
+	Out.Shell = FLinearColor(0.34f, 0.36f, 0.37f);
+	Out.Glow = FLinearColor(0.7f, 4.6f, 6.4f);
+	return Out;
+}
+
+FBLUniform FBLUniform::ForClass(int32 Index)
+{
+	FBLUniform Out;
+	switch (Index)
+	{
+	case 0: Out.Paint = FLinearColor(0.62f, 0.15f, 0.015f); Out.Shell = FLinearColor(0.38f, 0.36f, 0.33f);   Out.Glow = FLinearColor(5.f, 1.4f, 0.15f);  break;
+	case 1: Out.Paint = FLinearColor(0.012f, 0.30f, 0.37f); Out.Shell = FLinearColor(0.10f, 0.115f, 0.13f);  Out.Glow = FLinearColor(0.1f, 3.25f, 3.75f); break;
+	default: Out.Paint = FLinearColor(0.17f, 0.24f, 0.05f); Out.Shell = FLinearColor(0.20f, 0.195f, 0.165f); Out.Glow = FLinearColor(2.75f, 4.25f, 0.5f); break;
+	}
+	return Out;
+}
+
+UMaterialInterface* BLLook::FindMaterial(const TCHAR* Name) { return LoadLook<UMaterialInterface>(Name); }
+UTexture2D* BLLook::FindTexture(const FString& Name) { return LoadLook<UTexture2D>(*Name); }
+UStaticMesh* BLLook::FindMesh(const FString& Name) { return LoadLook<UStaticMesh>(*Name); }
+TArrayView<const FBLBodyPart> BLLook::BodyParts() { return MakeArrayView(GBodyParts); }
+const FVector& BLLook::BoneRest(int32 Bone) { return GBoneRest[Bone]; }
+
+const FBLModelFit* BLLook::FindFit(const TCHAR* Name)
+{
+	for (const FBLModelFit& Fit : GModelFits)
+	{
+		if (FCString::Strcmp(Fit.Name, Name) == 0) { return &Fit; }
+	}
+	return nullptr;
+}
+
+bool BLLook::Place(UStaticMeshComponent* Part, const TCHAR* Name, const float (&Low)[3], const float (&Size)[3])
+{
+	UStaticMesh* Mesh = FindMesh(Name);
+	if (!Mesh) { return false; }
+	Part->SetStaticMesh(Mesh);
+	const FBox Box = Mesh->GetBoundingBox();
+	const FVector Want(Size[0], Size[1], Size[2]), Got = Box.GetSize();
+	const double Scale = Want.GetMax() / FMath::Max(0.001, Got.GetMax());
+	Part->SetRelativeScale3D(FVector(Scale));
+	Part->SetRelativeLocation(FVector(Low[0], Low[1], Low[2]) + Want * 0.5 - Box.GetCenter() * Scale);
+	return true;
+}
+
+bool BLLook::PlaceModel(UStaticMeshComponent* Part, const TCHAR* Name)
+{
+	const FBLModelFit* Fit = FindFit(Name);
+	return Fit && Place(Part, Name, Fit->Low, Fit->Size);
+}
+
+TArray<UMaterialInstanceDynamic*> BLLook::PaintArmor(UStaticMeshComponent* Part, const FBLUniform& Uniform, float RimPower)
+{
+	TArray<UMaterialInstanceDynamic*> Made;
+	UMaterialInterface* Material = FindMaterial(TEXT("M_Armor"));
+	if (!Material) { return Made; } // keeps the grey it came with
+	const TArray<FName> Slots = Part->GetMaterialSlotNames();
+	for (int32 Index = 0; Index < Slots.Num(); ++Index)
+	{
+		UMaterialInstanceDynamic* Mat = Part->CreateDynamicMaterialInstance(Index, Material);
+		if (!Mat) { continue; }
+		const FString Slot = Slots[Index].ToString();
+		FLinearColor Color(0.028f, 0.031f, 0.036f); // Dark
+		float Metal = 0.55f, Rough = 0.45f, Self = 0.f;
+		if (Slot.Contains(TEXT("Armor")))       { Color = Uniform.Paint; Metal = 0.3f; Rough = 0.46f; }
+		else if (Slot.Contains(TEXT("Shell")))  { Color = Uniform.Shell; Metal = 0.2f; Rough = 0.52f; }
+		else if (Slot.Contains(TEXT("Fabric"))) { Color = Uniform.Paint * 0.42f; Metal = 0.f; Rough = 0.98f; }
+		else if (Slot.Contains(TEXT("Cloth")))  { Color = FLinearColor(0.045f, 0.047f, 0.05f); Metal = 0.f; Rough = 0.95f; }
+		else if (Slot.Contains(TEXT("Metal")))  { Color = FLinearColor(0.28f, 0.28f, 0.29f); Metal = 0.95f; Rough = 0.32f; }
+		else if (Slot.Contains(TEXT("Stone")))  { Color = FLinearColor(0.32f, 0.29f, 0.27f); Metal = 0.f; Rough = 0.9f; }
+		else if (Slot.Contains(TEXT("Glow")))   { Color = Uniform.Glow; Metal = 0.f; Rough = 0.8f; Self = 1.f; }
+		Mat->SetVectorParameterValue(TEXT("Color"), Color);
+		Mat->SetVectorParameterValue(TEXT("Hot"), Uniform.Glow);
+		Mat->SetScalarParameterValue(TEXT("Metal"), Metal);
+		Mat->SetScalarParameterValue(TEXT("Rough"), Rough);
+		Mat->SetScalarParameterValue(TEXT("Self"), Self);
+		Mat->SetScalarParameterValue(TEXT("RimPower"), Self > 0.f ? 0.f : RimPower);
+		Made.Add(Mat);
+	}
+	return Made;
+}

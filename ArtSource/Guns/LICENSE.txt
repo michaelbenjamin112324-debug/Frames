@@ -1,0 +1,6 @@
+Sci-Fi Modular Gun Pack by Quaternius, CC0 1.0 (public domain, credit not required).
+https://quaternius.com/packs/scifimodularguns.html
+https://creativecommons.org/publicdomain/zero/1.0/
+Downloaded from the mirror github.com/trebeljahr/quaternius-showcase, commit e47a86cdc6a7c57ea8c8e515602953da2e24c50e.
+Changed: resized, moved, renamed (see prepare_guns.py). AR_4 = AR, Pistol_3 = Shotgun, SMG_2 = SMG, Sniper_2 = Sniper,
+Sniper_1 = DMR, SMG_1 = Compact, Pistol_1 = Pistol, Scope_1 = Scope2x, Scope_2 = Scope4x.

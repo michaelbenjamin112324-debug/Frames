@@ -1,0 +1,89 @@
+# One door to every step of the map workflow. See WORKFLOW.md.
+#   Tools\frames compile            build the C++ code
+#   Tools\frames new   MyMap        start a new map script from Low Tide
+#   Tools\frames build MyMap        build the map from its script (the old map file is kept in Saved\MapBackups)
+#   Tools\frames check MyMap        measure routes, spawns and sight lines
+#   Tools\frames play  MyMap [-East] a short match without a window: crashes, frame rate, two pictures
+#   Tools\frames tour               every map on the Maps page in one session
+#   Tools\frames open  MyMap        play it yourself
+# Unreal is looked for in the usual places. Set UE_ROOT to its folder if it is somewhere else.
+param([Parameter(Mandatory)][ValidateSet('compile','new','build','check','play','tour','open')][string]$Do, [string]$Map, [switch]$East, [int]$Seconds = 35)
+$Game = Split-Path $PSScriptRoot; $Project = "$Game\Frames.uproject"; $Kit = "$Game\ArtSource\ArenaKit"; $Logs = "$Game\Saved\Workflow"
+New-Item -ItemType Directory -Force $Logs | Out-Null
+function Stop-Here($Text) { Write-Host $Text -ForegroundColor Red; exit 1 }
+
+$Engine = @($env:UE_ROOT) + (5.9, 5.8 | ForEach-Object { "$env:USERPROFILE\Epic Games\UE_$_"; "$env:ProgramFiles\Epic Games\UE_$_" }) | Where-Object { $_ -and (Test-Path "$_\Engine\Build\BatchFiles\Build.bat") } | Select-Object -First 1
+if (-not $Engine -and $Do -ne 'new') { Stop-Here 'Could not find Unreal 5.9 or 5.8. Set UE_ROOT to its folder.' }
+$Editor = "$Engine\Engine\Binaries\Win64\UnrealEditor.exe"
+if ($Do -ne 'new' -and (Get-Process UnrealEditor -ErrorAction SilentlyContinue)) { Stop-Here 'Unreal is open. Save your work, close it, then run this again.' }
+
+# LowTide -> L_LowTide -> build_map_low_tide.py
+if ($Do -in 'new', 'build', 'check', 'play', 'open') {
+    if ($Map -notmatch '^(L_)?[A-Z][A-Za-z0-9]*$') { Stop-Here 'Give the map a name like LowTide: letters and digits, starting with a capital.' }
+    $Short = $Map -creplace '^L_', ''; $Level = "L_$Short"; $File = "$Game\Content\ArenaKit\Maps\$Level.umap"
+    $Script = if ($Short -eq 'DeadAir') { "$Kit\build_level.py" } else { "$Kit\build_map_$(($Short -creplace '(?<=[a-z0-9])(?=[A-Z])', '_').ToLower()).py" }
+    if ($Do -in 'check', 'play', 'open' -and -not (Test-Path $File)) { Stop-Here "There is no $Level yet. Build it first." }
+}
+
+function Invoke-InUnreal([string]$Python, [int]$Limit) {
+    $out = "$Logs\$Do-$Level.txt"; Remove-Item $out -ErrorAction SilentlyContinue
+    $env:FRAMES_SCRIPT = $Python; $env:FRAMES_OUT = $out; $env:FRAMES_MAP = $Level; $env:FRAMES_LOAD = if ($Do -eq 'check') { "/Game/ArenaKit/Maps/$Level" } else { '' }; $env:UE_PYTHONPATH = $PSScriptRoot  # by name: Unreal cuts a script path at a space
+    $p = Start-Process $Editor -ArgumentList "`"$Project`" -RenderOffscreen -unattended -nosplash -nosound `"-ExecCmds=py import run_in_unreal`" `"-abslog=$Logs\$Do-$Level.log`"" -PassThru
+    $w = [Diagnostics.Stopwatch]::StartNew()
+    while (-not $p.HasExited -and -not (Test-Path $out) -and $w.Elapsed.TotalSeconds -lt $Limit) { Start-Sleep -Milliseconds 500 }
+    if (-not $p.WaitForExit(20000)) { Stop-Process -Id $p.Id -Force -Confirm:$false }
+    if (-not (Test-Path $out)) { Stop-Here "No answer from Unreal. See $Logs\$Do-$Level.log" }
+    Get-Content $out -Encoding UTF8
+    if ((Get-Content $out -Tail 1) -ne 'DONE') { Stop-Here "The script failed. See above." }
+}
+
+function Start-Match([string]$Level, [string]$Vars, [string]$Until, [int]$Limit) {
+    $name = if ($Level) { $Level } else { 'all' }; $log = "$Logs\$Do-$name.log"; Remove-Item $log -ErrorAction SilentlyContinue
+    $where = if ($Level) { "/Game/ArenaKit/Maps/$Level" } else { '' }
+    $p = Start-Process $Editor -ArgumentList "`"$Project`" $where -game -RenderOffscreen -unattended -nosplash -nosound -ResX=1920 -ResY=1080 -ForceRes `"-dpcvars=bl.AutoStart=1,$Vars`" `"-abslog=$log`"" -PassThru
+    $w = [Diagnostics.Stopwatch]::StartNew(); $seen = $null; $done = $false
+    while (-not $p.HasExited -and $w.Elapsed.TotalSeconds -lt $Limit -and -not $done) {
+        Start-Sleep -Milliseconds 500
+        if ($Until) { $done = (Test-Path $log) -and (Select-String $log -Pattern $Until -Quiet) }
+        elseif ($seen) { $done = ($w.Elapsed.TotalSeconds - $seen) -ge $Seconds }
+        elseif ((Test-Path $log) -and (Select-String $log -Pattern 'BOTLOG fps' -Quiet)) { $seen = $w.Elapsed.TotalSeconds }
+    }
+    $crashed = $p.HasExited; if (-not $crashed) { Stop-Process -Id $p.Id -Force -Confirm:$false }
+    Start-Sleep 1; $fps = Select-String $log -Pattern 'BOTLOG fps (\d+)' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+    Select-String $log -Pattern 'BOTLOG map test|Fatal error|Ensure condition' | ForEach-Object { $_.Line -replace '^(\[.*?\])+', '' } | ForEach-Object { $_.Substring(0, [Math]::Min(150, $_.Length)) }
+    "crashed: $crashed   finished: $done   frames per second: $($fps -join ' ')"
+    if ($crashed -or -not $done) { Stop-Here "Something went wrong. See $log" }
+}
+
+# Automatic matches count as matches. The player's career is put back afterwards
+function Invoke-WithoutSaving([scriptblock]$Run) {
+    $save = "$Game\Saved\SaveGames"; $keep = "$Logs\career"; $had = Test-Path $save
+    Remove-Item $keep -Recurse -ErrorAction SilentlyContinue; if ($had) { Copy-Item $save $keep -Recurse }
+    try { & $Run } finally { if ($had) { Copy-Item "$keep\*" $save -Force } else { Remove-Item "$save\Frames*.sav" -ErrorAction SilentlyContinue } }
+}
+
+switch ($Do) {
+    'compile' {
+        & "$Engine\Engine\Build\BatchFiles\Build.bat" FramesEditor Win64 Development "-Project=$Project" -WaitMutex > "$Logs\compile.log"
+        if ($LASTEXITCODE) { Select-String "$Logs\compile.log" -Pattern 'error' | Select-Object -First 15 | ForEach-Object Line; Stop-Here 'The build failed.' }
+        'The code is built.'
+    }
+    'new' {
+        if ((Test-Path $Script) -or (Test-Path $File)) { Stop-Here "$Level already exists. Choose another name." }
+        $text = [IO.File]::ReadAllText("$Kit\build_map_low_tide.py").Replace('L_LowTide', $Level).Replace('LOW TIDE', $Short.ToUpper())
+        [IO.File]::WriteAllText($Script, $text, (New-Object Text.UTF8Encoding $false))
+        "Made $Script. Change it, then: Tools\frames build $Short"
+    }
+    'build' {
+        if (-not (Test-Path $Script)) { Stop-Here "There is no $Script. Start one with: Tools\frames new $Short" }
+        if (Test-Path $File) { New-Item -ItemType Directory -Force "$Game\Saved\MapBackups" | Out-Null; $copy = "$Game\Saved\MapBackups\$Level $(Get-Date -Format 'yyyy-MM-dd HH-mm-ss').umap"; Copy-Item $File $copy; "The map as it was: $copy" }
+        Invoke-InUnreal $Script 300
+    }
+    'check' { Invoke-InUnreal "$PSScriptRoot\check_map.py" 300 }
+    'play' {
+        Invoke-WithoutSaving { Start-Match $Level "bl.Side=$([int]$East.IsPresent)" '' 240 }
+        "Pictures: $Game\Saved\Screenshots\WindowsEditor\ak_menu.png and ak_match.png"
+    }
+    'tour' { Invoke-WithoutSaving { Start-Match '' 'bl.MapTest=1' 'map test done' 300 } }
+    'open' { Start-Process $Editor -ArgumentList "`"$Project`" /Game/ArenaKit/Maps/$Level -game -windowed -ResX=1600 -ResY=900"; "Opening $Level." }
+}

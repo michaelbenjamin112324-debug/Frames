@@ -1,0 +1,1690 @@
+{
+ "SM_AK_Floor_400x400": {
+  "slots": [
+   "Surface"
+  ],
+  "tris": 188,
+  "min": [
+   -200.0,
+   -200.0,
+   -40.0
+  ],
+  "max": [
+   200.0,
+   200.0,
+   0.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Floor_200x400": {
+  "slots": [
+   "Surface"
+  ],
+  "tris": 100,
+  "min": [
+   -100.0,
+   -200.0,
+   -40.0
+  ],
+  "max": [
+   100.0,
+   200.0,
+   0.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Floor_200x200": {
+  "slots": [
+   "Surface"
+  ],
+  "tris": 56,
+  "min": [
+   -100.0,
+   -100.0,
+   -40.0
+  ],
+  "max": [
+   100.0,
+   100.0,
+   0.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Floor_800x800": {
+  "slots": [
+   "Surface"
+  ],
+  "tris": 716,
+  "min": [
+   -400.0,
+   -400.0,
+   -40.0
+  ],
+  "max": [
+   400.0,
+   400.0,
+   0.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Catwalk_400x400": {
+  "slots": [
+   "Accent",
+   "Trim"
+  ],
+  "tris": 472,
+  "min": [
+   -200.0,
+   -200.0,
+   -24.0
+  ],
+  "max": [
+   200.0,
+   200.0,
+   0.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Block_400x400x400": {
+  "slots": [
+   "Surface",
+   "Trim"
+  ],
+  "tris": 308,
+  "min": [
+   -201.0,
+   -201.0,
+   0.0
+  ],
+  "max": [
+   201.0,
+   201.0,
+   400.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Block_400x400x200": {
+  "slots": [
+   "Surface",
+   "Trim"
+  ],
+  "tris": 308,
+  "min": [
+   -201.0,
+   -201.0,
+   0.0
+  ],
+  "max": [
+   201.0,
+   201.0,
+   200.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Wall_400x400": {
+  "slots": [
+   "Surface",
+   "Trim"
+  ],
+  "tris": 308,
+  "min": [
+   -200.0,
+   -20.5,
+   0.0
+  ],
+  "max": [
+   200.0,
+   20.5,
+   398.5
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Wall_200x400": {
+  "slots": [
+   "Surface",
+   "Trim"
+  ],
+  "tris": 220,
+  "min": [
+   -100.0,
+   -20.5,
+   0.0
+  ],
+  "max": [
+   100.0,
+   20.5,
+   398.5
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Wall_400x200": {
+  "slots": [
+   "Surface",
+   "Trim"
+  ],
+  "tris": 308,
+  "min": [
+   -200.0,
+   -20.5,
+   0.0
+  ],
+  "max": [
+   200.0,
+   20.5,
+   198.5
+  ],
+  "hulls": 1
+ },
+ "SM_AK_WallDoor_400x400": {
+  "slots": [
+   "Surface",
+   "Accent",
+   "Glow"
+  ],
+  "tris": 616,
+  "min": [
+   -200.0,
+   -27.0,
+   0.0
+  ],
+  "max": [
+   200.0,
+   27.0,
+   398.5
+  ],
+  "hulls": 3
+ },
+ "SM_AK_WallWindow_400x400": {
+  "slots": [
+   "Surface",
+   "Accent",
+   "Trim"
+  ],
+  "tris": 880,
+  "min": [
+   -200.0,
+   -27.0,
+   0.0
+  ],
+  "max": [
+   200.0,
+   27.0,
+   398.5
+  ],
+  "hulls": 4
+ },
+ "SM_AK_WallGlass_400x400": {
+  "slots": [
+   "Trim",
+   "Glass"
+  ],
+  "tris": 320,
+  "min": [
+   -200.0,
+   -13.0,
+   0.0
+  ],
+  "max": [
+   200.0,
+   13.0,
+   400.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_WallRun_800x400": {
+  "slots": [
+   "Surface",
+   "Sign",
+   "Accent"
+  ],
+  "tris": 224,
+  "min": [
+   -405.0,
+   -22.0,
+   -2.0
+  ],
+  "max": [
+   405.0,
+   22.0,
+   402.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_BoardLegs_800x100": {
+  "slots": [
+   "Trim",
+   "Accent"
+  ],
+  "tris": 528,
+  "min": [
+   -370.0,
+   -47.4,
+   -1.8
+  ],
+  "max": [
+   370.0,
+   47.4,
+   100.0
+  ],
+  "hulls": 3
+ },
+ "SM_AK_Pillar_400": {
+  "slots": [
+   "Surface",
+   "Trim",
+   "Accent"
+  ],
+  "tris": 176,
+  "min": [
+   -31.0,
+   -31.0,
+   0.0
+  ],
+  "max": [
+   31.0,
+   31.0,
+   400.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Parapet_400x100": {
+  "slots": [
+   "Surface",
+   "Trim"
+  ],
+  "tris": 88,
+  "min": [
+   -200.0,
+   -21.0,
+   0.0
+  ],
+  "max": [
+   200.0,
+   21.0,
+   100.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Railing_400": {
+  "slots": [
+   "Accent",
+   "Trim"
+  ],
+  "tris": 292,
+  "min": [
+   -200.0,
+   -3.0,
+   0.0
+  ],
+  "max": [
+   200.0,
+   3.0,
+   103.2
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Railing_200": {
+  "slots": [
+   "Accent",
+   "Trim"
+  ],
+  "tris": 204,
+  "min": [
+   -100.0,
+   -3.0,
+   0.0
+  ],
+  "max": [
+   100.0,
+   3.0,
+   103.2
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Ramp_800x400x400": {
+  "slots": [
+   "Surface",
+   "Trim",
+   "Rubber",
+   "Accent"
+  ],
+  "tris": 248,
+  "min": [
+   -400.0,
+   -200.0,
+   0.0
+  ],
+  "max": [
+   400.0,
+   200.0,
+   406.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Ramp_400x400x200": {
+  "slots": [
+   "Surface",
+   "Trim",
+   "Rubber",
+   "Accent"
+  ],
+  "tris": 140,
+  "min": [
+   -200.0,
+   -200.0,
+   0.0
+  ],
+  "max": [
+   200.0,
+   200.0,
+   206.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Ramp_800x200x400": {
+  "slots": [
+   "Surface",
+   "Trim",
+   "Rubber",
+   "Accent"
+  ],
+  "tris": 248,
+  "min": [
+   -400.0,
+   -100.0,
+   0.0
+  ],
+  "max": [
+   400.0,
+   100.0,
+   406.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_RampOpen_800x400x400": {
+  "slots": [
+   "Trim",
+   "Rubber",
+   "Accent"
+  ],
+  "tris": 324,
+  "min": [
+   -400.0,
+   -200.0,
+   -2.0
+  ],
+  "max": [
+   400.0,
+   200.0,
+   406.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Stairs_800x400x400": {
+  "slots": [
+   "Surface",
+   "Trim",
+   "Accent"
+  ],
+  "tris": 1152,
+  "min": [
+   -401.0,
+   -200.0,
+   -8.0
+  ],
+  "max": [
+   401.0,
+   200.0,
+   426.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Barrier_200x110": {
+  "slots": [
+   "Surface",
+   "Trim"
+  ],
+  "tris": 180,
+  "min": [
+   -100.0,
+   -34.0,
+   0.0
+  ],
+  "max": [
+   100.0,
+   34.0,
+   112.0
+  ],
+  "hulls": 2
+ },
+ "SM_AK_CoverWall_200x150": {
+  "slots": [
+   "Surface",
+   "Accent",
+   "Trim"
+  ],
+  "tris": 220,
+  "min": [
+   -103.0,
+   -25.0,
+   0.0
+  ],
+  "max": [
+   103.0,
+   25.0,
+   150.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Case_160x100x100": {
+  "slots": [
+   "Surface",
+   "Trim",
+   "Accent"
+  ],
+  "tris": 1012,
+  "min": [
+   -81.0,
+   -55.0,
+   -0.5
+  ],
+  "max": [
+   81.0,
+   55.0,
+   101.5
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Case_100x100x100": {
+  "slots": [
+   "Surface",
+   "Trim",
+   "Accent"
+  ],
+  "tris": 1012,
+  "min": [
+   -51.0,
+   -55.0,
+   -0.5
+  ],
+  "max": [
+   51.0,
+   55.0,
+   101.5
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Case_200x200x200": {
+  "slots": [
+   "Surface",
+   "Trim",
+   "Accent"
+  ],
+  "tris": 1012,
+  "min": [
+   -101.0,
+   -105.0,
+   -0.5
+  ],
+  "max": [
+   101.0,
+   105.0,
+   201.5
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Container_600x240x260": {
+  "slots": [
+   "Surface",
+   "Trim"
+  ],
+  "tris": 3604,
+  "min": [
+   -301.6,
+   -120.0,
+   0.0
+  ],
+  "max": [
+   301.6,
+   120.0,
+   260.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Inflatable_300x100x130": {
+  "slots": [
+   "Surface",
+   "Rubber",
+   "Trim"
+  ],
+  "tris": 9284,
+  "min": [
+   -150.0,
+   -42.0,
+   -1.0
+  ],
+  "max": [
+   156.0,
+   42.0,
+   132.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Planter_400x200x100": {
+  "slots": [
+   "Surface",
+   "Soil",
+   "Accent"
+  ],
+  "tris": 364,
+  "min": [
+   -203.0,
+   -103.0,
+   0.0
+  ],
+  "max": [
+   203.0,
+   103.0,
+   101.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Planter_200x200x100": {
+  "slots": [
+   "Surface",
+   "Soil",
+   "Accent"
+  ],
+  "tris": 364,
+  "min": [
+   -103.0,
+   -103.0,
+   0.0
+  ],
+  "max": [
+   103.0,
+   103.0,
+   101.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Planter_400x100x100": {
+  "slots": [
+   "Surface",
+   "Soil",
+   "Accent"
+  ],
+  "tris": 364,
+  "min": [
+   -203.0,
+   -53.0,
+   0.0
+  ],
+  "max": [
+   203.0,
+   53.0,
+   101.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_CRTStack_200x100x230": {
+  "slots": [
+   "Trim",
+   "Surface",
+   "Rubber",
+   "Glow"
+  ],
+  "tris": 2844,
+  "min": [
+   -102.0,
+   -50.0,
+   0.0
+  ],
+  "max": [
+   102.0,
+   50.0,
+   226.5
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Server_100x100x220": {
+  "slots": [
+   "Trim",
+   "Surface",
+   "Glow"
+  ],
+  "tris": 1052,
+  "min": [
+   -48.0,
+   -52.5,
+   0.0
+  ],
+  "max": [
+   48.0,
+   52.5,
+   220.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_HVAC_200x200x150": {
+  "slots": [
+   "Surface",
+   "Trim",
+   "Accent"
+  ],
+  "tris": 504,
+  "min": [
+   -100.0,
+   -100.5,
+   0.0
+  ],
+  "max": [
+   100.0,
+   100.5,
+   155.5
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Duct_400": {
+  "slots": [
+   "Surface",
+   "Trim"
+  ],
+  "tris": 220,
+  "min": [
+   -200.0,
+   -39.0,
+   -34.0
+  ],
+  "max": [
+   200.0,
+   39.0,
+   34.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Pipes_400": {
+  "slots": [
+   "Surface",
+   "Trim"
+  ],
+  "tris": 712,
+  "min": [
+   -200.0,
+   -33.2,
+   -15.0
+  ],
+  "max": [
+   200.0,
+   33.0,
+   13.5
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Mast_800": {
+  "slots": [
+   "Accent",
+   "Trim",
+   "Surface",
+   "Glow"
+  ],
+  "tris": 1128,
+  "min": [
+   -49.5,
+   -49.5,
+   -1.3
+  ],
+  "max": [
+   49.5,
+   49.5,
+   910.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Dish_200": {
+  "slots": [
+   "Surface",
+   "Trim",
+   "Accent"
+  ],
+  "tris": 680,
+  "min": [
+   -45.0,
+   -96.0,
+   0.0
+  ],
+  "max": [
+   110.8,
+   96.0,
+   217.6
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Lamp_200": {
+  "slots": [
+   "Trim",
+   "Glow"
+  ],
+  "tris": 88,
+  "min": [
+   -100.0,
+   -8.0,
+   -9.5
+  ],
+  "max": [
+   100.0,
+   8.0,
+   6.0
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Floodlight_300": {
+  "slots": [
+   "Trim",
+   "Accent",
+   "Glow"
+  ],
+  "tris": 244,
+  "min": [
+   -25.0,
+   -73.0,
+   0.0
+  ],
+  "max": [
+   27.4,
+   73.0,
+   314.4
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Vending_100x90x200": {
+  "slots": [
+   "Surface",
+   "Glow",
+   "Trim",
+   "Rubber"
+  ],
+  "tris": 134,
+  "min": [
+   -50.0,
+   -45.5,
+   0.0
+  ],
+  "max": [
+   50.0,
+   43.0,
+   200.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Bench_200": {
+  "slots": [
+   "Accent",
+   "Trim"
+  ],
+  "tris": 264,
+  "min": [
+   -100.0,
+   -26.5,
+   0.0
+  ],
+  "max": [
+   100.0,
+   26.5,
+   48.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Awning_400x150": {
+  "slots": [
+   "Rubber",
+   "Trim"
+  ],
+  "tris": 596,
+  "min": [
+   -200.0,
+   -150.9,
+   -58.0
+  ],
+  "max": [
+   200.0,
+   0.9,
+   4.3
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Sign_800x400": {
+  "slots": [
+   "Trim",
+   "Sign"
+  ],
+  "tris": 46,
+  "min": [
+   -400.0,
+   -12.8,
+   0.0
+  ],
+  "max": [
+   400.0,
+   12.0,
+   400.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Sign_800x400_Legs": {
+  "slots": [
+   "Trim",
+   "Sign"
+  ],
+  "tris": 134,
+  "min": [
+   -400.0,
+   -12.8,
+   0.0
+  ],
+  "max": [
+   400.0,
+   19.0,
+   600.0
+  ],
+  "hulls": 3
+ },
+ "SM_AK_Sign_400x200": {
+  "slots": [
+   "Trim",
+   "Sign"
+  ],
+  "tris": 46,
+  "min": [
+   -200.0,
+   -9.8,
+   0.0
+  ],
+  "max": [
+   200.0,
+   9.0,
+   200.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Sign_200x100": {
+  "slots": [
+   "Trim",
+   "Sign"
+  ],
+  "tris": 46,
+  "min": [
+   -100.0,
+   -6.8,
+   0.0
+  ],
+  "max": [
+   100.0,
+   6.0,
+   100.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_SignBlade_100x300": {
+  "slots": [
+   "Trim",
+   "Sign"
+  ],
+  "tris": 48,
+  "min": [
+   -50.0,
+   -10.8,
+   0.0
+  ],
+  "max": [
+   50.0,
+   10.8,
+   300.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Screen_300x170": {
+  "slots": [
+   "Trim",
+   "Sign"
+  ],
+  "tris": 46,
+  "min": [
+   -150.0,
+   -7.8,
+   0.0
+  ],
+  "max": [
+   150.0,
+   7.0,
+   170.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Banner_150x400": {
+  "slots": [
+   "Sign",
+   "Trim"
+  ],
+  "tris": 260,
+  "min": [
+   -83.0,
+   -7.9,
+   -400.0
+  ],
+  "max": [
+   83.0,
+   2.0,
+   6.0
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Shrub_A": {
+  "slots": [
+   "Leaf"
+  ],
+  "tris": 18,
+  "min": [
+   -97.2,
+   -102.6,
+   0.0
+  ],
+  "max": [
+   94.4,
+   66.6,
+   115.5
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Shrub_Row_400": {
+  "slots": [
+   "Leaf"
+  ],
+  "tris": 44,
+  "min": [
+   -192.7,
+   -88.2,
+   0.0
+  ],
+  "max": [
+   190.7,
+   87.8,
+   107.8
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Grass_Tuft": {
+  "slots": [
+   "Leaf"
+  ],
+  "tris": 10,
+  "min": [
+   -44.8,
+   -38.4,
+   0.0
+  ],
+  "max": [
+   45.1,
+   54.1,
+   58.2
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Tree_Small": {
+  "slots": [
+   "Soil",
+   "Leaf"
+  ],
+  "tris": 248,
+  "min": [
+   -144.6,
+   -153.9,
+   -0.8
+  ],
+  "max": [
+   124.6,
+   156.4,
+   387.0
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Ivy_400x200": {
+  "slots": [
+   "Leaf"
+  ],
+  "tris": 380,
+  "min": [
+   -235.9,
+   -22.0,
+   -195.5
+  ],
+  "max": [
+   200.0,
+   38.0,
+   23.9
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Ivy_200x300": {
+  "slots": [
+   "Leaf"
+  ],
+  "tris": 252,
+  "min": [
+   -114.6,
+   -22.0,
+   -294.7
+  ],
+  "max": [
+   100.0,
+   38.0,
+   23.9
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Skyline_A": {
+  "slots": [
+   "Facade",
+   "Trim"
+  ],
+  "tris": 56,
+  "min": [
+   -1000.0,
+   -1000.0,
+   0.0
+  ],
+  "max": [
+   1000.0,
+   1000.0,
+   10100.0
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Skyline_B": {
+  "slots": [
+   "Facade",
+   "Trim"
+  ],
+  "tris": 56,
+  "min": [
+   -1600.0,
+   -900.0,
+   0.0
+  ],
+  "max": [
+   1600.0,
+   900.0,
+   8300.0
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Skyline_C": {
+  "slots": [
+   "Facade",
+   "Trim"
+  ],
+  "tris": 56,
+  "min": [
+   -800.0,
+   -800.0,
+   0.0
+  ],
+  "max": [
+   1500.0,
+   800.0,
+   11300.0
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Candles": {
+  "slots": [
+   "Trim",
+   "Wax",
+   "Rubber",
+   "Glow"
+  ],
+  "tris": 2388,
+  "min": [
+   -26.0,
+   -26.0,
+   0.0
+  ],
+  "max": [
+   26.0,
+   26.0,
+   30.0
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Neon_DeadAir": {
+  "slots": [
+   "Glow",
+   "Trim"
+  ],
+  "tris": 1720,
+  "min": [
+   -206.4,
+   -11.5,
+   -32.5
+  ],
+  "max": [
+   206.4,
+   0.0,
+   32.5
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Neon_Wave": {
+  "slots": [
+   "Glow",
+   "Trim"
+  ],
+  "tris": 2572,
+  "min": [
+   -121.3,
+   -11.4,
+   -72.5
+  ],
+  "max": [
+   121.3,
+   0.0,
+   72.5
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Neon_Bolt": {
+  "slots": [
+   "Glow",
+   "Trim"
+  ],
+  "tris": 332,
+  "min": [
+   -48.3,
+   -11.4,
+   -81.5
+  ],
+  "max": [
+   48.0,
+   0.0,
+   82.5
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Fungi": {
+  "slots": [
+   "Fungus"
+  ],
+  "tris": 3128,
+  "min": [
+   -32.5,
+   -28.0,
+   -1.6
+  ],
+  "max": [
+   30.5,
+   19.2,
+   23.6
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Fungi_Shelf": {
+  "slots": [
+   "Fungus"
+  ],
+  "tris": 2496,
+  "min": [
+   -45.8,
+   -10.2,
+   -36.9
+  ],
+  "max": [
+   32.4,
+   1.0,
+   42.3
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Dust_400": {
+  "slots": [
+   "Dust"
+  ],
+  "tris": 900,
+  "min": [
+   -199.1,
+   -199.9,
+   9.8
+  ],
+  "max": [
+   200.0,
+   198.9,
+   330.2
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Barricade_300x100x130": {
+  "slots": [
+   "Trim",
+   "Surface",
+   "Accent",
+   "Soil"
+  ],
+  "tris": 1160,
+  "min": [
+   -153.9,
+   -54.5,
+   0.0
+  ],
+  "max": [
+   148.0,
+   52.5,
+   131.4
+  ],
+  "hulls": 1
+ },
+ "SM_AK_ShackRow_600x240x260": {
+  "slots": [
+   "Surface",
+   "Accent",
+   "Trim",
+   "Soil",
+   "Sign",
+   "Rubber"
+  ],
+  "tris": 3434,
+  "min": [
+   -308.0,
+   -130.0,
+   0.0
+  ],
+  "max": [
+   308.0,
+   128.0,
+   261.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_CarWreck_440x190x140": {
+  "slots": [
+   "Surface",
+   "Trim",
+   "Rubber",
+   "Accent",
+   "Soil"
+  ],
+  "tris": 876,
+  "min": [
+   -235.0,
+   -95.0,
+   0.0
+  ],
+  "max": [
+   223.0,
+   95.0,
+   140.5
+  ],
+  "hulls": 2
+ },
+ "SM_AK_TrashPile_300": {
+  "slots": [
+   "Accent",
+   "Rubber",
+   "Soil",
+   "Trim"
+  ],
+  "tris": 5912,
+  "min": [
+   -151.3,
+   -144.7,
+   -10.1
+  ],
+  "max": [
+   150.7,
+   1.7,
+   77.5
+  ],
+  "hulls": 0
+ },
+ "SM_AK_FuelBarrel": {
+  "slots": [
+   "Surface",
+   "Accent",
+   "Trim"
+  ],
+  "tris": 580,
+  "min": [
+   -31.8,
+   -31.8,
+   0.0
+  ],
+  "max": [
+   31.8,
+   31.8,
+   96.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_FireDrum": {
+  "slots": [
+   "Surface",
+   "Glow",
+   "Soil"
+  ],
+  "tris": 604,
+  "min": [
+   -32.5,
+   -32.0,
+   0.0
+  ],
+  "max": [
+   32.5,
+   32.0,
+   100.1
+  ],
+  "hulls": 1
+ },
+ "SM_AK_StreetLamp_Wall": {
+  "slots": [
+   "Surface",
+   "Glow"
+  ],
+  "tris": 204,
+  "min": [
+   -25.0,
+   -137.0,
+   -22.0
+  ],
+  "max": [
+   25.0,
+   0.0,
+   25.4
+  ],
+  "hulls": 0
+ },
+ "SM_AK_StreetLamp_Pole": {
+  "slots": [
+   "Surface",
+   "Glow",
+   "Trim",
+   "Rubber"
+  ],
+  "tris": 316,
+  "min": [
+   -25.0,
+   -137.0,
+   0.0
+  ],
+  "max": [
+   25.0,
+   11.0,
+   469.4
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Fusebox": {
+  "slots": [
+   "Surface",
+   "Trim",
+   "Accent",
+   "Glow",
+   "Rubber"
+  ],
+  "tris": 598,
+  "min": [
+   -56.0,
+   -54.9,
+   -197.2
+  ],
+  "max": [
+   29.0,
+   0.0,
+   41.0
+  ],
+  "hulls": 1
+ },
+ "SM_AK_Cables_800": {
+  "slots": [
+   "Rubber",
+   "Trim"
+  ],
+  "tris": 1476,
+  "min": [
+   -401.0,
+   -23.9,
+   -91.6
+  ],
+  "max": [
+   401.0,
+   11.6,
+   11.4
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Laundry_400": {
+  "slots": [
+   "Rubber",
+   "Accent",
+   "Sign"
+  ],
+  "tris": 1128,
+  "min": [
+   -200.1,
+   -6.0,
+   -108.9
+  ],
+  "max": [
+   200.1,
+   5.5,
+   0.7
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Tarp_400x300": {
+  "slots": [
+   "Soil",
+   "Rubber"
+  ],
+  "tris": 752,
+  "min": [
+   -205.0,
+   -160.0,
+   0.0
+  ],
+  "max": [
+   205.0,
+   160.0,
+   237.2
+  ],
+  "hulls": 4
+ },
+ "SM_AK_ACUnit_90": {
+  "slots": [
+   "Surface",
+   "Trim",
+   "Accent",
+   "Rubber"
+  ],
+  "tris": 316,
+  "min": [
+   -45.0,
+   -51.8,
+   -150.1
+  ],
+  "max": [
+   45.0,
+   0.0,
+   30.0
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Mattress": {
+  "slots": [
+   "Surface",
+   "Rubber",
+   "Accent"
+  ],
+  "tris": 2456,
+  "min": [
+   -95.0,
+   -52.0,
+   -1.0
+  ],
+  "max": [
+   95.0,
+   44.0,
+   34.3
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Tent_200": {
+  "slots": [
+   "Rubber",
+   "Accent"
+  ],
+  "tris": 828,
+  "min": [
+   -105.0,
+   -72.0,
+   0.0
+  ],
+  "max": [
+   107.0,
+   72.0,
+   118.0
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Tyres": {
+  "slots": [
+   "Rubber"
+  ],
+  "tris": 1920,
+  "min": [
+   -31.0,
+   -93.0,
+   0.0
+  ],
+  "max": [
+   89.0,
+   57.0,
+   52.0
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Belongings": {
+  "slots": [
+   "Surface",
+   "Trim",
+   "Soil",
+   "Accent",
+   "Sign",
+   "Rubber"
+  ],
+  "tris": 1082,
+  "min": [
+   -103.1,
+   -38.0,
+   -6.8
+  ],
+  "max": [
+   136.1,
+   80.4,
+   96.8
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Bear_30": {
+  "slots": [
+   "Accent",
+   "Trim",
+   "Soil"
+  ],
+  "tris": 2688,
+  "min": [
+   -14.6,
+   -15.3,
+   -0.4
+  ],
+  "max": [
+   14.6,
+   7.5,
+   31.8
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Shrine_160": {
+  "slots": [
+   "Soil",
+   "Sign",
+   "Trim",
+   "Wax",
+   "Glow",
+   "Leaf",
+   "Accent"
+  ],
+  "tris": 3882,
+  "min": [
+   -86.9,
+   -60.5,
+   0.0
+  ],
+  "max": [
+   91.0,
+   -0.5,
+   151.0
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Tape_400": {
+  "slots": [
+   "Sign"
+  ],
+  "tris": 40,
+  "min": [
+   -200.0,
+   -1.7,
+   -19.5
+  ],
+  "max": [
+   200.0,
+   1.7,
+   0.0
+  ],
+  "hulls": 0
+ },
+ "SM_AK_Window_200x100": {
+  "slots": [
+   "Sign",
+   "Trim",
+   "Surface"
+  ],
+  "tris": 222,
+  "min": [
+   -113.0,
+   -19.0,
+   -61.5
+  ],
+  "max": [
+   113.0,
+   1.0,
+   57.0
+  ],
+  "hulls": 0
+ },
+ "SM_AK_RainCurtain": {
+  "slots": [
+   "Rain"
+  ],
+  "tris": 192,
+  "min": [
+   -950.0,
+   -950.0,
+   -1000.0
+  ],
+  "max": [
+   950.0,
+   950.0,
+   1000.0
+  ],
+  "hulls": 0
+ }
+}

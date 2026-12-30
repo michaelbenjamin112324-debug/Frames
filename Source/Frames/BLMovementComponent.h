@@ -1,0 +1,185 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "BLFootwork.h"
+#include "BLMovementComponent.generated.h"
+
+/** Custom movement modes, used with MOVE_Custom. */
+namespace EBLMove
+{
+	constexpr uint8 WallRun = 1;
+	constexpr uint8 Grapple = 2;
+	constexpr uint8 Mantle = 3;
+}
+
+/**
+ * The shared movement kit: sprint, slide, wall run, grapple, mantle and vault.
+ * Every character that uses this component has all of it.
+ * Units are centimetres and seconds. Single player only: nothing here is network predicted yet.
+ */
+UCLASS()
+class FRAMES_API UBLMovementComponent : public UBLFootwork
+{
+	GENERATED_BODY()
+
+public:
+	UBLMovementComponent();
+
+	// Speeds
+	UPROPERTY(EditAnywhere, Category = "Kit|Sprint") float SprintSpeed = 850.f;
+
+	/** Set by the gun in hand. Only walking and sprinting: slides, wall runs and the grapple are the same for everyone. */
+	float MobilityScale = 1.f;
+
+	// Slide
+	UPROPERTY(EditAnywhere, Category = "Kit|Slide") float SlideMinStartSpeed = 550.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Slide") float SlideBoostSpeed = 1350.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Slide") float SlideEndSpeed = 450.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Slide") float SlideBraking = 180.f; // at the start: it coasts
+	UPROPERTY(EditAnywhere, Category = "Kit|Slide") float SlideBrakingLate = 520.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Slide") float SlideBrakingFrom = 0.7f; // seconds: from here the late braking fades in
+	UPROPERTY(EditAnywhere, Category = "Kit|Slide") float SlideBrakingFull = 2.2f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Slide") float SlideSteering = 86.f; // degrees per second
+	UPROPERTY(EditAnywhere, Category = "Kit|Slide") float SlideBoostCooldown = 1.2f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Slide") float SlideSlopeForce = 4600.f; // must beat SlideBraking on a 15 degree slope
+
+	// Hops. A jump out of a slide adds speed. Any other hop only keeps the speed he landed with.
+	UPROPERTY(EditAnywhere, Category = "Kit|Hop") float HopSpeedGain = 150.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Hop") float HopMaxSpeed = 2100.f; // no hop, boost or air strafe goes past this
+	UPROPERTY(EditAnywhere, Category = "Kit|Hop") float HopSlideTime = 0.10f; // he has to slide this long first
+	UPROPERTY(EditAnywhere, Category = "Kit|Hop") float HopGrace = 0.12f; // seconds after landing (or a press before it) that still count
+	UPROPERTY(EditAnywhere, Category = "Kit|Hop") float HopUp = 520.f;
+
+	// In the air. Only a strafe key: up to AirCap can be added sideways, so turning into the strafe picks up speed.
+	UPROPERTY(EditAnywhere, Category = "Kit|Air") float AirCap = 130.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Air") float AirPull = 6000.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Air") float AirTopSpeed = 2400.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Air") float LurchTime = 0.5f; // a fresh direction this soon after a jump bends the flight
+	UPROPERTY(EditAnywhere, Category = "Kit|Air") float LurchTurn = 32.f; // degrees
+
+	// Wall run
+	UPROPERTY(EditAnywhere, Category = "Kit|WallRun") float WallRunSpeed = 1240.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|WallRun") float WallRunPull = 900.f; // how fast a slow player is brought up to it
+	UPROPERTY(EditAnywhere, Category = "Kit|WallRun") float WallRunLevelTime = 0.6f; // carried level for this long, then he sinks
+	UPROPERTY(EditAnywhere, Category = "Kit|WallRun") float WallRunMinSpeed = 300.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|WallRun") float WallRunMaxTime = 2.1f;
+	UPROPERTY(EditAnywhere, Category = "Kit|WallRun") float WallRunGravity = 160.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|WallRun") float WallReach = 95.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|WallRun") float WallRunMinHeight = 33.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|WallRun") float WallJumpAway = 540.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|WallRun") float WallJumpUp = 610.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|WallRun") float WallJumpGain = 80.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|WallRun") float WallLateTime = 0.2f; // a jump this soon after leaving a wall still kicks off it
+
+	// Grapple
+	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrappleRange = 3500.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrapplePull = 4200.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrappleMaxSpeed = 2100.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrappleMaxTime = 2.2f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrappleCooldown = 2.5f;
+
+	// Mantle and vault. Heights are measured from the feet.
+	UPROPERTY(EditAnywhere, Category = "Kit|Mantle") float MantleMinHeight = 50.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Mantle") float MantleMaxHeight = 230.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Mantle") float VaultMaxHeight = 155.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Mantle") float VaultMaxDepth = 190.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Mantle") float MantleReach = 80.f;
+
+	// Called by the character
+	void SetSprinting(bool bOn) { bSprinting = bOn; }
+	void SetSlideHeld(bool bOn);
+	bool HandleJump();
+	void SetJumpHeld(bool bOn) { bJumpHeld = bOn; }
+	/** Counts every hop; the character plays a sound when it changes. */
+	int32 GetHops() const { return Hops; }
+	bool WasGainHop() const { return bGainHop; }
+	/** Slide hops that gained speed, and wall kicks, without a break. */
+	int32 GetHopChain() const { return HopChain; }
+	int32 GetWallChain() const { return WallChain; }
+	/** On a wall, or just off it. */
+	bool IsOnWallOrLate() const;
+	bool StartGrapple(const FVector& Point);
+	void StopGrapple();
+
+	// State, for camera and HUD
+	bool IsSliding() const { return bSliding; }
+	bool IsWallRunning() const { return MovementMode == MOVE_Custom && CustomMovementMode == EBLMove::WallRun; }
+	bool IsGrappling() const { return MovementMode == MOVE_Custom && CustomMovementMode == EBLMove::Grapple; }
+	bool IsMantling() const { return MovementMode == MOVE_Custom && CustomMovementMode == EBLMove::Mantle; }
+	/** +1 when the wall is on the right, -1 when it is on the left. */
+	float GetWallSide() const { return WallSide; }
+	FVector GetGrapplePoint() const { return GrapplePoint; }
+	float GetGrappleCooldownLeft() const;
+
+	// UCharacterMovementComponent
+	virtual float GetMaxSpeed() const override;
+	virtual float GetMaxAcceleration() const override;
+	virtual float GetMaxBrakingDeceleration() const override;
+	virtual void UpdateCharacterStateBeforeMovement(float DeltaSeconds) override;
+
+protected:
+	virtual void PhysCustom(float DeltaTime, int32 Iterations) override;
+
+private:
+	void PhysWallRun(float DeltaTime, int32 Iterations);
+	void PhysGrapple(float DeltaTime, int32 Iterations);
+	void PhysMantle(float DeltaTime, int32 Iterations);
+
+	void Hop(bool bGain);
+	/** The speed he landed with, for as long as a hop or a slide may still use it. */
+	float KeptSpeed() const;
+	bool FloorSoon() const;
+	void SteerSlide(float DeltaSeconds);
+	void AirStrafe(float DeltaSeconds);
+	void Lurch();
+	void KickOff();
+	void TryStartSlide();
+	void StopSlide();
+	void TryStartWallRun();
+	bool TryStartMantle();
+	bool HasRoom(const FVector& CapsuleCenter) const;
+	bool TraceWorld(const FVector& From, const FVector& To, FHitResult& OutHit) const;
+	void MoveAndSlide(const FVector& Delta, FHitResult& OutHit);
+	void LeaveToFalling(float RemainingTime, int32 Iterations);
+	double Now() const;
+
+	bool bSprinting = false;
+	bool bSlideHeld = false;
+	bool bSliding = false;
+	float DefaultGroundFriction = 8.f;
+	double NextSlideBoostTime = 0.0;
+	float SlideTime = 0.f;
+
+	bool bJumpHeld = false;
+	bool bWasInAir = false;
+	bool bHopped = false; // in a hop the slide key waits for the landing
+	bool bGainHop = false;
+	int32 Hops = 0;
+	float AirSpeed = 0.f;
+	double LandedAt = -10.0;
+	double JumpBufferedUntil = -10.0;
+	int32 HopChain = 0;
+	int32 WallChain = 0;
+	double LastJumpAt = -10.0;
+	double WallLateUntil = -10.0;
+	FVector LastWish = FVector::ZeroVector;
+
+	FVector WallNormal = FVector::ZeroVector;
+	FVector LastWallNormal = FVector::ZeroVector;
+	float WallSide = 0.f;
+	float WallRunTime = 0.f;
+	double WallRunAllowedAt = 0.0;
+	double AirControlBackAt = 0.0; // little steering right after a wall jump, or holding forward cancels the push
+	double SameWallAllowedAt = 0.0;
+
+	FVector GrapplePoint = FVector::ZeroVector;
+	float GrappleTime = 0.f;
+	double GrappleAllowedAt = 0.0;
+
+	FVector MantleFrom = FVector::ZeroVector;
+	FVector MantleOver = FVector::ZeroVector;
+	FVector MantleTo = FVector::ZeroVector;
+	FVector MantleExitVelocity = FVector::ZeroVector;
+	float MantleTime = 0.f;
+	float MantleDuration = 0.3f;
+};

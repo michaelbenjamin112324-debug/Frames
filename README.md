@@ -1,0 +1,144 @@
+# Frames: UE5 movement shooter prototype
+
+![High Rent](Docs/high_rent.jpg)
+
+Making maps, testing them and putting the project on GitHub: [WORKFLOW.md](WORKFLOW.md)
+
+## Open it
+1. Close Unreal. Unzip into a new, empty folder, never over an older copy: Unreal does not notice that the code changed.
+2. Double-click BUILD AND OPEN.bat. It compiles the code, then opens the project. It needs Visual Studio 2022 with the
+   workload "Game development with C++". It is set up for Unreal 5.9 and falls back to 5.8.
+3. In the editor, wait until the Output Log says "Frames look: ready". Do not press Play before that.
+4. Press Play in the editor. The main menu must say "Build 13" at the bottom. Then press Play and pick a class.
+
+If the build fails, the window stays open and the first errors are in build_errors.txt next to the .bat file.
+After changing any C++ file, close Unreal and run the .bat file again.
+
+## Controls
+| Action | Keyboard | Gamepad |
+|---|---|---|
+| Move / look | WASD / mouse | Sticks |
+| Sprint | Shift | Left stick click |
+| Jump, double jump, wall jump | Space | A |
+| Slide / crouch | Ctrl or C | B |
+| Grapple (hold) | Q | Left shoulder |
+| Fire / aim / reload | Left mouse / right mouse / R | RT / LT / X |
+| Switch weapon | 1, 2 or mouse wheel | Y |
+| Equipment 1 / 2 | G / F, or the side mouse buttons | RB / right stick click |
+| Spray your emblem | T | D-pad up |
+| Scoreboard (hold) | Tab | View |
+| Pause menu | P or Esc (inside the editor, Esc stops play, so use P) | Menu |
+
+Wall run: sprint, jump beside a wall and keep holding W.
+
+Kick off: jump during a wall run, or just after it. You fly where you look, a little faster every time, and get the
+double jump back. Kick from wall to wall without landing to keep building speed.
+
+Slide hops: slide, tap Space, land with the slide key still held, tap Space again. Every hop out of a slide adds
+5 km/h, up to 76. Holding Space alone keeps your speed but adds none.
+
+Air strafing: in the air, let go of W, hold A or D and turn the view the same way. The arc picks up speed. A fresh
+direction right after a jump bends the flight.
+
+Equipment: throwing knives kill in one hit and can be picked up again. Hold the grenade key to cook it, let go to throw.
+A claymore goes off when an enemy walks in front of it.
+
+Another map: Main menu > Map. It loads and its own menu opens.
+
+Every key can be changed under Controls. Emblems, colours and achievements are under Emblems. The numbers behind the
+movement are in BLMovementComponent.h (Kit), those of guns, attachments and equipment in BLWeaponData.h.
+
+The first start after an update imports the new paint, emblems and sounds. Wait for "Frames look: ready".
+
+Climb or vault: push forward into a ledge in the air, or press Space next to an obstacle. Low, thin obstacles are
+vaulted at full speed, higher ones (up to 2.3 m) are climbed.
+
+## Score
+| Event | Points |
+|---|---|
+| Kill | 100, or 150 for a headshot, times the speed multiplier |
+| Assist | 50 times the speed multiplier. Hurt an enemy, then a teammate finishes it within 8 seconds |
+| Moving faster than 36 km/h | 5 per second, more when faster |
+| Death | -75, never below zero |
+
+The multiplier goes from x1.0 at a jog to x4.0 at 76 km/h and fades slowly.
+All these numbers, and the field of view, are at the top of BLCharacter.cpp.
+
+## Where things are
+| File | What it does |
+|---|---|
+| BLMovementComponent | Sprint, slide, wall run, grapple, climb, vault. Every tuning number is in the header |
+| BLFootwork | Weight: how fast you gain speed, brake and turn. Used by you and the bots. Numbers in the header |
+| BLCharacter | Input, camera, gun, health. Class names and score numbers are at the top of the .cpp |
+| BLBot | Enemy and teammate soldiers: body, gun, damage. Tuning numbers at the top of the .cpp |
+| BLBotMind | What bots see, hear and decide. `bl.BotThoughts 2` in the console writes it over their heads |
+| BLBullets | Every bullet in flight: drag, drop, one ricochet, near misses. Gun numbers are in BLWeaponData.h |
+| BLStreet | Fuel barrels, fuse boxes, lamps, fire drums, rain. Used on DEAD AIR (ArtSource/ArenaKit/README.md) |
+| Tools/frames | Builds, checks and plays maps from the command line. See WORKFLOW.md |
+| Plugins/CrystalRecoil | Recoil patterns, third-party, MIT |
+| BLPlayerController | Opens and closes the menus, starts and ends the match |
+| BLMenu | Main menu and pause menu |
+| BLPages | Emblems and achievements, controls, settings, licences, maps |
+| BLMaps.h | The list behind the Maps page. One line per map |
+| BLProgress | Career, achievements, emblems, colours, settings and key bindings, saved between sessions |
+| BLGear | Knives, grenades and claymores |
+| BLGraffiti | The paint on the walls, your spray, scorch marks. Pictures are in ArtSource/Paint |
+| BLStage | The soldiers and the gun shown behind the menus |
+| BLGameMode | Builds the arena and the bots' walk grid |
+| BLHUD | Everything on screen in a match |
+| BLBody | The soldier: 14 joints, moved by code. The walk is in UBLBody::Pose, feet on slopes and steps in Plant, flinching in Hit |
+| BLRagdoll | A falling soldier: jointed physics boxes that carry the armour. Holds the last pose, then gives way |
+| BLFx | All particles |
+| BLScenery | Sky dome, ship, cranes, spire, wall fittings, loose canisters and cases |
+| BLSounds | Sound effects and the layered music. Volumes are at the top of the .cpp |
+
+## Classes and balance
+Play opens the class screen. One class per match, chosen there, with every attachment for both of its guns on show.
+
+| Class | Weapon 1 | Weapon 2 |
+|---|---|---|
+| Vanguard | Assault rifle | Mini shotgun |
+| Rusher | SMG | Sniper rifle |
+| Marksman | DMR or sniper rifle | Compact SMG or heavy pistol |
+
+| File | What it does |
+|---|---|
+| BLWeaponData.h | Every gun and attachment number |
+| BLLoadouts | Saves the classes |
+| BLClassMenu | The class screen |
+| Tests/balance_test.cpp | Checks kill times for all 1440 builds |
+
+The rules: attachments never change damage or fire rate, each has a downside, and every gun has a range where it is
+fastest. After changing a number, run the test:
+`g++ -std=c++20 Tests/balance_test.cpp -o balance && ./balance`
+
+## Graphics
+| What | Where |
+|---|---|
+| Layout, colours, lamps | ArtSource/make_arena.py, then run it with Python 3 and rebuild |
+| Surface shader: bevels, wear, grime | ArtSource/surface.hlsl |
+| Textures | ArtSource/T_*.png. Replace one, keep the name, delete Content/Look and reopen the project |
+| Sky and planet | ArtSource/sky.hlsl |
+| Speed streaks and red edge | ArtSource/rush.hlsl |
+| Armour, burning away | ArtSource/armor.hlsl. Team and class colours: FBLUniform in BLLook |
+| Soldiers, hands, scenery | ArtSource/Blender/make_models.py (Blender), then ArtSource/split_models.py |
+| Sounds and music | ArtSource/Sound/*.wav. Replace one, keep the name, delete Content/Look and reopen |
+| Sun, haze, colour grading | ABLGameMode::BuildArena |
+| Gun models | ArtSource/Guns, made by ArtSource/prepare_guns.py from the Quaternius pack. To use another model, import it over Content/Look/SM_<name>, barrel along +X |
+| Speed against quality | Top of BLPlayerController.cpp |
+
+If everything is plainly coloured, the setup script did not run. Open Tools > Execute Python Script and pick
+Content/Python/init_unreal.py, then look for "Frames look" in the Output Log.
+
+## Third-party code
+Recoil uses the runtime part of CrystalRecoil by CrystalVapor (github.com/Solessfir/CrystalRecoil, MIT).
+Keep Plugins/CrystalRecoil/LICENSE with the game, and name it in the credits.
+
+Gun and scope models: Sci-Fi Modular Gun Pack by Quaternius (quaternius.com), CC0. Credit is not required, but kind.
+
+HUD fonts: Barlow, SIL Open Font License, in Content/Fonts/OFL.txt. Keep that file with the game.
+
+Soldiers, hands, scenery, sounds and music were made for this project.
+
+## Not in yet
+Multiplayer, volume sliders, real textures on the soldiers.

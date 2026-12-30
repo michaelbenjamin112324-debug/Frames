@@ -1,0 +1,12 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0",
+	"FriendlyName": "CrystalRecoil",
+	"Description": "Pattern-based recoil. Runtime part of github.com/Solessfir/CrystalRecoil (MIT).",
+	"Category": "Gameplay",
+	"CreatedBy": "CrystalVapor",
+	"CanContainContent": false,
+	"Installed": false,
+	"Modules": [ { "Name": "CrystalRecoil", "Type": "Runtime", "LoadingPhase": "Default" } ]
+}
