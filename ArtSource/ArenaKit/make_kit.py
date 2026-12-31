@@ -680,6 +680,12 @@ for y in (-86, 86):
     p.sheet(lambda u, v, y=y: ((56 + 7 * math.cos(v * 6.283)) * math.cos(u * 6.283), y + (56 + 7 * math.cos(v * 6.283)) * math.sin(u * 6.283), 10 + 11 * math.sin(v * 6.283)), 24, 6, 'Trim'); p.box((0, y, 10), (104, 7, 5), 'Trim', 0); p.box((0, y, 10), (7, 104, 5), 'Trim', 0); p.tube((0, y, 2), (0, y, 20), 11, 'Surface', 10)
 for x in (-20, 20): p.tube((x, 0, -14), (x + 14, 0, -34), 5, 'Trim', 8)
 
+# ------------------------------------------------------------------ light in the air: advertising without a screen, and steam from below
+p = Piece('SM_AK_Holo_300x400')  # hangs in the air above its projector. Seen from both sides
+p.quad(((-150, 0, 0), (150, 0, 0), (150, 0, 400), (-150, 0, 400)), 'Holo'); p.box((0, 0, -34), (150, 26, 12), 'Trim', 2); p.box((0, 0, -27), (130, 8, 3), 'Glow', 0)
+p = Piece('SM_AK_Steam_200x450')  # one upright sheet, seen from both sides
+p.quad(((-100, 0, 0), (100, 0, 0), (100, 0, 450), (-100, 0, 450)), 'Steam')
+
 # ------------------------------------------------------------------ export
 def write(p):
     bpy.ops.wm.read_factory_settings(use_empty=True)

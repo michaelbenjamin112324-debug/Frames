@@ -15,7 +15,7 @@
 #include "Widgets/Text/STextBlock.h"
 
 /** Shown in the corner of the main menu, so it is clear which copy is running. */
-static const TCHAR* const BuildLabel = TEXT("Build 14: equipment, emblems, graffiti, wall kicks, controls");
+static const TCHAR* const BuildLabel = TEXT("Build 15: night city, garrison, new soldiers, no music");
 
 static const FLinearColor MenuOrange(1.f, 0.28f, 0.03f);
 

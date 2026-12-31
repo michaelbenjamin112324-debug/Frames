@@ -199,6 +199,11 @@ def city(hx, hy, seed=9):
     blades = ['Neo_Udon', 'Neo_Rooms', 'Neo_Parts', 'Neo_Tatt', 'Neo_Live', 'Neo_Clinic']
     for i, x in enumerate(range(-hx + 700, hx - 400, 900)):
         for q in (-1, 1): far('SignBlade_100x300', x + r.uniform(-120, 120), q * (hy + 275), r.uniform(470, 700), 90, s=1.7, Sign=blades[(i + (q > 0) * 3) % 6])
+    # holograms over the outer walls, steam where the wet floor meets the warm drains
+    for i, x in enumerate((-.62, -.2, .24, .6)):
+        for q in (-1, 1): N('Holo_300x400', x * hx + r.uniform(-150, 150), q * (hy - 40), r.uniform(500, 620), 0 if q < 0 else 180, 'Dressing/Holograms', s=r.uniform(.85, 1.15), Holo='Holo_' + ('Mirror', 'Lung', 'Udon', 'Tatt')[(i + (q > 0) * 2) % 4], Glow=('Glow_Cyan', 'Glow_Orange', 'Glow_Orange', 'Glow_Coral')[(i + (q > 0) * 2) % 4])
+    for i in range(12): q = r.choice((-1, 1)); N('Steam_200x450', r.uniform(-hx + 300, hx - 300), q * (hy - r.uniform(60, 260)), 4, r.uniform(0, 360), 'Dressing/Steam', s=(r.uniform(.9, 1.6), 1, r.uniform(.7, 1.2)), Steam='Steam' if i % 3 else 'Steam_Warm')
+    for i in range(8): q = r.choice((-1, 1)); N('Steam_200x450', r.uniform(-hx, hx), q * (hy + 300), r.uniform(900, 1700), r.uniform(0, 360), 'Dressing/Steam', s=(2.6, 1, 2.0), Steam='Steam')
 
 def garrison(hx, hy, clad=True, seed=5):
     """The force that locked the quarter down: armour on the outer walls, guns on their corners, watch posts on the roofs, ships and drones above. None of it blocks."""

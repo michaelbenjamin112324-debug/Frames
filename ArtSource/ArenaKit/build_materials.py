@@ -131,8 +131,19 @@ def night_sky():
     s = M('M_AK_NightSky', two_sided=True, is_sky=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT); way = s.code('return -E;', [('E', s.n('CameraVectorWS'))])
     pic = s.n('TextureSampleParameterCube', parameter_name='Sky', texture=tex('T_AK_NightSky'), sampler_type=ST.SAMPLERTYPE_LINEAR_COLOR); s.wire(way, '', pic, 'UVs')
     s.out(s.code('return Sky * Strength;', [('Sky', pic, 'RGB'), ('Strength', s.scalar('Strength', .9))]), '', P.MP_EMISSIVE_COLOR); s.done()
+def air():
+    """Holograms and steam. Both only add light, so they need no sorting and cast nothing."""
+    U = dict(blend_mode=unreal.BlendMode.BLEND_ADDITIVE, two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
+    s = M('M_AK_Holo', enable_responsive_aa=True, **U); uv = s.n('TextureCoordinate'); t = s.n('Time'); w = s.n('WorldPosition')
+    q = s.code('float k = step(.965, frac(sin(floor(T * 9 + W.x * .01) * 12.9898) * 43758.5)); return UV + float2(k * .05 * step(frac(UV.y * 4 + T), .3), 0);', [('UV', uv), ('T', t), ('W', w)], kind='FLOAT2'); pi = s.pic('Picture', 'T_AK_Neo_Mirror', q)
+    c = s.code('float line_ = .62 + .38 * sin(UV.y * 520 - T * 9); float sweep = 1 + 1.4 * pow(saturate(1 - abs(frac(UV.y * .5 + T * .11) - .5) * 14), 2); float edge = smoothstep(0, .05, UV.x) * smoothstep(1, .95, UV.x) * smoothstep(0, .03, UV.y) * smoothstep(1, .86, UV.y); float bl = .82 + .18 * sin(T * 23 + W.x); return (Pic * .8 + dot(Pic, .333) * Tint * .7 + Tint * .05) * line_ * sweep * edge * bl * Strength;', [('Pic', pi, 'RGB'), ('UV', uv), ('T', t), ('W', w), ('Tint', s.vector('Tint', (.05, .75, 1))), ('Strength', s.scalar('Strength', 1.5))])
+    s.out(c, '', P.MP_EMISSIVE_COLOR); s.done()
+    s = M('M_AK_Steam', enable_responsive_aa=True, **U); uv = s.n('TextureCoordinate'); t = s.n('Time'); w = s.n('WorldPosition'); o = s.n('ObjectPositionWS')
+    n1 = s.pic('Masks', 'T_AK_Masks', s.code('return float2(UV.x * .22 + O.x * .0013, UV.y * .30 + T * .055);', [('UV', uv), ('T', t), ('O', w)], kind='FLOAT2'), ST.SAMPLERTYPE_MASKS); n2 = s.pic('Masks2', 'T_AK_Masks', s.code('return float2(UV.x * .40 - T * .012, UV.y * .52 + T * .11);', [('UV', uv), ('T', t)], kind='FLOAT2'), ST.SAMPLERTYPE_MASKS)
+    c = s.code('float up = 1 - UV.y; float wide = lerp(.16, .5, sqrt(up)); float body = smoothstep(wide, 0, abs(UV.x - .5)); float puff = smoothstep(.28, .85, A.g * .65 + B.g * .55); return Tint * body * puff * smoothstep(1, .35, up) * smoothstep(0, .06, up) * Amount;', [('UV', uv), ('A', n1, 'RGB'), ('B', n2, 'RGB'), ('Tint', s.vector('Tint', (.62, .72, .78))), ('Amount', s.scalar('Amount', .11))])
+    s.out(c, '', P.MP_EMISSIVE_COLOR); s.done()
 def masters():
-    rain(); night_sky()
+    rain(); night_sky(); air()
     surface('M_AK_Surface', False); surface('M_AK_SurfaceGraffiti', True)
     s = M('M_AK_Vinyl', used_with_nanite=True, shading_model=unreal.MaterialShadingModel.MSM_SUBSURFACE); w, nrm = s.world(); mk = s.masks(w, nrm, 500.0)
     c = s.code('float f = pow(1 - saturate(dot(N, E)), 2.2); Sub = Tint * .55; OutR = Rough + K.g * .10 * Grime + K.b * .15; Em = Tint * f * Rim; return Tint * lerp(1, float3(.5, .46, .36), Grime * smoothstep(.45, .8, K.g));', [('Tint', s.vector('Tint', (.62, 1, .02))), ('N', nrm), ('E', s.n('CameraVectorWS')), ('K', mk, 'RGB'), ('Grime', s.scalar('Grime', .5)), ('Rough', s.scalar('Rough', .12)), ('Rim', s.scalar('Rim', 0))], [('Sub', 'FLOAT3'), ('OutR', 'FLOAT1'), ('Em', 'FLOAT3')])
@@ -203,7 +214,8 @@ for c in COL:
     mi('MI_AK_Plaster_%s_Filthy' % c, S, 'Plaster', st('Plaster'), Tint=old(COL[c], .72, .42), BaseTint=(.42, .39, .35), Grime=1.0, Leaks=1.0, MossAmount=.35); mi('MI_AK_Metal_%s_Clean' % c, S, 'Metal', st('Metal'), Tint=COL[c], Grime=.15, Leaks=.1, EdgeWear=.3, RoughScale=.7)
     mi('MI_AK_Shell_' + c, S, 'Shell', st('Metal'), Tint=old(COL[c], .50, .55), Grime=.8, Leaks=.6, EdgeWear=.55, WornColour=tuple(min(1, x * .6 + .22) for x in COL[c]), Tile=.5, RoughScale=.8)
 mi('MI_AK_Asphalt', S, 'Concrete', st('Asphalt'), Tint=(1.7, 1.7, 1.75), SunBleach=0.0, Grime=.3); mi('MI_AK_Asphalt_Wet', S, 'Concrete', st('Asphalt'), Tint=(1.7, 1.7, 1.75), SunBleach=0.0, Grime=.5, Wet=1.0, PuddleLevel=.51)
-mi('MI_AK_NightSky', 'M_AK_NightSky', 'Backdrop')
+mi('MI_AK_NightSky', 'M_AK_NightSky', 'Backdrop'); mi('MI_AK_Steam', 'M_AK_Steam', 'Slum'); mi('MI_AK_Steam_Warm', 'M_AK_Steam', 'Slum', Tint=(1, .52, .22), Amount=.10)
+for t, tint in (('Mirror', (.05, .75, 1)), ('Lung', (1, .35, .08)), ('Udon', (1, .35, .08)), ('Tatt', (1, .06, .42))): mi('MI_AK_Holo_' + t, 'M_AK_Holo', 'Signage', dict(Picture='T_AK_Neo_' + t), Tint=tint)
 for n, tint, worn in (('Gun', (.060, .066, .070), (.24, .24, .23)), ('Olive', (.100, .105, .062), (.26, .22, .15))): mi('MI_AK_Metal_' + n, S, 'Metal', st('Metal'), Tint=tint, Grime=.7, Leaks=.9, Tile=2.0, RoughScale=.8, WornMetal=.9, WornColour=worn, EdgeWear=1.0, Scratches=.55)  # what the garrison brought
 mi('MI_AK_Brushed_Steel', 'M_AK_Brushed', 'Metal'); mi('MI_AK_Brushed_Brass', 'M_AK_Brushed', 'Metal', Tint=(1.35, 1.0, .52))
 for c in ('Lime', 'Coral', 'Orange', 'Bone', 'Slate'): mi('MI_AK_Cloth_Plain_' + c, 'M_AK_Cloth', 'Cloth', Tint=tuple(min(.85, x) for x in COL[c]), UsePicture=0.0, WidthCm=400.0, FrayedEnd=.6, FrayCm=10.0, Light=0.0)
@@ -239,7 +251,7 @@ mi('MI_AK_Glass', 'M_AK_Glass', 'Glass'); mi('MI_AK_Glass_Lime', 'M_AK_Glass', '
 for a, t in (('Ivy', 'Ivy'), ('Shrub', 'Shrub'), ('Grass', 'Grass')): mi('MI_AK_Leaf_' + a, 'M_AK_Leaf', 'Foliage', dict(Picture='T_AK_Leaf_' + t), Tint=(.55, .60, .50), Wind=.7 if a == 'Ivy' else 1.6)
 mi('MI_AK_Leaf_Shrub_Dry', 'M_AK_Leaf', 'Foliage', dict(Picture='T_AK_Leaf_Shrub'), Tint=(.42, .24, .12)); mi('MI_AK_Facade', 'M_AK_Facade', 'Backdrop', Tint=(.10, .11, .13), Windows=1.1); mi('MI_AK_Facade_Dark', 'M_AK_Facade', 'Backdrop', Tint=(.05, .055, .07), Windows=1.7)
 IDX = {p.split('/')[-1].split('.')[0]: p.split('.')[0] for p in EAL.list_assets(MAT, True, False)}
-base = dict(Surface='MI_AK_Plaster_Bone', Trim='MI_AK_Metal_Ink', Accent='MI_AK_Metal_Lime', Glass='MI_AK_Glass', Glow='MI_AK_Glow_White', Sign='MI_AK_Sign_DeadAir', Leaf='MI_AK_Leaf_Shrub', Rubber='MI_AK_Rubber', Soil='MI_AK_Soil', Facade='MI_AK_Facade', Wax='MI_AK_Wax_Ivory', Fungus='MI_AK_Fungus_Teal', Dust='MI_AK_Dust', Rain='MI_AK_Rain')
+base = dict(Surface='MI_AK_Plaster_Bone', Trim='MI_AK_Metal_Ink', Accent='MI_AK_Metal_Lime', Glass='MI_AK_Glass', Glow='MI_AK_Glow_White', Sign='MI_AK_Sign_DeadAir', Leaf='MI_AK_Leaf_Shrub', Rubber='MI_AK_Rubber', Soil='MI_AK_Soil', Facade='MI_AK_Facade', Wax='MI_AK_Wax_Ivory', Fungus='MI_AK_Fungus_Teal', Dust='MI_AK_Dust', Rain='MI_AK_Rain', Holo='MI_AK_Holo_Mirror', Steam='MI_AK_Steam')
 special = {'Barricade': dict(Surface='MI_AK_Metal_Rust', Accent='MI_AK_Metal_Tin', Trim='MI_AK_Metal_Slate', Soil='MI_AK_Wood'), 'ShackRow': dict(Surface='MI_AK_Metal_Rust', Accent='MI_AK_Metal_Tin', Trim='MI_AK_Metal_Rust', Soil='MI_AK_Wood', Sign='MI_AK_Win_Tv', Rubber='MI_AK_Cloth_Plain_Coral'), 'CarWreck': dict(Surface='MI_AK_Metal_Soot', Accent='MI_AK_Metal_Rust', Trim='MI_AK_Metal_Soot', Soil='MI_AK_Metal_Rust'), 'TrashPile': dict(Rubber='MI_AK_Bag', Accent='MI_AK_Bag_Blue', Soil='MI_AK_Wood', Trim='MI_AK_Metal_Tin'),
     'FuelBarrel': dict(Surface='MI_AK_Metal_Fuel', Accent='MI_AK_Metal_Orange'), 'FireDrum': dict(Surface='MI_AK_Metal_Soot', Glow='MI_AK_Glow_Ember', Soil='MI_AK_Wood'), 'StreetLamp': dict(Surface='MI_AK_Metal_Slate', Glow='MI_AK_Glow_Sodium'), 'Fusebox': dict(Surface='MI_AK_Metal_Slate', Glow='MI_AK_Glow_Orange'), 'Laundry': dict(Rubber='MI_AK_Cloth_Plain_Bone', Accent='MI_AK_Cloth_Plain_Coral', Sign='MI_AK_Cloth_Plain_Slate'), 'Tarp': dict(Rubber='MI_AK_Cloth_Plain_Slate', Soil='MI_AK_Wood'), 'ACUnit': dict(Surface='MI_AK_Metal_Tin', Accent='MI_AK_Metal_Ink'), 'Mattress': dict(Surface='MI_AK_Bedding', Rubber='MI_AK_Blanket', Accent='MI_AK_Bedding'), 'Tent': dict(Rubber='MI_AK_Bag_Blue', Accent='MI_AK_Blanket'),
     'Belongings': dict(Surface='MI_AK_Shell_Slate', Trim='MI_AK_Metal_Rust', Soil='MI_AK_Wood', Accent='MI_AK_Blanket', Sign='MI_AK_Photo_Wall', Rubber='MI_AK_Bag'), 'Bear': dict(Accent='MI_AK_Bear', Soil='MI_AK_Bedding'), 'Shrine': dict(Soil='MI_AK_Wood', Sign='MI_AK_Photo_Wall', Trim='MI_AK_Metal_Rust', Glow='MI_AK_Glow_Orange', Leaf='MI_AK_Metal_Slate', Accent='MI_AK_Flowers'), 'Tape': dict(Sign='MI_AK_Tape'), 'AK_Window': dict(Sign='MI_AK_Win_Argue', Surface='MI_AK_Concrete', Trim='MI_AK_Metal_Rust'), 'Floor': dict(Surface='MI_AK_Pavers'), 'Block': dict(Surface='MI_AK_Concrete'), 'Ramp': dict(Surface='MI_AK_Concrete', Accent='MI_AK_Metal_Orange'), 'Stairs': dict(Surface='MI_AK_Concrete', Accent='MI_AK_Metal_Orange'), 'Pillar': dict(Surface='MI_AK_Concrete', Accent='MI_AK_Metal_Orange'), 'Parapet': dict(Surface='MI_AK_Concrete'), 'Barrier': dict(Surface='MI_AK_Concrete', Trim='MI_AK_Metal_Gun', Glow='MI_AK_Glow_Orange'),
@@ -256,7 +268,7 @@ for p in EAL.list_assets(ROOT + '/Meshes', True, False):
     for i, sl in enumerate(slots):
         a = unreal.load_asset(IDX[use[sl]]); m.set_material(i, a)
         if m.get_material(i) != a: bad += 1
-    if not {'Glass', 'Dust', 'Rain'} & set(slots) and ('Leaf' not in slots or 'Shrine' in n):
+    if not {'Glass', 'Dust', 'Rain', 'Holo', 'Steam'} & set(slots) and ('Leaf' not in slots or 'Shrine' in n):
         ns = m.get_editor_property('nanite_settings'); ns.set_editor_property('enabled', True); m.set_editor_property('nanite_settings', ns)
     EAL.save_asset(p.split('.')[0], False)
 unreal.log('AKCHECK instances %d, mesh slots wrong %d' % (COUNT[0], bad))
