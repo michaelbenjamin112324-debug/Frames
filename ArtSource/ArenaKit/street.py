@@ -31,22 +31,17 @@ def spawn(cls, x, y, z, rot=None, folder='', label=None):
     return a
 def slots_of(m): return [str(q.get_editor_property('material_slot_name')) for q in m.get_editor_property('static_materials')]
 def K(mesh, x, y, z=0, yaw=0, folder='Layout', s=None, pitch=0, roll=0, solid=True, **mats):
-    """A kit piece. mats: Slot='material without MI_AK_'."""
-    a = spawn(unreal.StaticMeshActor, x, y, z, R(yaw, pitch, roll), folder); m = unreal.load_asset(MESH[mesh]); c = a.static_mesh_component
-    c.set_static_mesh(m); COUNT[mesh] = COUNT.get(mesh, 0) + 1; a.set_actor_label('%s_%03d' % (mesh, COUNT[mesh]))
-    if s: a.set_actor_scale3d(V(*s) if isinstance(s, tuple) else V(s, s, s))
-    names = slots_of(m)
-    for k, v in mats.items(): c.set_material(names.index(k), unreal.load_asset(MI[v]))
-    if not solid: c.set_collision_profile_name('NoCollision')
-    return a
-def N(mesh, x, y, z=0, yaw=0, folder='Backdrop', s=1, speed=0, span=0, shadow=False, **mats):
-    """A piece nobody can touch. All copies of the same piece and paint are drawn in one go. speed: cm a second along its nose, span: how far out it turns up again."""
+    """A kit piece. mats: Slot='material without MI_AK_'. Copies of the same piece and paint end up in one batch: one actor, one draw, each copy with its own collision.
+    In the editor: pick the batch, then a copy in its list, to move it by hand."""
+    N(mesh, x, y, z, yaw, folder, s or 1, shadow=True, solid=solid, pitch=pitch, roll=roll, **mats)
+def N(mesh, x, y, z=0, yaw=0, folder='Backdrop', s=1, speed=0, span=0, shadow=False, solid=False, pitch=0, roll=0, **mats):
+    """A piece nobody can touch, unless it is solid. All copies of the same piece and paint are drawn in one go. speed: cm a second along its nose, span: how far out it turns up again."""
     s = V(*s) if isinstance(s, tuple) else V(s, s, s)
-    BATCH.setdefault((mesh, folder, speed, span, shadow, tuple(sorted(mats.items()))), []).append(unreal.Transform(location=V(x, y, z), rotation=R(yaw), scale=s))
+    BATCH.setdefault((mesh, folder.split('/')[0], speed, span, shadow, solid, tuple(sorted(mats.items()))), []).append(unreal.Transform(location=V(x, y, z), rotation=R(yaw, pitch, roll), scale=s))
 def batches():
-    for (mesh, folder, speed, span, shadow, mats), places in BATCH.items():
+    for (mesh, folder, speed, span, shadow, solid, mats), places in BATCH.items():
         a = spawn(unreal.BLBatch, 0, 0, 0, None, folder, '%s x%d' % (mesh, len(places))); m = unreal.load_asset(MESH[mesh]); c = a.get_editor_property('copies'); names = slots_of(m)
-        c.set_mobility(unreal.ComponentMobility.MOVABLE if speed else unreal.ComponentMobility.STATIC); c.set_static_mesh(m); c.set_cast_shadow(shadow); COUNT[mesh] = COUNT.get(mesh, 0) + len(places)
+        c.set_mobility(unreal.ComponentMobility.MOVABLE if speed else unreal.ComponentMobility.STATIC); c.set_static_mesh(m); c.set_cast_shadow(shadow); c.set_collision_profile_name('BlockAll' if solid else 'NoCollision'); COUNT[mesh] = COUNT.get(mesh, 0) + len(places)
         for k, v in mats: c.set_material(names.index(k), unreal.load_asset(MI[v]))
         c.add_instances(places, False); a.set_editor_property('speed', float(speed)); a.set_editor_property('span', float(span))
     t = 'copies: %d pieces in %d draws' % (sum(map(len, BATCH.values())), len(BATCH)); BATCH.clear(); print(t)
@@ -187,6 +182,7 @@ def city(hx, hy, seed=9):
         out = 1 - 900 / d  # the billboard hangs in front of its tower
         if i % 4 == 3: far('Billboard_1000x2000', x * out, y * out, r.uniform(300, 900), face, s=1.5, Sign=tall[i // 4 % 2], Glow=glow[(i + 1) % 5])
         else: far('Billboard_2000x1000', x * out, y * out, r.uniform(700, 2300), face, s=r.uniform(1.0, 1.45), Sign=wide[i % 5], Glow=glow[(i + 1) % 5])
+    far('FarCity', 0, 0, 0, r.uniform(0, 360))
     for k in range(-10, 11): far('Rail_1600', 900, k * 1600, 1850, 90, Surface='Metal_Slate', Glow='Glow_Cyan')
     for y in (-hy - 1700, hy + 1700, -hy - 6500, hy + 6500): far('RailPylon', 900, y, -625, 0, Surface='Concrete_Dark', Glow='Glow_Coral')
     for k in range(4): far('Train_1800', 900, -hy - 2700 - 1850 * k, 2035, 90, speed=2400, span=16500, Surface='Metal_Bone', Glow='Glow_Sodium', Accent='Metal_Coral')

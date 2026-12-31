@@ -1,4 +1,5 @@
 #include "BLCharacter.h"
+#include "BLAir.h"
 #include "BLBot.h"
 #include "BLBullets.h"
 #include "BLFx.h"
@@ -106,6 +107,8 @@ ABLCharacter::ABLCharacter(const FObjectInitializer& ObjectInitializer)
 	AddGunPart(TEXT("HandL"), FVector(27, -1.2, -4.2), FVector(9, 8, 5.5));
 	AddGunPart(TEXT("ArmL"), FVector(6, -13, -14), FVector(40, 9, 9))->SetRelativeRotation(FRotator(24.f, 32.f, 0.f));
 
+	Air = CreateDefaultSubobject<UBLAir>(TEXT("Air"));
+	Air->SetupAttachment(GetRootComponent());
 	MuzzleFlash = CreateDefaultSubobject<UPointLightComponent>(TEXT("MuzzleFlash"));
 	MuzzleFlash->SetupAttachment(GunRoot);
 	MuzzleFlash->SetRelativeLocation(FVector(64, 0, 1.6));
@@ -151,6 +154,7 @@ void ABLCharacter::BeginPlay()
 		Camera->AddOrUpdateBlendable(Lens.Get(), 1.f);
 	}
 	LastView = GetControlRotation();
+	Air->Start();
 }
 
 /** Every gun has a fixed pattern the player can learn: a steep climb first, then a sway from side to side. */
@@ -562,6 +566,9 @@ void ABLCharacter::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	const UBLProgress* Settings = UBLProgress::Get(this);
+	const bool bPlaying = !IsHidden();
+	Air->Set(bPlaying ? FMath::Clamp((static_cast<float>(GetVelocity().Size()) - 550.f) / 1500.f, 0.f, 1.f) : 0.f, bPlaying && Health > 0.f ? FMath::Clamp((40.f - Health) / 30.f, 0.f, 1.f) : 0.f);
+	Air->SetVolumeMultiplier(Settings ? Settings->Effects : 0.8f);
 	Kit->SetSprinting((bSprintHeld || (Settings && Settings->bAlwaysSprint)) && ForwardInput > 0.3f && !bAiming);
 	Kit->MobilityScale = Weapon.Gun.Mobility * (GetWorld()->GetTimeSeconds() < RunnerUntil ? 1.1f : 1.f);
 	UpdateGear(DeltaSeconds);

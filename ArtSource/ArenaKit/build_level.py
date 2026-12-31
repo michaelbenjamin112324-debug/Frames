@@ -159,7 +159,7 @@ K('Floodlight_300', -3900, 1500, 0, 0, 'Dressing'); K('Floodlight_300', 3900, -6
 
 # =================================================================== signs, windows and cables (nothing here blocks)
 f = 'Dressing/Signs'
-for x, y, z, r, b in ((-2784, -1510, 400, -90, 'TuneIn'), (3980, -500, 400, 90, 'TuneIn'), (-600, 830, 400, 0, 'StayLoud')): K('Banner_150x400', x, y, z, r, f, Sign='Cloth_' + b, s=(1, 1, .8), solid=False).static_mesh_component.set_editor_property('receives_decals', False)
+for x, y, z, r, b in ((-2784, -1510, 400, -90, 'TuneIn'), (3980, -500, 400, 90, 'TuneIn'), (-600, 830, 400, 0, 'StayLoud')): K('Banner_150x400', x, y, z, r, f, Sign='Cloth_' + b, s=(1, 1, .8), solid=False)
 for x, y, z, r, k in ((-3978, 1100, 220, -90, 'Screen_Hello'), (3978, 900, 240, 90, 'Screen_Terminal'), (-1100, 2378, 160, 180, 'Screen_Bars')): K('Screen_300x170', x, y, z - 85, r, f, Sign=k, solid=False)
 light(-3860, 1100, 230, PURPLE, 14, 900, 'Light/Neon')
 for x in (-2600, -1000, 600, 2200): K('Pipes_400', x, 2362, 340, 0, 'Dressing', solid=False)
@@ -255,7 +255,7 @@ f = 'Dressing/Fungi'
 for i, (x, y) in enumerate(((335, -1955), (-345, -1255), (345, -1270), (-120, -1590), (-3950, 2335), (3950, 2335), (-2820, 2345), (3560, 2345), (-3480, 1770), (700, 2340), (-3940, -2330), (2870, -2335))): K('Fungi', x, y, 0, rnd.randrange(360), f, s=rnd.uniform(.9, 1.5), solid=False, Fungus='Fungus_Teal' if i % 3 else 'Fungus_Violet')
 for i, (x, y, z, r) in enumerate(((-3930, 2378, 90, 180), (3890, 2378, 100, 180), (-2900, 2378, 80, 180), (3480, 2378, 95, 180), (-2920, -2378, 85, 0), (2790, -2378, 90, 0), (-3890, -2378, 90, 0))): K('Fungi_Shelf', x, y, z, r, f, s=rnd.uniform(.9, 1.3), solid=False, Fungus='Fungus_Violet' if i % 3 == 0 else 'Fungus_Teal')
 for x, y, z in ((-300, -300, 0), (300, -300, 0), (-300, 300, 0), (300, 300, 0), (-300, -300, 380), (300, 300, 380), (0, -1600, 0), (3150, 400, 0), (3500, 1200, 0), (-3400, -800, 400)):
-    a = K('Dust_400', x, y, z, rnd.randrange(360), 'Dressing/Dust', solid=False); a.static_mesh_component.set_cast_shadow(False)
+    N('Dust_400', x, y, z, rnd.randrange(360), 'Dressing/Dust')
 
 # =================================================================== starts, posts, menu camera
 f = 'Gameplay'

@@ -4,8 +4,9 @@ blender --background --factory-startup --python make_kit.py -- <output folder>
 
 Centimetres. Grid 400 (half modules 200, fine snap 100). Every piece: pivot in the middle of its footprint,
 at the bottom. Floors: pivot in the middle of the TOP surface, so floors, walls and props share the same Z.
-Ramps rise towards +X. Vertex colour: R edge wear, B faces that may take graffiti.
-Material slots are named by role: Surface, Trim, Accent, Glass, Glow, Sign, Leaf, Rubber, Soil, Facade, Rain.
+Ramps rise towards +X. Vertex colour: R edge wear, G baked shade, B faces that may take graffiti.
+Faces of the slot Trim lie on the trim sheet of make_trims.py.
+Material slots are named by role: Surface, Trim, Accent, Glass, Glow, Sign, Leaf, Rubber, Soil, Facade, Rain, Holo, Steam, Imposter.
 """
 import math, os, random, sys, json
 import bpy, bmesh
@@ -15,6 +16,17 @@ OUT = sys.argv[sys.argv.index('--') + 1]
 os.makedirs(OUT, exist_ok=True)
 PIECES = {}
 rnd = random.Random(7)
+# The strips of the trim sheet, from make_trims.py: widest face in cm that takes it, first and last pixel row of 2048.
+TRIMS = ((9, 0, 128), (17, 128, 320), (30, 320, 576), (46, 576, 832), (90, 832, 1216), (9999, 1216, 1728)); TREAD = (1728, 2048)
+
+def trim_uv(face, layer):
+    """Lays a face on the strip that fits its short side. The strip runs along the long side and repeats."""
+    n = face.normal; k = max(range(3), key=lambda i: abs(n[i])); ax = [i for i in range(3) if i != k]; P = [(l, l.vert.co[ax[0]], l.vert.co[ax[1]]) for l in face.loops]
+    lo = [min(q[i] for q in P) for i in (1, 2)]; size = [max(q[i] for q in P) - lo[i - 1] for i in (1, 2)]; turn = size[1] > size[0]; short = max(.5, min(size))
+    a, b = next((a, b) for w, a, b in TRIMS if short <= w)
+    if k == 2 and n.z > 0 and short > 30: a, b = TREAD  # what people walk on
+    if abs(n[k]) < .985 or len(face.verts) > 6: a, b = a + (b - a) * .30, a + (b - a) * .42  # bevels and round things: the plain part of the strip
+    for l, u, v in P: x, y = (v, u - lo[0]) if turn else (u, v - lo[1]); l[layer].uv = (x * (b - a) / short / 2048, 1 - (b - y / short * (b - a)) / 2048)
 
 
 class Piece:
@@ -48,6 +60,7 @@ class Piece:
                 elif k == 1: u, v = (p.x if n.y < 0 else -p.x) / tile + .5, p.z / tile
                 else: u, v = (p.y if n.x > 0 else -p.y) / tile + .5, p.z / tile
                 l[self.uv].uv = (u, v)
+            if slot == 'Trim' and uv != 'keep': trim_uv(f, self.uv)
         return self
 
     def box(self, c, s, slot='Surface', bevel=2.0, wear=1.0, rot=None, tile=400.0):
@@ -686,13 +699,35 @@ p.quad(((-150, 0, 0), (150, 0, 0), (150, 0, 400), (-150, 0, 400)), 'Holo'); p.bo
 p = Piece('SM_AK_Steam_200x450')  # one upright sheet, seen from both sides
 p.quad(((-100, 0, 0), (100, 0, 0), (100, 0, 450), (-100, 0, 450)), 'Steam')
 
+# ------------------------------------------------------------------ the far city: 48 towers on cards, two triangles each, one draw. The pictures are in T_AK_Imposters, from make_imposters.py
+p = Piece('SM_AK_FarCity')
+for i in range(48):
+    a = math.radians(i * 7.5 + rnd.uniform(-2.6, 2.6)); d = rnd.uniform(15500, 21000); h = rnd.uniform(7000, 12500); w = h * .5; c = Vector((math.cos(a), math.sin(a), 0)); t = Vector((-c.y, c.x, 0)); m = c * d; z = rnd.uniform(-5200, -3800); k = rnd.randrange(8); u, v = k % 4 / 4, k // 4 / 2; q = .002
+    p.quad([m + t * w / 2 + Vector((0, 0, z)), m - t * w / 2 + Vector((0, 0, z)), m - t * w / 2 + Vector((0, 0, z + h)), m + t * w / 2 + Vector((0, 0, z + h))], 'Imposter', ((u + q, v + q), (u + .25 - q, v + q), (u + .25 - q, v + .5 - q), (u + q, v + .5 - q)))
+
+def bake(p, rays=20, reach=130.0):
+    """Shade that never changes, baked into the vertices (green): how closed in a corner is, by the piece itself and by the ground under it."""
+    from mathutils.bvhtree import BVHTree
+    if any(k in p.name for k in ('FarCity', 'Skyline', 'Mega', 'Rain', 'Dust', 'Holo', 'Steam', 'Leaf')): return
+    tree = BVHTree.FromBMesh(p.bm); low = min(v.co.z for v in p.bm.verts); g = random.Random(3); ways = []
+    for i in range(rays): z = math.sqrt((i + .5) / rays); f = i * 2.39996; ways.append((math.cos(f) * math.sqrt(1 - z * z), math.sin(f) * math.sqrt(1 - z * z), z))
+    for f in p.bm.faces:
+        n = f.normal; t = n.orthogonal().normalized(); b = n.cross(t); mid = f.calc_center_median()
+        for l in f.loops:
+            o = l.vert.co + (mid - l.vert.co).normalized() * min(1.5, (mid - l.vert.co).length * .3) + n * .4; dark = 0
+            for x, y, z in ways:
+                w = t * x + b * y + n * z; hit = tree.ray_cast(o, w, reach); d = hit[3] if hit[0] is not None else reach
+                if w.z < -.05 and low > -30: d = min(d, max(0, (o.z - low) / -w.z))
+                dark += 1 - d / reach
+            c = l[p.col]; l[p.col] = (c[0], min(1, dark / rays * 1.25), c[2], 1)
+
 # ------------------------------------------------------------------ export
 def write(p):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene; scene.unit_settings.system = 'METRIC'; scene.unit_settings.scale_length = 1.0
     me = bpy.data.meshes.new(p.name)
     if p.name.startswith('SM_AK_Wall') or True: p.bm.normal_update()
-    p.bm.to_mesh(me)
+    bake(p); p.bm.to_mesh(me)
     for s in p.slots: me.materials.append(bpy.data.materials.new(s))
     me.transform(Matrix.Scale(.01, 4))
     ob = bpy.data.objects.new(p.name, me); scene.collection.objects.link(ob)

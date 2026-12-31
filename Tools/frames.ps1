@@ -10,8 +10,10 @@
 #   Tools\frames film  MyMap        pictures along the camera path in Tools\film\MyMap.txt, upright for shorts, in Saved\Film\MyMap
 #   Tools\frames tour               every map on the Maps page in one session
 #   Tools\frames open  MyMap        play it yourself
+#   Tools\frames package           the finished game without the editor, in Saved\Package. Takes a while the first time
+#                       Tools\frames play MyMap -Packaged   the same match in the finished game
 # Unreal is looked for in the usual places. Set UE_ROOT to its folder if it is somewhere else.
-param([Parameter(Mandatory)][ValidateSet('compile','look','kit','new','build','check','play','film','tour','open')][string]$Do, [string]$Map, [switch]$East, [int]$Seconds = 35, [int]$Graphics = -1, [string]$Try = "", [int]$Width = 1920, [switch]$Stats)
+param([Parameter(Mandatory)][ValidateSet('compile','look','kit','new','build','check','play','film','tour','open','package')][string]$Do, [string]$Map, [switch]$East, [int]$Seconds = 35, [int]$Graphics = -1, [string]$Try = "", [int]$Width = 1920, [switch]$Stats, [switch]$Packaged)
 $Game = Split-Path $PSScriptRoot; $Project = "$Game\Frames.uproject"; $Kit = "$Game\ArtSource\ArenaKit"; $Logs = "$Game\Saved\Workflow"
 New-Item -ItemType Directory -Force $Logs | Out-Null
 function Stop-Here($Text) { Write-Host $Text -ForegroundColor Red; exit 1 }
@@ -45,7 +47,8 @@ $Height = [int]($Width * 9 / 16)
 function Start-Match([string]$Level, [string]$Vars, [string]$Until, [int]$Limit) {
     $name = if ($Level) { $Level } else { 'all' }; $log = "$Logs\$Do-$name.log"; Remove-Item $log -ErrorAction SilentlyContinue
     $where = if ($Level) { "/Game/ArenaKit/Maps/$Level" } else { '' }
-    $p = Start-Process $Editor -ArgumentList "`"$Project`" $where -game -RenderOffscreen -unattended -nosplash -nosound -ResX=$Width -ResY=$Height -ForceRes `"-dpcvars=bl.AutoStart=1,$Vars`" `"-abslog=$log`"" -PassThru
+    $exe, $first = if ($Packaged) { "$Game\Saved\Package\Windows\Frames\Binaries\Win64\Frames.exe"; 'Frames' } else { $Editor; "`"$Project`"" }
+    $p = Start-Process $exe -ArgumentList "$first $where -game -RenderOffscreen -unattended -nosplash -nosound -ResX=$Width -ResY=$Height -ForceRes `"-dpcvars=bl.AutoStart=1,$Vars`" `"-abslog=$log`"" -PassThru
     $w = [Diagnostics.Stopwatch]::StartNew(); $seen = $null; $done = $false
     while (-not $p.HasExited -and $w.Elapsed.TotalSeconds -lt $Limit -and -not $done) {
         Start-Sleep -Milliseconds 500
@@ -101,5 +104,11 @@ switch ($Do) {
         $to = "$Game\Saved\Film\$Short"; New-Item -ItemType Directory -Force $to | Out-Null; Move-Item "$shots\ak_photo_*.png" $to -Force; "Pictures: $((Get-ChildItem $to).Count) in $to"
     }
     'tour' { Invoke-WithoutSaving { Start-Match '' 'bl.MapTest=1' 'map test done' 300 } }
+    'package' {
+        & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$Project" -noP4 -platform=Win64 -clientconfig=Development -build -cook -stage -pak -iostore -compressed -archive "-archivedirectory=$Game\Saved\Package" -unattended -utf8output > "$Logs\package.log"
+        $bad = $LASTEXITCODE; Select-String "$Logs\package.log" -Pattern 'error|Error:|requires|BUILD ' | Select-Object -Last 14 | ForEach-Object { $_.Line.Substring(0, [Math]::Min(220, $_.Line.Length)) }
+        if ($bad) { Stop-Here 'Packaging failed. See Saved\Workflow\package.log' }
+        "Finished game: $([Math]::Round((Get-ChildItem "$Game\Saved\Package" -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)) MB in Saved\Package\Windows. Start Frames.exe."
+    }
     'open' { Start-Process $Editor -ArgumentList "`"$Project`" /Game/ArenaKit/Maps/$Level -game -windowed -ResX=1600 -ResY=900"; "Opening $Level." }
 }

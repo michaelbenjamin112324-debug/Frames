@@ -8,6 +8,7 @@
 class UBLMovementComponent;
 class UCRRecoilComponent;
 class UCRRecoilPattern;
+class UBLAir;
 class UCameraComponent;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
@@ -179,6 +180,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UCRRecoilPattern>> RecoilPatterns; // one for each gun carried
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> GunRoot;
+	UPROPERTY() TObjectPtr<UBLAir> Air;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> MuzzleFlash;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> GunParts;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> GunAccent;

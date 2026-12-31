@@ -47,6 +47,22 @@ def _import_textures(force):
             EAL.save_asset(path, False)
 
 
+def _slim(mesh):
+    """Compact vertices, and simpler copies for far away: 45 % of the triangles below a fifth of the screen, 12 % below a sixteenth."""
+    tools = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    settings = tools.get_lod_build_settings(mesh, 0)
+    settings.set_editor_property("use_high_precision_tangent_basis", False)
+    settings.set_editor_property("use_full_precision_u_vs", False)
+    tools.set_lod_build_settings(mesh, 0, settings)
+    if mesh.get_num_triangles(0) < 200:
+        return
+    options = unreal.StaticMeshReductionOptions()
+    options.set_editor_property("auto_compute_lod_screen_size", False)
+    options.set_editor_property("reduction_settings", [
+        unreal.StaticMeshReductionSettings(percent_triangles=share, screen_size=size) for share, size in ((1.0, 1.0), (0.45, 0.20), (0.12, 0.06))])
+    tools.set_lods(mesh, options)
+
+
 def _import_file(name, source, kind):
     """Each file holds one asset. Unreal versions name and place it differently, so it is looked up and moved."""
     final = "{}/{}".format(LOOK, name)
@@ -66,6 +82,8 @@ def _import_file(name, source, kind):
         EAL.delete_asset(final)
     if not EAL.rename_asset(right[0], final):
         raise RuntimeError("could not move it to " + final)
+    if kind is unreal.StaticMesh:
+        _slim(unreal.load_asset(final))
     EAL.save_asset(final, False)
     EAL.save_directory(folder, False, True)
 
@@ -95,8 +113,8 @@ def _import_all(force):
 
 
 # What changed since an older build, so it is made again once. The number is kept in Saved/frames_look.txt.
-STAMP = 18
-CHANGED = ("M_Gun", "M_Armor", "SM_Body_", "SM_Vanguard_", "SM_Rusher_", "SM_Marksman_")  # every name that begins like this
+STAMP = 19
+CHANGED = ("M_Gun", "M_Armor", "SM_")  # every name that begins like this
 GONE = ("S_Music_Pads", "S_Music_Pulse", "S_Music_Arp", "S_Music_Drums", "S_Music_Horn")  # the game has no music any more
 
 

@@ -1,18 +1,17 @@
 # What TEST ON THIS PC.bat does, one step per line
 compile
+look
 kit
 build LowTide
+play LowTide -Stats
 build DryDock
+play DryDock
 build LastTrain
+play LastTrain
 build LastRites
+play LastRites
 build HighRent
-build DeadAir
-play LowTide
-play LowTide -Try r.ScreenPercentage=50
-play DeadAir
 play HighRent
-play LowTide -Width 2560
-film LowTide
-film DryDock
-film LastTrain
-tour
+build DeadAir
+play DeadAir
+check DryDock
