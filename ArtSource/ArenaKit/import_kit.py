@@ -17,7 +17,7 @@ def task(path, dest, name, options=None):
     return t
 
 def group(n):
-    for key, folder in (('StreetLamp', 'Props'), ('Barricade', 'Cover'), ('ShackRow', 'Cover'), ('CarWreck', 'Cover'), ('Skyline', 'Backdrop'), ('Mega', 'Backdrop'), ('Billboard', 'Backdrop'), ('Rail_1600', 'Backdrop'), ('RailPylon', 'Backdrop'), ('Train_1800', 'Backdrop'), ('Flyer', 'Backdrop'), ('Shrub', 'Foliage'), ('Grass', 'Foliage'), ('Tree', 'Foliage'), ('Ivy', 'Foliage'), ('Sign', 'Signage'), ('Screen', 'Signage'), ('Banner', 'Signage'),
+    for key, folder in (('StreetLamp', 'Props'), ('Barricade', 'Cover'), ('ShackRow', 'Cover'), ('CarWreck', 'Cover'), ('Skyline', 'Backdrop'), ('Mega', 'Backdrop'), ('Billboard', 'Backdrop'), ('Rail_1600', 'Backdrop'), ('RailPylon', 'Backdrop'), ('Train_1800', 'Backdrop'), ('Flyer', 'Backdrop'), ('Mil_', 'Garrison'), ('Shrub', 'Foliage'), ('Grass', 'Foliage'), ('Tree', 'Foliage'), ('Ivy', 'Foliage'), ('Sign', 'Signage'), ('Screen', 'Signage'), ('Banner', 'Signage'),
                         ('Floor_', 'Floors'), ('Catwalk', 'Floors'), ('Block', 'Floors'), ('Ramp', 'Ramps'), ('Stairs', 'Ramps'), ('CoverWall', 'Cover'), ('Barrier', 'Cover'), ('Case', 'Cover'), ('Container', 'Cover'), ('Inflatable', 'Cover'), ('Planter', 'Cover'), ('CRT', 'Cover'), ('Server', 'Cover'),
                         ('Wall', 'Walls'), ('Pillar', 'Walls'), ('Parapet', 'Walls'), ('Railing', 'Walls'), ('BoardLegs', 'Walls')):
         if key in n: return folder
@@ -45,6 +45,10 @@ if 'meshes' in part:
     unreal.log('AKCHECK meshes %d bad %d' % (len(names), bad))
 
 if 'textures' in part:
+    unreal.SystemLibrary.execute_console_command(None, 'Interchange.FeatureFlags.Import.HDR 0')  # the old importer makes a cube out of a panorama
+    for n in [f[:-4] for f in os.listdir(SRC + '/Textures') if f.endswith('.hdr') and any(o in f for o in only.split(','))]:
+        unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task('%s/Textures/%s.hdr' % (SRC, n), ROOT + '/Textures/Backdrop', n)]); t = unreal.load_asset(ROOT + '/Textures/Backdrop/' + n)
+        print('%s is a %s' % (n, type(t).__name__)); EAL.save_asset(ROOT + '/Textures/Backdrop/' + n, False)
     fs = sorted(f[:-4] for f in os.listdir(SRC + '/Textures') if f.endswith('.png') and any(o in f for o in only.split(',')))
     def folder(n): return ROOT + '/Textures/' + ('Surfaces' if n.endswith(('_BC', '_N', '_ORM', '_Masks', '_Masks2')) else 'Graffiti' if '_Graf_' in n or '_Mark_' in n else 'Stencils' if '_Sten_' in n else 'Foliage' if '_Leaf_' in n else 'Backdrop' if 'Facade' in n else 'Signage')
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task('%s/Textures/%s.png' % (SRC, n), folder(n), n) for n in fs]); bad = 0

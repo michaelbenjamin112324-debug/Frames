@@ -18,6 +18,7 @@ class FRAMES_API ABLStage : public AActor
 public:
 	ABLStage();
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void Tick(float DeltaSeconds) override;
 
 	enum class EShow : uint8 { Nothing, Squad, Class };

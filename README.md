@@ -4,6 +4,8 @@
 
 Making maps, testing them and putting the project on GitHub: [WORKFLOW.md](WORKFLOW.md)
 
+The prompts, tools, skills and plugins behind it: [Docs/HOW_THIS_IS_MADE.md](Docs/HOW_THIS_IS_MADE.md)
+
 ## Open it
 1. Close Unreal. Unzip into a new, empty folder, never over an older copy: Unreal does not notice that the code changed.
 2. Double-click BUILD AND OPEN.bat. It compiles the code, then opens the project. It needs Visual Studio 2022 with the
@@ -99,7 +101,7 @@ All these numbers, and the field of view, are at the top of BLCharacter.cpp.
 | BLRagdoll | A falling soldier: jointed physics boxes that carry the armour. Holds the last pose, then gives way |
 | BLFx | All particles |
 | BLScenery | Sky dome, ship, cranes, spire, wall fittings, loose canisters and cases |
-| BLSounds | Sound effects and the layered music. Volumes are at the top of the .cpp |
+| BLSounds | Sound effects. There is no music |
 
 ## Frames and balance
 Play opens the frame screen. A frame is how you look and what you start with. Any frame carries any two guns, any
@@ -139,7 +141,7 @@ stay inside the frame time (not inside the editor). The settings are in ABLPlaye
 | Speed streaks and red edge | ArtSource/rush.hlsl |
 | Armour, burning away | ArtSource/armor.hlsl. Team and class colours: FBLUniform in BLLook |
 | Soldiers, hands, scenery | ArtSource/Blender/make_models.py (Blender), then ArtSource/split_models.py |
-| Sounds and music | ArtSource/Sound/*.wav. Replace one, keep the name, delete Content/Look and reopen |
+| Sounds | ArtSource/Sound/*.wav. Replace one, keep the name, delete Content/Look and reopen |
 | Sun, haze, colour grading | ABLGameMode::BuildArena |
 | Gun models | ArtSource/Guns, made by ArtSource/prepare_guns.py from the Quaternius pack. To use another model, import it over Content/Look/SM_<name>, barrel along +X |
 | Speed against quality | Top of BLPlayerController.cpp |
@@ -155,7 +157,7 @@ Gun and scope models: Sci-Fi Modular Gun Pack by Quaternius (quaternius.com), CC
 
 HUD fonts: Barlow, SIL Open Font License, in Content/Fonts/OFL.txt. Keep that file with the game.
 
-Soldiers, hands, scenery, sounds and music were made for this project.
+Soldiers, hands, scenery and sounds were made for this project.
 
 The city's signs use Noto Sans CJK (SIL Open Font License) as pictures only.
 

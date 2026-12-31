@@ -101,7 +101,6 @@ public:
 	float PadSpeedY = 1.f;
 	float FieldOfView = 110.f;
 	float Effects = 0.8f;
-	float Music = 0.55f;
 	int32 Skill = 1; // 0 easy, 1 normal, 2 hard
 	bool bInvert = false;
 	bool bAssist = true;

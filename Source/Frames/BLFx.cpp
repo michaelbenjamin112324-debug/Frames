@@ -137,6 +137,7 @@ void ABLFx::Burst(UWorld* World, EBLBurst Kind, const FVector& At, const FVector
 	case EBLBurst::Boom:   Fx->AddFlare(At, FLinearColor(14.f, 7.f, 2.4f, 1.f), 700, 0.13f); Fx->AddSparks(At, Up, FLinearColor(12.f, 5.f, 1.2f), 60, 600, 2600, 0.25f, 0.9f, 2.6f);
 		Fx->AddSmoke(At, Up, FLinearColor(4.2f, 1.5f, 0.4f, 0.9f), 14, 90, 240, 900, 0.42f, 2.6f); Fx->AddSmoke(At, Up, FLinearColor(0.10f, 0.095f, 0.09f, 0.7f), 20, 120, 340, 700, 2.2f, 2.6f); break;
 	case EBLBurst::Paint:  Fx->AddSmoke(At, N, FLinearColor(0.8f, 0.75f, 0.7f, 0.3f), 10, 15, 50, 200, 0.7f, 0.9f); break;
+	case EBLBurst::Splash: Fx->AddSparks(At, N, FLinearColor(0.16f, 0.20f, 0.25f), 3, 60, 190, 0.08f, 0.18f, 0.9f); break;
 	case EBLBurst::Hook:   Fx->AddSparks(At, N, Blue, 24, 300, 1000, 0.12f, 0.42f, 0.9f); Fx->AddFlare(At, Blue, 90, 0.14f); break;
 	}
 }

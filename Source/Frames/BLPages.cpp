@@ -241,7 +241,6 @@ TSharedRef<SWidget> SBLPages::Settings()
 	Left->AddSlot().AutoHeight()[ Words(TEXT("Game"), 26, PageInk, true) ];
 	AddNumber(Left, TEXT("Field of view"), Number(&UBLProgress::FieldOfView), 80.f, 120.f, 5.f, [](float V) { return FString::Printf(TEXT("%.0f"), V); });
 	AddNumber(Left, TEXT("Effects"), Number(&UBLProgress::Effects), 0.f, 1.f, 0.1f, Percent);
-	AddNumber(Left, TEXT("Music"), Number(&UBLProgress::Music), 0.f, 1.f, 0.1f, Percent);
 	TSharedRef<SHorizontalBox> Skills = SNew(SHorizontalBox);
 	Skills->AddSlot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).WidthOverride(260.f)[ Words(TEXT("Enemies"), 16, PageInk) ] ];
 	const TCHAR* const Names[] = { TEXT("Easy"), TEXT("Normal"), TEXT("Hard") };

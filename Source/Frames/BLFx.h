@@ -6,7 +6,7 @@
 
 class UInstancedStaticMeshComponent;
 
-enum class EBLBurst : uint8 { Wall, Pellet, Armor, Crit, Prop, Ash, Muzzle, Boost, Land, Hook, Boom, Paint };
+enum class EBLBurst : uint8 { Wall, Pellet, Armor, Crit, Prop, Ash, Muzzle, Boost, Land, Hook, Boom, Paint, Splash };
 
 /**
  * Every short-lived effect: bullet streaks, sparks, smoke, jets, shell casings.

@@ -7,6 +7,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
@@ -63,6 +64,12 @@ void ABLStage::BeginPlay()
 	Show(Showing); // the menu may have asked before this ran
 }
 
+void ABLStage::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (GEngine) { GEngine->SetMaxFPS(0.f); }
+	Super::EndPlay(Reason);
+}
+
 void ABLStage::Show(EShow What)
 {
 	Showing = What;
@@ -70,6 +77,12 @@ void ABLStage::Show(EShow What)
 	KeyLight->SetVisibility(What != EShow::Nothing);
 	RimLight->SetVisibility(What != EShow::Nothing);
 	SetActorTickEnabled(What != EShow::Nothing);
+	FPostProcessSettings& Lens = Camera->PostProcessSettings; // a wide open lens: the soldiers are sharp, the city behind them is not
+	Lens.bOverride_DepthOfFieldFocalDistance = Lens.bOverride_DepthOfFieldFstop = Lens.bOverride_DepthOfFieldSensorWidth = true;
+	Lens.DepthOfFieldFocalDistance = What == EShow::Class ? 215.f : 400.f;
+	Lens.DepthOfFieldFstop = What == EShow::Class ? 1.8f : 1.0f;
+	Lens.DepthOfFieldSensorWidth = 36.f;
+	if (GEngine) { GEngine->SetMaxFPS(What == EShow::Nothing ? 0.f : 60.f); } // the card may rest in the menu
 }
 
 /** The same places as ABLCharacter::ShapeGun, without the hands. */

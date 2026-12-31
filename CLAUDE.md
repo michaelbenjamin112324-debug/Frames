@@ -6,9 +6,11 @@ A single player movement shooter in Unreal Engine 5.9, C++, by BuiltbyMikeB. Six
 ## Work on it
 
 - `TEST ON THIS PC.bat` runs every step in `Tools/test_plan.txt` and writes `Saved/Workflow/report.txt`. Read the report, fix, run again.
+- `KEEP TESTING.bat` waits for update.zip until midnight and does the same with each one. The PC rests after every match.
 - One step: `Tools\frames compile | look | kit | build <Map> | check <Map> | play <Map> [-Graphics 0..2] [-Width 2560] [-Try "r.X=1"] | tour`.
 - Gun numbers: `Source/Frames/BLWeaponData.h`, then `g++ -std=c++20 Tests/balance_test.cpp -o balance && ./balance`.
 - Movement numbers: `Source/Frames/BLMovementComponent.h`. Models: `ArtSource/Blender/make_models.py`, then `ArtSource/split_models.py`.
+- The colour of the picture: `BLLook::Grade`, once for all maps. City, garrison and night: `ArtSource/ArenaKit/street.py`.
 - Maps are scripts in `ArtSource/ArenaKit`. Building one wipes changes made by hand in the editor.
 
 ## Rules of this project

@@ -14,6 +14,7 @@ class M:
         path = MAT + '/Masters/' + name; s.path, s.y = path, -900
         s.m = unreal.load_asset(path) if EAL.does_asset_exist(path) else T.create_asset(name, MAT + '/Masters', unreal.Material, unreal.MaterialFactoryNew())
         MEL.delete_all_material_expressions(s.m)
+        if props.get('material_domain') is None: s.m.set_editor_property('used_with_instanced_static_meshes', True)
         for k, v in props.items(): s.m.set_editor_property(k, v)
     def n(s, kind, **props):
         s.y += 130; e = MEL.create_material_expression(s.m, getattr(unreal, 'MaterialExpression' + kind), -900, s.y)
@@ -60,7 +61,7 @@ def surface(name, graffiti):
     ins = [('BC', bc, 'RGB'), ('Paint', bc, 'A'), ('ORM', orm, 'RGB'), ('K', mk, 'RGB'), ('Moss', mk, 'A'), ('VC', vc, ''), ('L', loc), ('N', nrm),
            ('Tint', s.vector('Tint', (.8, .8, .78))), ('Base', s.vector('BaseTint', (1, 1, 1))), ('Grime', s.scalar('Grime', .6)), ('Leaks', s.scalar('Leaks', .6)), ('MossAmt', s.scalar('MossAmount', 0)), ('Wear', s.scalar('EdgeWear', .7)),
            ('WornCol', s.vector('WornColour', (.36, .35, .33))), ('RoughMul', s.scalar('RoughScale', 1)), ('MetalAdd', s.scalar('MetalAdd', 0)), ('WornMetal', s.scalar('WornMetal', 0)),
-           ('P', w), ('K2', mk2, 'RGB'), ('Scratch', s.scalar('Scratches', .25, 'Wear')), ('Mud', s.scalar('Mud', .6, 'Wear')), ('Bleach', s.scalar('SunBleach', 0, 'Wear')), ('SunSide', s.vector('SunSide', (-.35, .87, .34), 'Wear')), ('Wet', s.scalar('Wet', 0, 'Wear')), ('Level', s.scalar('PuddleLevel', .52, 'Wear')), ('Soak', s.scalar('Soak', .55, 'Wear'))]
+           ('P', w), ('K2', mk2, 'RGB'), ('Scratch', s.scalar('Scratches', .25, 'Wear')), ('Mud', s.scalar('Mud', .6, 'Wear')), ('Bleach', s.scalar('SunBleach', 0, 'Wear')), ('SunSide', s.vector('SunSide', (-.35, .87, .34), 'Wear')), ('Wet', s.scalar('Wet', 0, 'Wear')), ('Level', s.scalar('PuddleLevel', .52, 'Wear')), ('Soak', s.scalar('Soak', .55, 'Wear')), ('Style', s.scalar('PaintedTones', 1, 'Style')), ('Vary', s.scalar('RoughnessVariation', 1, 'Style'))]
     g = ''
     if graffiti:
         a = s.n('TextureCoordinate'); st = s.code('float2 q = (UV - Mid.xy) / max(Size.xy, .01) + .5; return saturate(q);', [('UV', a), ('Mid', s.vector('GraffitiCentre', (.5, .5, 0), 'Graffiti')), ('Size', s.vector('GraffitiSize', (.95, .5, 0), 'Graffiti'))], kind='FLOAT2')
@@ -74,6 +75,8 @@ float sunny = saturate(dot(N, SunSide)) * Paint * Bleach * (.45 + .55 * blot); C
 float foot = side * saturate(1 - L.z / 110.0) * (.45 + blot);
 float dirt = saturate(Grime * (blot * .55 + foot * .75 + (1 - ORM.r) * .6)); float leak = Leaks * K.r * side;
 C *= lerp(1, float3(.40, .36, .30), dirt); C *= lerp(1, float3(.38, .33, .27), leak * .8);
+float tone = K.g * .6 + K2.b * .4; tone = lerp(tone, (floor(tone * 4) + smoothstep(.3, .7, frac(tone * 4))) / 4, .65); C *= lerp(1, lerp(.76, 1.20, tone), Style); // tones laid on like paint
+C *= lerp(1, lerp(float3(.58, .78, .90), 1, smoothstep(.40, .95, ORM.r)), Style); C = lerp(C, saturate(C * 1.8 + .03), VC.r * .40 * Style); // cold hollows, light edges
 float worn = saturate(Wear * VC.r * smoothstep(.30, .55, K.g + K.b * .6 + .12));
 C = lerp(C, WornCol, worn);
 float m = saturate(MossAmt * Moss * (up * .9 + foot * 1.3 + leak * .4));
@@ -81,7 +84,9 @@ C = lerp(C, float3(.075, .125, .025) * (.6 + K.g), m);
 float sc = saturate(Scratch * K2.g) * (1 - m); C = lerp(C, WornCol, sc * .85); worn = max(worn, sc);
 float mud = saturate(Mud * side * (K2.r * (1 - smoothstep(40, 190, P.z)) + (1 - smoothstep(4, 34 * (.4 + K.g), P.z)) * .8)) * step(-20, P.z); C = lerp(C, float3(.115, .078, .047) * (.7 + .6 * K.g), mud);
 float damp = Wet * up; Pud = saturate(damp * smoothstep(Level - .06, Level + .06, K2.b + (ORM.r - .85) * .25)); C *= lerp(1, .72, damp);
-OutR = saturate(lerp(lerp(ORM.g * RoughMul, .85, dirt * .6 + m), .42, worn * WornMetal)); OutR = lerp(OutR, .72, mud); OutR = lerp(OutR, OutR * (.42 + .4 * K.g), Soak * (.5 + .5 * K.r) ); C *= lerp(1, .74, Soak * (.4 + .6 * leak)); OutR = lerp(lerp(OutR, .34, damp * .8), .035, Pud); OutM = saturate(lerp((ORM.b + MetalAdd) * (1 - dirt * .5) * (1 - m), WornMetal, worn)) * (1 - mud); OutAO = ORM.r;
+OutR = saturate(lerp(lerp(ORM.g * RoughMul, .85, dirt * .6 + m), .42, worn * WornMetal)); OutR = lerp(OutR, .72, mud); OutR = lerp(OutR, OutR * (.42 + .4 * K.g), Soak * (.5 + .5 * K.r) ); C *= lerp(1, .74, Soak * (.4 + .6 * leak));
+float smear = smoothstep(.46, .74, K.b * .55 + K2.r * .5); OutR = clamp(OutR * (1 + Vary * ((K2.b - .5) * .55 + (K.g - .5) * .40 - smear * .34 + sc * -.25 + dirt * .15)), .06, .97); // smeared, polished and dull places side by side
+OutR = lerp(lerp(OutR, .34, damp * .8), .035, Pud); OutM = saturate(lerp((ORM.b + MetalAdd) * (1 - dirt * .5) * (1 - m), WornMetal, worn)) * (1 - mud); OutAO = ORM.r;
 return clamp(C, .02, lerp(.88, .98, OutM)); // no real surface is blacker than coal or whiter than snow''', ins, [('OutR', 'FLOAT1'), ('OutM', 'FLOAT1'), ('OutAO', 'FLOAT1'), ('Pud', 'FLOAT1')])
     nn = s.code('''float3 n = A; n.xy += B.xy * Amt; n = lerp(n, float3(0, 0, 1), Pud * .97);
 if (Pud > .1) for (int i = 0; i < 2; i++) { float2 q = P.xy / 30 + i * 7.3; float2 c = floor(q); float h = frac(sin(dot(c, float2(12.98, 78.23)) + i) * 43758.5); float t = frac(T * (.8 + .5 * h) + h * 9); float2 d = frac(q) - .5 - (float2(h, frac(h * 17)) - .5) * .4; float l = length(d); float e = (l - t * .42) * 26; n.xy += d / max(l, .01) * sin(e) * exp(-e * e * .25) * (1 - t) * .28 * Pud * Rain; } // rings of the rain
@@ -121,8 +126,13 @@ def rain():
 for (int i = 0; i < 2; i++) { float n = floor(r * lerp(.36, .22, saturate(r / 900.0)) * (1 + i * .37)); float x = ang * n + i * .37; float id = floor(x); float h = frac(sin(id * 12.9898 + i * 4.1) * 43758.5); float h2 = frac(h * 91.7); float len = 190 + r * .35; float y = frac((P.z + T * (1500 + 500 * h)) / (len * (3 + 5 * h2)) + h * 13); float w = abs(frac(x) - .2 - .6 * h2); float px = fwidth(ang * n); px = min(px, .2); a += smoothstep(.035 + px, 0, w) * smoothstep(0, .03, y) * smoothstep(.10, .03, y) * (.35 + .65 * h2); }
 return Col * a * Amount * Open;""", [('P', s.n('WorldPosition')), ('T', s.n('Time')), ('ObjectPositionWS', s.n('ObjectPositionWS')), ('Col', s.vector('Tint', (.55, .66, .85))), ('Amount', s.scalar('Amount', .022)), ('Open', s.scalar('Open', 1))])
     s.out(c, '', P.MP_EMISSIVE_COLOR); s.done()
+def night_sky():
+    """The panorama from make_night_sky.py, seen from wherever the eye is."""
+    s = M('M_AK_NightSky', two_sided=True, is_sky=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT); way = s.code('return -E;', [('E', s.n('CameraVectorWS'))])
+    pic = s.n('TextureSampleParameterCube', parameter_name='Sky', texture=tex('T_AK_NightSky'), sampler_type=ST.SAMPLERTYPE_LINEAR_COLOR); s.wire(way, '', pic, 'UVs')
+    s.out(s.code('return Sky * Strength;', [('Sky', pic, 'RGB'), ('Strength', s.scalar('Strength', 1.6))]), '', P.MP_EMISSIVE_COLOR); s.done()
 def masters():
-    rain()
+    rain(); night_sky()
     surface('M_AK_Surface', False); surface('M_AK_SurfaceGraffiti', True)
     s = M('M_AK_Vinyl', used_with_nanite=True, shading_model=unreal.MaterialShadingModel.MSM_SUBSURFACE); w, nrm = s.world(); mk = s.masks(w, nrm, 500.0)
     c = s.code('float f = pow(1 - saturate(dot(N, E)), 2.2); Sub = Tint * .55; OutR = Rough + K.g * .10 * Grime + K.b * .15; Em = Tint * f * Rim; return Tint * lerp(1, float3(.5, .46, .36), Grime * smoothstep(.45, .8, K.g));', [('Tint', s.vector('Tint', (.62, 1, .02))), ('N', nrm), ('E', s.n('CameraVectorWS')), ('K', mk, 'RGB'), ('Grime', s.scalar('Grime', .5)), ('Rough', s.scalar('Rough', .12)), ('Rim', s.scalar('Rim', 0))], [('Sub', 'FLOAT3'), ('OutR', 'FLOAT1'), ('Em', 'FLOAT3')])
@@ -185,14 +195,16 @@ def mi(name, master, folder, tx=None, **kw):
     MEL.update_material_instance(a); EAL.save_asset(path, False); COUNT[0] += 1
 def st(x): return dict(Colour='T_AK_%s_BC' % x, Normal='T_AK_%s_N' % x, ORM='T_AK_%s_ORM' % x)
 S = 'M_AK_Surface'
-for n, tint, moss in (('Concrete', (.52, .51, .50), 0), ('Concrete_Dark', (.28, .29, .31), 0), ('Concrete_Mossy', (.44, .45, .42), .7)): mi('MI_AK_' + n, S, 'Concrete', st('Concrete'), Tint=tint, BaseTint=tint, MossAmount=moss, WornColour=(.34, .32, .29), Grime=.8, Leaks=.9)
-for n, tint, moss, gr in (('Pavers', (.50, .49, .48), .1, .8), ('Pavers_Mossy', (.42, .42, .39), .5, .9), ('Pavers_Dark', (.30, .31, .33), .1, .8), ('Pavers_Coral', (.50, .20, .18), .1, .8), ('Pavers_Lime', (.34, .42, .14), .1, .8)): mi('MI_AK_' + n, S, 'Concrete', st('Pavers'), Tint=tint, MossAmount=moss, Grime=gr, Wet=.95, PuddleLevel=.60)
+for n, tint, moss in (('Concrete', (.52, .51, .50), 0), ('Concrete_Dark', (.28, .29, .31), 0), ('Concrete_Mossy', (.44, .45, .42), .7)): mi('MI_AK_' + n, S, 'Concrete', st('Concrete'), Tint=tint, BaseTint=tint, MossAmount=moss, WornColour=(.34, .32, .29), Grime=.9, Leaks=1.0, Wet=.75, PuddleLevel=.64)
+for n, tint, moss, gr in (('Pavers', (.50, .49, .48), .1, .8), ('Pavers_Mossy', (.42, .42, .39), .5, .9), ('Pavers_Dark', (.30, .31, .33), .1, .8), ('Pavers_Coral', (.50, .20, .18), .1, .8), ('Pavers_Lime', (.34, .42, .14), .1, .8)): mi('MI_AK_' + n, S, 'Concrete', st('Pavers'), Tint=tint, MossAmount=moss, Grime=gr, Wet=1.0, PuddleLevel=.56)
 for c in COL:
     if c == 'White': continue
     mi('MI_AK_Plaster_' + c, S, 'Plaster', st('Plaster'), Tint=old(COL[c]), BaseTint=(.55, .52, .48), Leaks=.9); mi('MI_AK_Metal_' + c, S, 'Metal', st('Metal'), Tint=old(COL[c], .35, .75), Grime=.8, RoughScale=.9, WornMetal=.95, WornColour=(.40, .30, .22), EdgeWear=.9, Scratches=.5)
     mi('MI_AK_Plaster_%s_Filthy' % c, S, 'Plaster', st('Plaster'), Tint=old(COL[c], .72, .42), BaseTint=(.42, .39, .35), Grime=1.0, Leaks=1.0, MossAmount=.35); mi('MI_AK_Metal_%s_Clean' % c, S, 'Metal', st('Metal'), Tint=COL[c], Grime=.15, Leaks=.1, EdgeWear=.3, RoughScale=.7)
     mi('MI_AK_Shell_' + c, S, 'Shell', st('Metal'), Tint=old(COL[c], .50, .55), Grime=.8, Leaks=.6, EdgeWear=.55, WornColour=tuple(min(1, x * .6 + .22) for x in COL[c]), Tile=.5, RoughScale=.8)
-mi('MI_AK_Asphalt', S, 'Concrete', st('Asphalt'), Tint=(1.7, 1.7, 1.75), SunBleach=0.0, Grime=.3); mi('MI_AK_Asphalt_Wet', S, 'Concrete', st('Asphalt'), Tint=(1.7, 1.7, 1.75), SunBleach=0.0, Grime=.3, Wet=1.0, PuddleLevel=.54)
+mi('MI_AK_Asphalt', S, 'Concrete', st('Asphalt'), Tint=(1.7, 1.7, 1.75), SunBleach=0.0, Grime=.3); mi('MI_AK_Asphalt_Wet', S, 'Concrete', st('Asphalt'), Tint=(1.7, 1.7, 1.75), SunBleach=0.0, Grime=.5, Wet=1.0, PuddleLevel=.51)
+mi('MI_AK_NightSky', 'M_AK_NightSky', 'Backdrop')
+for n, tint, worn in (('Gun', (.060, .066, .070), (.24, .24, .23)), ('Olive', (.100, .105, .062), (.26, .22, .15))): mi('MI_AK_Metal_' + n, S, 'Metal', st('Metal'), Tint=tint, Grime=.7, Leaks=.9, Tile=2.0, RoughScale=.8, WornMetal=.9, WornColour=worn, EdgeWear=1.0, Scratches=.55)  # what the garrison brought
 mi('MI_AK_Brushed_Steel', 'M_AK_Brushed', 'Metal'); mi('MI_AK_Brushed_Brass', 'M_AK_Brushed', 'Metal', Tint=(1.35, 1.0, .52))
 for c in ('Lime', 'Coral', 'Orange', 'Bone', 'Slate'): mi('MI_AK_Cloth_Plain_' + c, 'M_AK_Cloth', 'Cloth', Tint=tuple(min(.85, x) for x in COL[c]), UsePicture=0.0, WidthCm=400.0, FrayedEnd=.6, FrayCm=10.0, Light=0.0)
 # ---- the slum: rust, soot, wood, rubbish, fuel
@@ -212,7 +224,7 @@ for n, tint in (('Fair', (.72, .47, .37)), ('Tan', (.56, .34, .23)), ('Brown', (
 for n, tint in (('Ivory', (.86, .78, .60)), ('Coral', (.80, .10, .10)), ('Lime', (.50, .78, .08))): mi('MI_AK_Wax_' + n, 'M_AK_Wax', 'Wax', Tint=tint, FlameGlow=.5)
 for c in ('Lime', 'Coral', 'Purple', 'Orange', 'Bone'): mi('MI_AK_Vinyl_' + c, 'M_AK_Vinyl', 'Vinyl', Tint=COL[c])
 for t in TEX:
-    if '_Sign_' in t or '_Board_' in t or '_Blade_' in t or '_Banner_' in t: mi('MI' + t[1:], 'M_AK_Sign', 'Signage', dict(Picture=t), Light=.55 if '_Blade_' in t else .02, Tint=(.26, .25, .23), Grime=1.0)
+    if '_Sign_' in t or '_Board_' in t or '_Blade_' in t or '_Banner_' in t: mi('MI' + t[1:], 'M_AK_Sign', 'Signage', dict(Picture=t), Light=.55 if '_Blade_' in t else .02, Tint=(.62, .60, .54) if '_Mil' in t else (.26, .25, .23), Grime=1.0)
     if '_Neo_' in t: mi('MI' + t[1:], 'M_AK_Sign', 'Signage', dict(Picture=t), Light=.7 if t.endswith(('Fine', 'God')) else 2.0, Grime=.35, Flicker=1.0 if t.endswith(('Hotel', 'Debt')) else 0.0)
     if '_Win_' in t: mi('MI' + t[1:], 'M_AK_Sign', 'Signage', dict(Picture=t), Light=1.1, Grime=.8)
     if t in ('T_AK_Tape', 'T_AK_Photo_Wall'): mi('MI' + t[1:], 'M_AK_Sign', 'Signage', dict(Picture=t), Light=0.0)
@@ -230,11 +242,11 @@ IDX = {p.split('/')[-1].split('.')[0]: p.split('.')[0] for p in EAL.list_assets(
 base = dict(Surface='MI_AK_Plaster_Bone', Trim='MI_AK_Metal_Ink', Accent='MI_AK_Metal_Lime', Glass='MI_AK_Glass', Glow='MI_AK_Glow_White', Sign='MI_AK_Sign_DeadAir', Leaf='MI_AK_Leaf_Shrub', Rubber='MI_AK_Rubber', Soil='MI_AK_Soil', Facade='MI_AK_Facade', Wax='MI_AK_Wax_Ivory', Fungus='MI_AK_Fungus_Teal', Dust='MI_AK_Dust', Rain='MI_AK_Rain')
 special = {'Barricade': dict(Surface='MI_AK_Metal_Rust', Accent='MI_AK_Metal_Tin', Trim='MI_AK_Metal_Slate', Soil='MI_AK_Wood'), 'ShackRow': dict(Surface='MI_AK_Metal_Rust', Accent='MI_AK_Metal_Tin', Trim='MI_AK_Metal_Rust', Soil='MI_AK_Wood', Sign='MI_AK_Win_Tv', Rubber='MI_AK_Cloth_Plain_Coral'), 'CarWreck': dict(Surface='MI_AK_Metal_Soot', Accent='MI_AK_Metal_Rust', Trim='MI_AK_Metal_Soot', Soil='MI_AK_Metal_Rust'), 'TrashPile': dict(Rubber='MI_AK_Bag', Accent='MI_AK_Bag_Blue', Soil='MI_AK_Wood', Trim='MI_AK_Metal_Tin'),
     'FuelBarrel': dict(Surface='MI_AK_Metal_Fuel', Accent='MI_AK_Metal_Orange'), 'FireDrum': dict(Surface='MI_AK_Metal_Soot', Glow='MI_AK_Glow_Ember', Soil='MI_AK_Wood'), 'StreetLamp': dict(Surface='MI_AK_Metal_Slate', Glow='MI_AK_Glow_Sodium'), 'Fusebox': dict(Surface='MI_AK_Metal_Slate', Glow='MI_AK_Glow_Orange'), 'Laundry': dict(Rubber='MI_AK_Cloth_Plain_Bone', Accent='MI_AK_Cloth_Plain_Coral', Sign='MI_AK_Cloth_Plain_Slate'), 'Tarp': dict(Rubber='MI_AK_Cloth_Plain_Slate', Soil='MI_AK_Wood'), 'ACUnit': dict(Surface='MI_AK_Metal_Tin', Accent='MI_AK_Metal_Ink'), 'Mattress': dict(Surface='MI_AK_Bedding', Rubber='MI_AK_Blanket', Accent='MI_AK_Bedding'), 'Tent': dict(Rubber='MI_AK_Bag_Blue', Accent='MI_AK_Blanket'),
-    'Belongings': dict(Surface='MI_AK_Shell_Slate', Trim='MI_AK_Metal_Rust', Soil='MI_AK_Wood', Accent='MI_AK_Blanket', Sign='MI_AK_Photo_Wall', Rubber='MI_AK_Bag'), 'Bear': dict(Accent='MI_AK_Bear', Soil='MI_AK_Bedding'), 'Shrine': dict(Soil='MI_AK_Wood', Sign='MI_AK_Photo_Wall', Trim='MI_AK_Metal_Rust', Glow='MI_AK_Glow_Orange', Leaf='MI_AK_Metal_Slate', Accent='MI_AK_Flowers'), 'Tape': dict(Sign='MI_AK_Tape'), 'AK_Window': dict(Sign='MI_AK_Win_Argue', Surface='MI_AK_Concrete', Trim='MI_AK_Metal_Rust'), 'Floor': dict(Surface='MI_AK_Pavers'), 'Block': dict(Surface='MI_AK_Concrete'), 'Ramp': dict(Surface='MI_AK_Concrete', Accent='MI_AK_Metal_Orange'), 'Stairs': dict(Surface='MI_AK_Concrete', Accent='MI_AK_Metal_Orange'), 'Pillar': dict(Surface='MI_AK_Concrete', Accent='MI_AK_Metal_Orange'), 'Parapet': dict(Surface='MI_AK_Concrete'), 'Barrier': dict(Surface='MI_AK_Concrete'),
-    'WallRun': dict(Surface='MI_AK_Metal_Ink', Sign='MI_AK_Board_Chevron'), 'Case_': dict(Surface='MI_AK_Shell_Coral', Accent='MI_AK_Metal_Ink'), 'Container': dict(Surface='MI_AK_Metal_Purple'), 'Inflatable': dict(Surface='MI_AK_Vinyl_Lime'), 'Planter': dict(Surface='MI_AK_Concrete_Mossy', Accent='MI_AK_Metal_Bone'), 'CRT': dict(Surface='MI_AK_Shell_Bone', Glow='MI_AK_Screen_Static'), 'Server': dict(Surface='MI_AK_Metal_Slate', Glow='MI_AK_Glow_Mint'),
+    'Belongings': dict(Surface='MI_AK_Shell_Slate', Trim='MI_AK_Metal_Rust', Soil='MI_AK_Wood', Accent='MI_AK_Blanket', Sign='MI_AK_Photo_Wall', Rubber='MI_AK_Bag'), 'Bear': dict(Accent='MI_AK_Bear', Soil='MI_AK_Bedding'), 'Shrine': dict(Soil='MI_AK_Wood', Sign='MI_AK_Photo_Wall', Trim='MI_AK_Metal_Rust', Glow='MI_AK_Glow_Orange', Leaf='MI_AK_Metal_Slate', Accent='MI_AK_Flowers'), 'Tape': dict(Sign='MI_AK_Tape'), 'AK_Window': dict(Sign='MI_AK_Win_Argue', Surface='MI_AK_Concrete', Trim='MI_AK_Metal_Rust'), 'Floor': dict(Surface='MI_AK_Pavers'), 'Block': dict(Surface='MI_AK_Concrete'), 'Ramp': dict(Surface='MI_AK_Concrete', Accent='MI_AK_Metal_Orange'), 'Stairs': dict(Surface='MI_AK_Concrete', Accent='MI_AK_Metal_Orange'), 'Pillar': dict(Surface='MI_AK_Concrete', Accent='MI_AK_Metal_Orange'), 'Parapet': dict(Surface='MI_AK_Concrete'), 'Barrier': dict(Surface='MI_AK_Concrete', Trim='MI_AK_Metal_Gun', Glow='MI_AK_Glow_Orange'),
+    'WallRun': dict(Surface='MI_AK_Metal_Ink', Sign='MI_AK_Board_Chevron'), 'Case_': dict(Surface='MI_AK_Shell_Coral', Accent='MI_AK_Metal_Ink', Trim='MI_AK_Metal_Gun', Glow='MI_AK_Glow_Mint'), 'Container': dict(Surface='MI_AK_Metal_Purple'), 'Inflatable': dict(Surface='MI_AK_Vinyl_Lime'), 'Planter': dict(Surface='MI_AK_Concrete_Mossy', Accent='MI_AK_Metal_Bone'), 'CRT': dict(Surface='MI_AK_Shell_Bone', Glow='MI_AK_Screen_Static'), 'Server': dict(Surface='MI_AK_Metal_Slate', Glow='MI_AK_Glow_Mint'),
     'HVAC': dict(Surface='MI_AK_Brushed_Steel', Accent='MI_AK_Metal_Orange'), 'Duct': dict(Surface='MI_AK_Brushed_Steel'), 'Pipes': dict(Surface='MI_AK_Metal_Coral'), 'Mast': dict(Accent='MI_AK_Metal_Coral', Glow='MI_AK_Glow_Coral', Surface='MI_AK_Metal_Bone'), 'Dish': dict(Surface='MI_AK_Brushed_Steel'), 'Vending': dict(Surface='MI_AK_Shell_Purple', Glow='MI_AK_Screen_Hello'), 'Bench': dict(Accent='MI_AK_Metal_Orange'), 'Awning': dict(Rubber='MI_AK_Cloth_Plain_Lime'), 'Neon': dict(Glow='MI_AK_Glow_Coral'),
     'Mega': dict(Glow='MI_AK_Glow_Cyan'), 'Rail_': dict(Surface='MI_AK_Metal_Slate', Glow='MI_AK_Glow_Cyan'), 'RailPylon': dict(Surface='MI_AK_Concrete_Dark', Glow='MI_AK_Glow_Coral'), 'Train': dict(Surface='MI_AK_Metal_Bone', Glow='MI_AK_Glow_Sodium', Accent='MI_AK_Metal_Coral'), 'Flyer': dict(Surface='MI_AK_Metal_Ink', Glow='MI_AK_Glow_Cyan', Accent='MI_AK_Glow_Coral'), 'Billboard': dict(Sign='MI_AK_Neo_Orbit', Glow='MI_AK_Glow_Cyan'),
-    'Candles': dict(Glow='MI_AK_Glow_Orange'), 'Blade': dict(Sign='MI_AK_Blade_Radio'), 'Screen': dict(Sign='MI_AK_Screen_Bars'), 'Banner': dict(Sign='MI_AK_Cloth_TuneIn'), 'Ivy': dict(Leaf='MI_AK_Leaf_Ivy'), 'Grass': dict(Leaf='MI_AK_Leaf_Grass')}
+    'CoverWall': dict(Glow='MI_AK_Glow_Orange'), 'Mil_': dict(Surface='MI_AK_Metal_Gun', Accent='MI_AK_Metal_Orange', Glow='MI_AK_Glow_Orange', Sign='MI_AK_Sign_Mil1', Rubber='MI_AK_Rubber'), 'Candles': dict(Glow='MI_AK_Glow_Orange'), 'Blade': dict(Sign='MI_AK_Blade_Radio'), 'Screen': dict(Sign='MI_AK_Screen_Bars'), 'Banner': dict(Sign='MI_AK_Cloth_TuneIn'), 'Ivy': dict(Leaf='MI_AK_Leaf_Ivy'), 'Grass': dict(Leaf='MI_AK_Leaf_Grass')}
 bad = 0
 for p in EAL.list_assets(ROOT + '/Meshes', True, False):
     m = unreal.load_asset(p.split('.')[0]); n = m.get_name(); use = dict(base)

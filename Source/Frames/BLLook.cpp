@@ -1,5 +1,6 @@
 #include "BLLook.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/Scene.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Engine/Texture.h"
@@ -197,4 +198,30 @@ TArray<UMaterialInstanceDynamic*> BLLook::PaintArmor(UStaticMeshComponent* Part,
 		Made.Add(Mat);
 	}
 	return Made;
+}
+
+void BLLook::Grade(FPostProcessSettings& Look)
+{
+#define BL_SET(Name, Value) Look.bOverride_##Name = true; Look.Name = Value
+	// Teal in the dark, orange in the light, and dirt over both: less colour, harder contrast, blacks that never get clean
+	BL_SET(ColorSaturation, FVector4(0.86, 0.86, 0.86, 1.0));
+	BL_SET(ColorContrast, FVector4(1.16, 1.16, 1.16, 1.0));
+	BL_SET(ColorGainShadows, FVector4(0.74, 1.04, 1.12, 1.0));
+	BL_SET(ColorSaturationShadows, FVector4(0.85, 0.85, 0.85, 1.0));
+	BL_SET(ColorOffsetShadows, FVector4(0.0004, 0.0016, 0.0014, 0.0));
+	BL_SET(ColorGainMidtones, FVector4(1.04, 1.0, 0.93, 1.0));
+	BL_SET(ColorGainHighlights, FVector4(1.14, 0.99, 0.80, 1.0));
+	BL_SET(ColorCorrectionShadowsMax, 0.10f);
+	BL_SET(ColorCorrectionHighlightsMin, 0.35f);
+	BL_SET(BloomIntensity, 0.95f);
+	BL_SET(VignetteIntensity, 0.50f);
+	BL_SET(SceneFringeIntensity, 0.35f);
+	BL_SET(MotionBlurAmount, 0.f);
+	BL_SET(FilmGrainIntensity, 0.30f);
+	BL_SET(FilmGrainIntensityShadows, 1.f);
+	BL_SET(FilmGrainIntensityMidtones, 0.7f);
+	BL_SET(FilmGrainIntensityHighlights, 0.25f);
+	BL_SET(AutoExposureSpeedUp, 5.f);
+	BL_SET(AutoExposureSpeedDown, 3.f);
+#undef BL_SET
 }

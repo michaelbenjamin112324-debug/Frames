@@ -5,7 +5,6 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "BLSounds.generated.h"
 
-class UAudioComponent;
 class USoundAttenuation;
 class USoundWave;
 
@@ -22,26 +21,8 @@ public:
 	static float EffectsVolume(const UObject* Context);
 
 	USoundWave* Find(const FString& Name);
-	bool bMusic = true;
 
 private:
 	UPROPERTY() TMap<FString, TObjectPtr<USoundWave>> Loaded;
 	UPROPERTY() TObjectPtr<USoundAttenuation> Fade;
-};
-
-/** The score: five layers of the same length, always running together. Speed and combat decide how loud each one is. */
-UCLASS()
-class FRAMES_API ABLMusic : public AActor
-{
-	GENERATED_BODY()
-
-public:
-	ABLMusic();
-	virtual void BeginPlay() override;
-	virtual void Tick(float DeltaSeconds) override;
-
-private:
-	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Stems;
-	float Levels[5] = {};
-	float Heat = 0.f;
 };

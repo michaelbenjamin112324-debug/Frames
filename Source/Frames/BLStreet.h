@@ -7,6 +7,7 @@
 class UAudioComponent;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
+class UInstancedStaticMeshComponent;
 class UStaticMeshComponent;
 
 UENUM(BlueprintType)
@@ -65,6 +66,27 @@ private:
 	float Beat = 0.f;
 };
 
+/** Many copies of one kit piece drawn in one go: the city, the signs, the traffic. The map scripts fill it. */
+UCLASS()
+class FRAMES_API ABLBatch : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ABLBatch();
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Batch") TObjectPtr<UInstancedStaticMeshComponent> Copies;
+	/** cm a second, every copy along its own nose. 0: they stand still, and nothing is worked out for them. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Batch") float Speed = 0.f;
+	/** How far from the middle of the map a copy flies before it starts again on the other side. cm. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Batch") float Span = 12000.f;
+
+private:
+	TArray<FTransform> Places;
+};
+
 /** Rain around the camera and the sound of the street. One per level. Dry and quieter under a roof. */
 UCLASS()
 class FRAMES_API ABLRain : public AActor
@@ -83,4 +105,5 @@ private:
 	UPROPERTY() TObjectPtr<UAudioComponent> City;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Look;
 	float Open = 1.f;
+	float Landing = 0.f; // drops due
 };

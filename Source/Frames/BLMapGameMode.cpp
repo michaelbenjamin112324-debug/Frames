@@ -1,4 +1,5 @@
 #include "BLMapGameMode.h"
+#include "BLLook.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "BLStreet.h"
 #include "BLBot.h"
@@ -11,6 +12,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "Engine/PostProcessVolume.h"
 #include "EngineUtils.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
@@ -206,7 +208,7 @@ void ABLMapGameMode::Prepare()
 		Bounce->Set(CVarTracedBounce.GetValueOnGameThread(), ECVF_SetByCode);
 	}
 	World->SpawnActor<ABLMapGraffiti>();
-	World->SpawnActor<ABLMusic>();
+	for (TActorIterator<APostProcessVolume> It(World); It; ++It) { BLLook::Grade(It->Settings); }
 
 	const bool bEast = CVarSide.GetValueOnGameThread() == 1;
 	const FString Ours = bEast ? TEXT("East") : TEXT("West"), Theirs = bEast ? TEXT("West") : TEXT("East");

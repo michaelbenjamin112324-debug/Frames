@@ -1,7 +1,7 @@
 """Builds /Game/ArenaKit/Maps/L_DeadAir from the kit. X east, Y south, Z up, centimetres, grid 200.
 UnrealEditor-Cmd Frames.uproject -run=pythonscript -script="<this file>"
 It rebuilds the whole level: hand edits in L_DeadAir are lost, so work on a copy once you edit by hand."""
-import math, random
+import importlib, math, os, random, sys
 import unreal
 ROOT = '/Game/ArenaKit'; MAP = ROOT + '/Maps/L_DeadAir'
 EAL = unreal.EditorAssetLibrary; rnd = random.Random(97)
@@ -313,22 +313,7 @@ for tag, x, y, z, yaw in (('HoldEast', 100, -1500, 492, 180), ('HoldEast', 2910,
                           ('BotWay_0', -3450, -800, 492, 0), ('BotWay_1', -3450, -370, 492, 0), ('BotWay_2', -3000, -370, 492, 0), ('BotWay_3', -2850, -200, 492, 0), ('BotWay_4', -1950, -200, 92, 0)):  # the bots' way down from the studio
     a = spawn(unreal.TargetPoint, x, y, z, R(yaw), f, tag); a.set_editor_property('tags', [tag])
 
-# =================================================================== light, sky, fog, colour
-f = 'Light'
-moon = spawn(unreal.DirectionalLight, 0, 0, 2000, R(-68, -52), f, 'Moon'); c = moon.get_component_by_class(unreal.DirectionalLightComponent); c.set_mobility(unreal.ComponentMobility.MOVABLE)  # a cold edge on everything, from the side, so it blinds neither team
-c.set_intensity(.55); c.set_light_color(unreal.LinearColor(.42, .58, 1, 1)); c.set_editor_property('atmosphere_sun_light', False); c.set_editor_property('light_source_angle', 2.0); c.set_editor_property('volumetric_scattering_intensity', .6)
-spawn(unreal.SkyAtmosphere, 0, 0, 0, None, f)  # black without a sun; the sky light's live capture asks for it
-sky = spawn(unreal.SkyLight, 0, 0, 1000, None, f); c = sky.get_component_by_class(unreal.SkyLightComponent); c.set_mobility(unreal.ComponentMobility.MOVABLE); c.set_editor_property('real_time_capture', True); c.set_editor_property('lower_hemisphere_is_black', False); c.set_editor_property('lower_hemisphere_color', unreal.LinearColor(.030, .030, .040, 1)); c.set_intensity(1.8)
-fog = spawn(unreal.ExponentialHeightFog, 0, 0, 0, None, f, 'Fog'); c = fog.get_component_by_class(unreal.ExponentialHeightFogComponent)  # the city's own light, caught in the rain
-for k, v in dict(fog_density=.045, fog_height_falloff=.06, start_distance=300.0, fog_max_opacity=1.0, fog_inscattering_luminance=unreal.LinearColor(.0085, .0085, .0125, 1), directional_inscattering_luminance=unreal.LinearColor(0, 0, 0, 1), enable_volumetric_fog=True, volumetric_fog_scattering_distribution=.3, volumetric_fog_extinction_scale=1.1, volumetric_fog_distance=6000.0).items():
-    try: c.set_editor_property(k, v)
-    except Exception as e: unreal.log_warning('AK fog %s: %s' % (k, e))
-rain = spawn(unreal.BLRain, 0, 0, 500, None, f, 'Rain'); rain.get_editor_property('curtain').set_static_mesh(unreal.load_asset(MESH['RainCurtain'])); rain.get_editor_property('curtain').set_material(0, unreal.load_asset(MI['Rain']))
-pp = spawn(unreal.PostProcessVolume, 0, 0, 0, None, f, 'Colour'); pp.set_editor_property('unbound', True); st = pp.get_editor_property('settings')
-for k, v in dict(bloom_intensity=.70, vignette_intensity=.42, scene_fringe_intensity=.3, motion_blur_amount=0.0, auto_exposure_bias=.2, auto_exposure_min_brightness=.12, auto_exposure_max_brightness=.8, lumen_skylight_leaking=0.0, lumen_diffuse_color_boost=1.0, lumen_final_gather_quality=1.0, lumen_scene_lighting_quality=1.0, lumen_reflection_quality=1.0, lumen_max_reflection_bounces=2, lumen_ambient_occlusion_intensity=1.0,
-              path_tracing_max_bounces=12, path_tracing_samples_per_pixel=256, path_tracing_enable_denoiser=True, path_tracing_enable_emissive_materials=True, color_saturation=unreal.Vector4(1.0, 1.0, 1.0, 1), color_contrast=unreal.Vector4(1.10, 1.10, 1.10, 1), color_gain_shadows=unreal.Vector4(.90, 1.0, 1.10, 1)).items():
-    st.set_editor_property('override_' + k, True); st.set_editor_property(k, v)
-pp.set_editor_property('settings', st)
-world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world() if unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem) else unreal.EditorLevelLibrary.get_editor_world()
-ws = world.get_world_settings(); ws.set_editor_property('default_game_mode', unreal.load_class(None, '/Script/Frames.BLMapGameMode')); ws.set_editor_property('kill_z', -2000.0)
-ok = LES.save_current_level(); unreal.log('AKCHECK level saved %s actors %d kit pieces %d decals %d' % (ok, len(EAS.get_all_level_actors()), sum(COUNT.values()), len(LOW)))
+# =================================================================== the city, the garrison and the night are the same for every map
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import street; importlib.reload(street); street.NAME = 'L_DeadAir'
+street.city(4000, 2400, 97); street.garrison(4000, 2400, clad=False); street.night()

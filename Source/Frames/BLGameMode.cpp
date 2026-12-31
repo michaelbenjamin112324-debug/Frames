@@ -237,7 +237,6 @@ void ABLGameMode::BuildArena()
 	if (!bPainted) { World->SpawnActor<ASkyAtmosphere>(); }
 	World->SpawnActor<ABLScenery>();
 	World->SpawnActor<ABLGraffiti>();
-	World->SpawnActor<ABLMusic>();
 	if (ASkyLight* Sky = World->SpawnActor<ASkyLight>())
 	{
 		USkyLightComponent* Light = Sky->GetLightComponent();
@@ -265,18 +264,8 @@ void ABLGameMode::BuildArena()
 	if (APostProcessVolume* Post = World->SpawnActor<APostProcessVolume>())
 	{
 		Post->bUnbound = true;
-		FPostProcessSettings& Look = Post->Settings;
-		Look.bOverride_BloomIntensity = true;            Look.BloomIntensity = 0.70f;
-		Look.bOverride_VignetteIntensity = true;         Look.VignetteIntensity = 0.30f;
-		Look.bOverride_SceneFringeIntensity = true;      Look.SceneFringeIntensity = 0.35f;
-		Look.bOverride_MotionBlurAmount = true;          Look.MotionBlurAmount = 0.f;
-		Look.bOverride_AutoExposureBias = true;          Look.AutoExposureBias = 0.35f;
-		Look.bOverride_AutoExposureSpeedUp = true;       Look.AutoExposureSpeedUp = 5.f;
-		Look.bOverride_AutoExposureSpeedDown = true;     Look.AutoExposureSpeedDown = 3.f;
-		Look.bOverride_ColorContrast = true;             Look.ColorContrast = FVector4(1.07, 1.07, 1.07, 1.0);
-		Look.bOverride_ColorSaturation = true;           Look.ColorSaturation = FVector4(1.04, 1.04, 1.04, 1.0);
-		Look.bOverride_ColorGainShadows = true;          Look.ColorGainShadows = FVector4(0.92, 0.99, 1.08, 1.0);
-		Look.bOverride_ColorGainHighlights = true;       Look.ColorGainHighlights = FVector4(1.05, 1.00, 0.94, 1.0);
+		BLLook::Grade(Post->Settings);
+		Post->Settings.bOverride_AutoExposureBias = true; Post->Settings.AutoExposureBias = 0.35f; // the desert is darker than the maps
 	}
 
 	// The layout is in BLArenaPieces.inl

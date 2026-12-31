@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 class UMaterialInstanceDynamic;
+struct FPostProcessSettings;
 class UMaterialInterface;
 class UTexture2D;
 class UStaticMesh;
@@ -73,6 +74,9 @@ namespace BLLook
 	void Glow(UStaticMeshComponent* Part, const FLinearColor& Color, float Strength = 6.f);
 	/** Imported guns: the slot called Main takes the class colour, the others become dark metal and grey. */
 	void PaintModel(UStaticMeshComponent* Part, const FLinearColor& Main);
+
+	/** The colour, grain, bloom and exposure of the whole game. Every map gets it when it starts, so it is tuned in this one place. */
+	void Grade(FPostProcessSettings& Look);
 
 	/** Anything in /Game/Look, or null when it has not been imported. */
 	UMaterialInterface* FindMaterial(const TCHAR* Name);

@@ -7,6 +7,7 @@
 #include "BLWeaponData.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/AudioComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -223,6 +224,40 @@ void ABLHazard::BlastAll(const UWorld* World, const FVector& At, double Range, A
 	for (ABLHazard* Hazard : Near) { Hazard->Struck(BarrelHealth, By); }
 }
 
+// ---------------------------------------------------------------- copies
+
+ABLBatch::ABLBatch()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
+	Copies = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Copies"));
+	SetRootComponent(Copies);
+	Copies->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Copies->SetCanEverAffectNavigation(false);
+}
+
+void ABLBatch::BeginPlay()
+{
+	Super::BeginPlay();
+	if (Speed == 0.f) { return; }
+	Places.SetNum(Copies->GetInstanceCount());
+	for (int32 Index = 0; Index < Places.Num(); ++Index) { Copies->GetInstanceTransform(Index, Places[Index], true); }
+	SetActorTickEnabled(Places.Num() > 0);
+}
+
+void ABLBatch::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	for (FTransform& Place : Places)
+	{
+		const FVector Nose = Place.GetUnitAxis(EAxis::X);
+		FVector At = Place.GetLocation() + Nose * (Speed * DeltaSeconds);
+		if ((At | Nose) > Span) { At -= Nose * (2.0 * Span); }
+		Place.SetLocation(At);
+	}
+	Copies->BatchUpdateInstancesTransforms(0, Places, true, true, false);
+}
+
 // ---------------------------------------------------------------- rain
 
 ABLRain::ABLRain()
@@ -267,6 +302,15 @@ void ABLRain::Tick(float DeltaSeconds)
 	const bool bUnder = GetWorld()->LineTraceSingleByObjectType(Roof, Eye, Eye + FVector(0, 0, 3000), FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(SCENE_QUERY_STAT(BLRain), false));
 	Open = FMath::FInterpTo(Open, bUnder ? 0.f : 1.f, DeltaSeconds, 5.f);
 	if (Look) { Look->SetScalarParameterValue(TEXT("Open"), Open); }
+	// Drops that land: a few places near the eye every frame, more of them ahead of it than behind
+	for (Landing = FMath::Min(4.f, Landing + DeltaSeconds * 150.f * Open); Landing >= 1.f; Landing -= 1.f)
+	{
+		const FVector Drop = Eye + View->GetCameraRotation().Vector().GetSafeNormal2D() * 350.0 + FVector(FMath::RandPointInCircle(800.f), 0.0);
+		if (GetWorld()->LineTraceSingleByObjectType(Roof, Drop + FVector(0, 0, 250), Drop - FVector(0, 0, 900), FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(SCENE_QUERY_STAT(BLRain), false)) && Roof.ImpactNormal.Z > 0.6)
+		{
+			ABLFx::Burst(GetWorld(), EBLBurst::Splash, Roof.ImpactPoint, Roof.ImpactNormal);
+		}
+	}
 	const float Loud = UBLSounds::EffectsVolume(this);
 	Drops->SetVolumeMultiplier(FMath::Max(0.01f, (0.22f + 0.38f * Open) * Loud));
 	City->SetVolumeMultiplier(FMath::Max(0.01f, 0.34f * Loud));

@@ -95,7 +95,7 @@ def _import_all(force):
 
 
 # What changed since an older build, so it is made again once. The number is kept in Saved/frames_look.txt.
-STAMP = 14
+STAMP = 15
 CHANGED = ("SM_Body_", "SM_Vanguard_", "SM_Rusher_", "SM_Marksman_")  # every name that begins like this
 
 
@@ -213,23 +213,38 @@ def _build_surface():
     EAL.save_asset(LOOK + "/M_Surface", False)
 
 
+def _place(material):
+    """Where a pixel is in the model's own space."""
+    world = _node(material, unreal.MaterialExpressionWorldPosition, -1250, -700)
+    local = _node(material, unreal.MaterialExpressionTransformPosition, -900, -700)
+    local.set_editor_property("transform_source_type", unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+    local.set_editor_property("transform_type", unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
+    _connect(world, "", local, "")
+    return local
+
+
+def _painted(material, local, colour, rough, metal):
+    """Colour, roughness and metal of soldiers and guns, all from finish.hlsl. The game sets Color, Rough and Metal."""
+    one = _node(material, unreal.MaterialExpressionConstant3Vector, -1250, 700)
+    one.set_editor_property("constant", unreal.LinearColor(1, 0, 0, 1))
+    scale = _node(material, unreal.MaterialExpressionTransform, -900, 700)
+    scale.set_editor_property("transform_source_type", unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL)
+    scale.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+    _connect(one, "", scale, "")
+    number = unreal.CustomMaterialOutputType.CMOT_FLOAT1
+    finish = _custom(material, "finish.hlsl", [
+        ("LocalPos", local), ("Scale", scale), ("Normal", _node(material, unreal.MaterialExpressionVertexNormalWS, -900, 850)),
+        ("Color", colour), ("Rough", _scalar(material, "Rough", rough, 500)), ("Metal", _scalar(material, "Metal", metal, 600))],
+        [("OutRough", number), ("OutMetal", number)])
+    MEL.connect_material_property(finish, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(finish, "OutRough", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(finish, "OutMetal", unreal.MaterialProperty.MP_METALLIC)
+
+
 def _build_gun():
-    """Plain metal or paint with a little brushed variation. The game sets the colours per material slot."""
     material = _new_material("M_Gun")
-    detail = MEL.create_material_expression(material, unreal.MaterialExpressionTextureSample, -650, 0)
-    detail.set_editor_property("texture", unreal.load_asset(LOOK + "/T_Steel_C"))
-    detail.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-    twice = MEL.create_material_expression(material, unreal.MaterialExpressionMultiply, -400, 0)
-    twice.set_editor_property("const_b", 2.0)
-    _connect(detail, "RGB", twice, "A")
-    colour = MEL.create_material_expression(material, unreal.MaterialExpressionMultiply, -150, 0)
-    _connect(twice, "", colour, "A")
-    _connect(_vector(material, "Color", (0.05, 0.05, 0.055, 1), 250), "", colour, "B")
-    MEL.connect_material_property(colour, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    MEL.connect_material_property(_scalar(material, "Rough", 0.45, 500), "", unreal.MaterialProperty.MP_ROUGHNESS)
-    MEL.connect_material_property(_scalar(material, "Metal", 0.6, 600), "", unreal.MaterialProperty.MP_METALLIC)
-    MEL.recompile_material(material)
-    EAL.save_asset(LOOK + "/M_Gun", False)
+    _painted(material, _place(material), _vector(material, "Color", (0.05, 0.05, 0.055, 1), 250), 0.45, 0.6)
+    _finish(material, "M_Gun")
 
 
 def _build_glow():
@@ -294,11 +309,7 @@ def _build_sky():
 def _build_armor():
     material = _new_material("M_Armor")
     material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
-    world = _node(material, unreal.MaterialExpressionWorldPosition, -1250, -700)
-    local = _node(material, unreal.MaterialExpressionTransformPosition, -900, -700)
-    local.set_editor_property("transform_source_type", unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
-    local.set_editor_property("transform_type", unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
-    _connect(world, "", local, "")
+    local = _place(material)
     colour = _vector(material, "Color", (0.1, 0.1, 0.1, 1), -300)
     glow = _custom(material, "armor.hlsl", [
         ("LocalPos", local),
@@ -310,11 +321,9 @@ def _build_armor():
         ("RimPower", _scalar(material, "RimPower", 0.1, 200)),
         ("Self", _scalar(material, "Self", 0.0, 300))],
         [("OutMask", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
-    MEL.connect_material_property(colour, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    _painted(material, local, colour, 0.5, 0.2)
     MEL.connect_material_property(glow, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     MEL.connect_material_property(glow, "OutMask", unreal.MaterialProperty.MP_OPACITY_MASK)
-    MEL.connect_material_property(_scalar(material, "Rough", 0.5, 500), "", unreal.MaterialProperty.MP_ROUGHNESS)
-    MEL.connect_material_property(_scalar(material, "Metal", 0.2, 600), "", unreal.MaterialProperty.MP_METALLIC)
     _finish(material, "M_Armor")
 
 
