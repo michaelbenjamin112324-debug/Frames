@@ -444,8 +444,8 @@ void ABLHUD::DrawMoves(const ABLCharacter& Player)
 		{ TEXT("Space"), TEXT("Jump"),     MakeArrayView(Jump),   Kit->IsFalling() },
 		{ TEXT("C"),     TEXT("Slide"),    MakeArrayView(Slide),  Kit->IsSliding() },
 		{ TEXT("W"),     TEXT("Wall run"), MakeArrayView(Wall),   Kit->IsWallRunning() },
-		{ TEXT("W"),     TEXT("Climb"),    MakeArrayView(Climb),  Kit->IsMantling() },
-		{ TEXT("Q"),     TEXT("Grapple"),  MakeArrayView(Hook),   Kit->IsGrappling() },
+		{ TEXT("W"),     Kit->IsPeeking() ? TEXT("Peek") : TEXT("Climb"), MakeArrayView(Climb), Kit->IsMantling() || Kit->IsOnEdge() },
+		{ TEXT("Q"),     Kit->IsFrameGrappling() ? TEXT("Frame") : TEXT("Grapple"), MakeArrayView(Hook),   Kit->IsGrappling() },
 	};
 	const float Step = 104.f * S, R = 36.f * S, Y = H - 112.f * S;
 	for (int32 Index = 0; Index < 6; ++Index)

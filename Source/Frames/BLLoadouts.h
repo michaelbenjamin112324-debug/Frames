@@ -6,18 +6,18 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "BLLoadouts.generated.h"
 
-/** What is written to disk: for each class two weapons, each a gun and five attachments. The last number is the selected class. */
+/** What is written to disk: for each frame two weapons (a gun and its attachments), the equipment and the trait. The last number is the selected frame. */
 UCLASS()
 class FRAMES_API UBLLoadoutSave : public USaveGame
 {
 	GENERATED_BODY()
 
 public:
-	UPROPERTY() int32 Version = 3;
+	UPROPERTY() int32 Version = 4; // 3 had no trait
 	UPROPERTY() TArray<int32> Numbers;
 };
 
-/** Holds the player's three classes and keeps them between sessions. */
+/** Holds the player's three frames and keeps them between sessions. */
 UCLASS()
 class FRAMES_API UBLLoadouts : public UGameInstanceSubsystem
 {
@@ -29,11 +29,12 @@ public:
 	const BLWeapons::FClassSetup& Get(int32 ClassIndex) const { return Setups[FMath::Clamp(ClassIndex, 0, BLWeapons::NumClasses - 1)]; }
 	int32 GetSelected() const { return Selected; }
 	void Select(int32 ClassIndex);
+	/** The gun that is already in the other hand changes places with this one. */
 	void SetGun(int32 ClassIndex, int32 WeaponSlot, int32 Gun);
+	void SetTrait(int32 ClassIndex, int32 Trait);
 	void SetPart(int32 ClassIndex, int32 WeaponSlot, int32 Slot, int32 Choice);
-	/** False when the class would cost more than it may. */
+	/** False when it does not fit this gun. */
 	bool CanPart(int32 ClassIndex, int32 WeaponSlot, int32 Slot, int32 Choice) const;
-	bool CanGear(int32 ClassIndex, int32 Place, int32 Kind) const;
 	void SetGear(int32 ClassIndex, int32 Place, int32 Kind);
 	void ResetClass(int32 ClassIndex);
 

@@ -73,6 +73,8 @@ private:
 	float Notice(const AActor* Other) const;
 	void Hear(const FVector& At, float Range, const AActor* By, EBLNoise Kind);
 	bool CanSee(const AActor* Other) const;
+	/** Hanging at an edge: only his head and gun are over it. */
+	static bool HeadOnly(const AActor* Other);
 	/** An enemy is about here. */
 	void Learn(const FVector& At);
 	void Forget();

@@ -334,7 +334,7 @@ void ABLCharacter::GrapplePressed()
 	FHitResult Hit;
 	if (GetWorld()->LineTraceSingleByObjectType(Hit, Start, End, FCollisionObjectQueryParams(ECC_WorldStatic), Params))
 	{
-		Kit->StartGrapple(Hit.ImpactPoint);
+		Kit->StartGrapple(Hit);
 	}
 	else { UBLSounds::Play(this, TEXT("Dry"), 0.4f); }
 }
@@ -352,7 +352,7 @@ void ABLCharacter::Reload()
 {
 	if (Throwing <= 0.f && CookSlot < 0 && ReloadLeft <= 0.f && SwapLeft <= 0.f && Ammo < GetOperator().Magazine) 
 	{
-		ReloadLong = Weapon.Gun.Reload * (Held[InHand].Setup.Gun == BLWeapons::AR && GetWorld()->GetTimeSeconds() < LoaderUntil ? 0.6f : 1.f);
+		ReloadLong = Weapon.Gun.Reload * (Trait == BLWeapons::SecondWind && GetWorld()->GetTimeSeconds() < LoaderUntil ? 0.6f : 1.f);
 		ReloadLeft = ReloadLong;
 		UBLSounds::Play(this, TEXT("Reload"), 0.5f);
 	}
@@ -371,6 +371,8 @@ void ABLCharacter::EquipClass()
 	Current.Name = ClassName(Index);
 	Current.Accent = ClassAccent(Index);
 	Current.Health = BLWeapons::FullHealth;
+	Trait = Setup.Trait;
+	LoaderUntil = RunnerUntil = -10.0;
 	Health = Current.Health;
 	RecoilPatterns.Reset();
 	for (int32 Slot = 0; Slot < BLWeapons::NumGear; ++Slot)
@@ -398,7 +400,7 @@ void ABLCharacter::SwapTo(int32 Slot)
 	const bool bEmpty = Ammo <= 0;
 	Held[InHand].Ammo = Ammo; // an unfinished reload is lost
 	TakeInHand(Slot);
-	if (bEmpty && Held[Slot].Setup.Gun == BLWeapons::Compact) { SwapLeft *= 0.5f; } // quick hands
+	if (bEmpty && Trait == BLWeapons::QuickHands) { SwapLeft *= 0.5f; } // quick hands
 	UBLSounds::Play(this, TEXT("Swap"), 0.35f);
 }
 
@@ -564,10 +566,10 @@ void ABLCharacter::Tick(float DeltaSeconds)
 	Kit->SetSprinting((bSprintHeld || (Settings && Settings->bAlwaysSprint)) && ForwardInput > 0.3f && !bAiming);
 	Kit->MobilityScale = Weapon.Gun.Mobility * (GetWorld()->GetTimeSeconds() < RunnerUntil ? 1.1f : 1.f);
 	UpdateGear(DeltaSeconds);
-	if (Held[InHand].Setup.Gun == BLWeapons::Shotgun && Kit->IsSliding() && ReloadLeft <= 0.f && Ammo < GetOperator().Magazine)
+	if (Trait == BLWeapons::SlideLoader && Kit->IsSliding() && ReloadLeft <= 0.f && Ammo < GetOperator().Magazine)
 	{
-		FeedLeft -= DeltaSeconds; // shells slip in while sliding
-		if (FeedLeft <= 0.f) { FeedLeft = 0.32f; ++Ammo; UBLSounds::Play(this, TEXT("Feed"), 0.4f); }
+		FeedLeft -= DeltaSeconds; // rounds slip in while sliding: an empty gun is full after about two seconds
+		if (FeedLeft <= 0.f) { FeedLeft = 1.92f / GetOperator().Magazine; ++Ammo; UBLSounds::Play(this, TEXT("Feed"), 0.4f); }
 	}
 
 	// A little overshoot is kept while firing, so the next shot is not late.
@@ -612,7 +614,7 @@ FVector ABLCharacter::Feet() const { return GetActorLocation() - FVector::UpVect
 void ABLCharacter::UpdateEffects(float DeltaSeconds)
 {
 	UWorld* World = GetWorld();
-	const bool bSliding = Kit->IsSliding(), bWall = Kit->IsWallRunning(), bHook = Kit->IsGrappling(), bMantle = Kit->IsMantling();
+	const bool bSliding = Kit->IsSliding(), bWall = Kit->IsWallRunning(), bHook = Kit->IsGrappling(), bMantle = Kit->IsMantling() || Kit->IsOnEdge();
 	const bool bAir = Kit->IsFalling();
 	const FVector Low = Feet(), Going = GetVelocity();
 
@@ -648,6 +650,17 @@ void ABLCharacter::UpdateEffects(float DeltaSeconds)
 		ABLFx::Burst(World, EBLBurst::Land, Low + FVector(0, 0, 40), FVector::UpVector);
 	}
 	LastWallKicks = Kit->GetWallChain();
+	if (Kit->GetSnaps() != LastSnaps)
+	{
+		LastSnaps = Kit->GetSnaps();
+		UBLSounds::Play(this, TEXT("Kick"), 0.45f, 1.2f);
+	}
+	if (Kit->GetLaunches() != LastLaunches)
+	{
+		LastLaunches = Kit->GetLaunches();
+		UBLSounds::Play(this, TEXT("Kick"), 0.5f, 0.9f);
+		ABLFx::Burst(World, EBLBurst::Boost, Low, FVector::UpVector);
+	}
 	if (Kit->GetHops() != LastHops)
 	{
 		LastHops = Kit->GetHops();
@@ -716,7 +729,7 @@ void ABLCharacter::FireShot()
 	TiltSpeed += 2.9f * Shove[1] * Loose;
 	SideSpeed += FMath::FRandRange(-2.5f, 2.5f) * Shove[2] * Loose;
 	MuzzleFlash->SetIntensity(9000.f * Weapon.Noise);
-	Recoil->SetRecoilStrength(FMath::Lerp(1.f, 0.75f, AimAlpha) * (Held[InHand].Setup.Gun == BLWeapons::DMR ? 1.f - 0.18f * HeadRow : 1.f));
+	Recoil->SetRecoilStrength(FMath::Lerp(1.f, 0.75f, AimAlpha) * (Trait == BLWeapons::SteadyHand ? 1.f - 0.18f * HeadRow : 1.f));
 	Recoil->ApplyShot();
 	ABLBot::Noise(GetWorld(), GetActorLocation(), ShotHeard * Weapon.Noise, this, EBLNoise::Shot);
 }
@@ -729,16 +742,15 @@ void ABLCharacter::Strike(ABLBot* Bot, const FHitResult& Hit, const FVector& Way
 	AddHitNote(Bot, Damage, bHead);
 	HurtKind = BLWeapons::NoGear;
 	LastMetres = Metres;
-	StrikeGun = Shot.Gun;
 	if (Shot.Id != StruckShot) // the first pellet of this shot
 	{
 		StruckShot = Shot.Id;
 		HeadRow = bHead ? FMath::Min(3, HeadRow + 1) : 0;
 		UBLSounds::Play(this, bHead ? TEXT("HitHead") : TEXT("Hit"), 0.35f);
 	}
-	if (bHead && Shot.Id != RefundedShot && Held[InHand].Setup.Gun == Shot.Gun && (Shot.Gun == BLWeapons::Pistol || (Shot.Gun == BLWeapons::Sniper && Bot->GetHealthFraction() * 100.f <= Damage)))
+	if (bHead && Shot.Id != RefundedShot && Held[InHand].Setup.Gun == Shot.Gun && Trait == BLWeapons::CleanShot)
 	{
-		RefundedShot = Shot.Id; // these two give the round back
+		RefundedShot = Shot.Id; // one round back, however many pellets struck
 		Ammo = FMath::Min(Ammo + 1, GetOperator().Magazine);
 	}
 	UGameplayStatics::ApplyPointDamage(Bot, Damage, Way, Hit, GetController(), this, nullptr);
@@ -770,13 +782,15 @@ void ABLCharacter::AddHitNote(AActor* Target, float Damage, bool bHead)
 bool ABLCharacter::IsTraitOn() const
 {
 	const double Time = GetWorld()->GetTimeSeconds();
-	switch (Held[InHand].Setup.Gun)
+	switch (Trait)
 	{
-	case BLWeapons::AR:      return Time < LoaderUntil;
-	case BLWeapons::Shotgun: return Kit->IsSliding() && Ammo < GetOperator().Magazine;
-	case BLWeapons::SMG:     return Time < RunnerUntil;
-	case BLWeapons::DMR:     return HeadRow > 0;
-	default:                 return false;
+	case BLWeapons::SecondWind:  return Time < LoaderUntil;
+	case BLWeapons::SlideLoader: return Kit->IsSliding() && Ammo < GetOperator().Magazine;
+	case BLWeapons::Runner:      return Time < RunnerUntil;
+	case BLWeapons::CleanShot:   return bHeadHit && Time - LastHitTime < 0.6;
+	case BLWeapons::SteadyHand:  return HeadRow > 0;
+	case BLWeapons::QuickHands:  return Ammo <= 0;
+	default:                     return false;
 	}
 }
 
@@ -994,9 +1008,9 @@ void ABLCharacter::AddKill(bool bHeadshot)
 	Stats.Score += Points;
 	const double Time = GetWorld()->GetTimeSeconds();
 	const bool bGun = HurtKind == BLWeapons::NoGear;
-	const bool bWallKill = bGun && Kit->IsOnWallOrLate(), bSlideKill = bGun && !bWallKill && Kit->IsSliding(), bHookKill = bGun && Kit->IsGrappling(), bAirKill = bGun && !bWallKill && !bHookKill && Kit->IsFalling();
-	if (bGun && StrikeGun == BLWeapons::AR) { LoaderUntil = Time + 6.0; }
-	if (bGun && StrikeGun == BLWeapons::SMG) { RunnerUntil = Time + 5.0; }
+	const bool bWallKill = bGun && Kit->IsOnWallOrLate(), bSlideKill = bGun && !bWallKill && Kit->IsSliding(), bHookKill = bGun && Kit->IsGrappling(), bLedgeKill = bGun && Kit->IsOnEdge(), bAirKill = bGun && !bWallKill && !bHookKill && Kit->IsFalling();
+	if (bGun && Trait == BLWeapons::SecondWind) { LoaderUntil = Time + 6.0; }
+	if (bGun && Trait == BLWeapons::Runner) { RunnerUntil = Time + 5.0; }
 	if (UBLProgress* Progress = UBLProgress::Get(this))
 	{
 		Progress->Add(EBLCount::Kills);
@@ -1012,7 +1026,7 @@ void ABLCharacter::AddKill(bool bHeadshot)
 		Progress->Best(EBLCount::Score, static_cast<float>(Stats.Score));
 	}
 	const TCHAR* How = HurtKind == BLWeapons::Knife ? TEXT("Knife ") : HurtKind == BLWeapons::Grenade ? TEXT("Grenade ") : HurtKind == BLWeapons::Claymore ? TEXT("Claymore ") : HurtKind == BLWeapons::Street ? TEXT("Street ")
-		: bWallKill ? TEXT("Wall-run ") : bSlideKill ? TEXT("Slide ") : bHookKill ? TEXT("Grapple ") : bAirKill ? TEXT("Airborne ") : TEXT("");
+		: bWallKill ? TEXT("Wall-run ") : bSlideKill ? TEXT("Slide ") : bHookKill ? TEXT("Grapple ") : bLedgeKill ? TEXT("Ledge ") : bAirKill ? TEXT("Airborne ") : TEXT("");
 	FString What = FString(How) + (bHeadshot ? TEXT("headshot") : TEXT("elimination"));
 	What = What.Left(1).ToUpper() + What.Mid(1);
 	Announce(Points, FString::Printf(TEXT("%s|x%.1f speed"), *What, Mult)); // the HUD splits it at the bar

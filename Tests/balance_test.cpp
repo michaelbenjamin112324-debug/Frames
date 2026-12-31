@@ -30,22 +30,6 @@ int main()
 		for (int G = 0; G < NumGuns; ++G) { std::printf("\n%-15s", Guns[G].Name); for (float M : Metres) std::printf("%8.0f", Build({ G, {} }).TimeToKill(M, Head) * 1000); }
 	}
 
-	// A class is as good as the better of its two guns. Every choice the player can make counts.
-	std::printf("\n\nBest gun of each class, body shots, over all its builds");
-	float Lo[3][61], Hi[3][61];
-	for (int K = 0; K < NumClasses; ++K) for (int M = 1; M <= 60; ++M)
-	{
-		// The class is worst with the slowest build in both slots, best with the fastest in either.
-		float Slow = 9, Fast = 9;
-		for (int W = 0; W < 2; ++W)
-		{
-			float S = 0, F = 9;
-			for (int O = 0; O < 2; ++O) if (Classes[K].Options[W][O] != None) for (auto& B : All[Classes[K].Options[W][O]]) { S = std::max(S, B.TimeToKill(M)); F = std::min(F, B.TimeToKill(M)); }
-			Slow = std::min(Slow, S); Fast = std::min(Fast, F);
-		}
-		Lo[K][M] = Fast; Hi[K][M] = Slow;
-	}
-	for (int K = 0; K < NumClasses; ++K) { std::printf("\n%-15s", Classes[K].Name); for (float M : Metres) Lo[K][int(M)] == Hi[K][int(M)] ? std::printf("%8.0f", Lo[K][int(M)] * 1000) : std::printf(" %3.0f-%3.0f", Lo[K][int(M)] * 1000, Hi[K][int(M)] * 1000); }
 	std::puts("\n");
 
 	const auto Wins = [&](int Home, float M) { bool b = true; for (auto& Mine : All[Home]) for (int G = 0; G < NumGuns; ++G) if (G != Home) for (auto& S : All[G]) b &= Mine.TimeToKill(M) < S.TimeToKill(M); return b; };
@@ -57,10 +41,6 @@ int main()
 	for (auto& Mine : All[DMR]) for (int G = 0; G < NumGuns; ++G) if (G != DMR && G != Sniper) for (auto& S : All[G]) bHeads &= Mine.TimeToKill(45) < S.TimeToKill(45, true);
 	Check(bHeads, "DMR body shots at 45 m beat everyone's headshots, sniper aside");
 
-	float Worst = 0; int At = 0;
-	for (int M = 1; M <= 60; ++M) { float L = 9, H = 0; for (int K = 0; K < 3; ++K) { L = std::min(L, Lo[K][M]); H = std::max(H, Hi[K][M]); } if (H / L > Worst) { Worst = H / L; At = M; } }
-	std::printf("      worst class / best class, worst case: %.2f at %d m\n", Worst, At);
-	Check(Worst <= 2.0f, "No class is ever more than twice as slow to kill, whatever it brought");
 	bool bOne = true, bSniper = true, bBackup = true, bPure = true, bMag = true, bTrade = true, bRepair = true;
 	for (int G = 0; G < NumGuns; ++G) for (auto& S : All[G])
 	{
@@ -86,16 +66,31 @@ int main()
 		if (!(bPro && bCon)) { bTrade = false; std::printf("      one-sided: %s\n", P.Name); }
 	}
 	Check(bTrade, "Every attachment has an upside and a downside");
+	const auto Legal = [](const FClassSetup& S)
+	{
+		bool b = S.Weapons[0].Gun != S.Weapons[1].Gun && S.Gear[0] != S.Gear[1] && S.Trait >= 0 && S.Trait < NumTraits;
+		for (const FWeaponSetup& Weapon : S.Weapons) { b = b && Weapon.Gun >= 0 && Weapon.Gun < NumGuns; for (int Slot = 0; b && Slot < NumSlots; ++Slot) b = Fits(Weapon.Gun, Slot, Weapon.Parts[Slot]); }
+		for (const int Kind : S.Gear) b = b && Kind > NoGear && Kind < NumGearKinds;
+		return b;
+	};
+	const auto Same = [](const FClassSetup& A, const FClassSetup& B)
+	{
+		bool b = A.Trait == B.Trait && std::equal(A.Gear, A.Gear + NumGear, B.Gear);
+		for (int W = 0; W < 2; ++W) b = b && A.Weapons[W].Gun == B.Weapons[W].Gun && std::equal(A.Weapons[W].Parts, A.Weapons[W].Parts + NumSlots, B.Weapons[W].Parts);
+		return b;
+	};
 	for (int K = 0; K < NumClasses; ++K)
 	{
-		FClassSetup Bad; Bad.Weapons[0] = { 99, { 9, -3, 7, 1, 1 } }; Bad.Weapons[1] = { Classes[K].Options[1][0], { 2, 3, 3, 3, 3 } };
-		for (const FClassSetup& Setup : { Repair(K, Bad), Repair(K, Defaults[K]) }) for (int W = 0; W < 2; ++W)
+		bRepair &= Legal(Defaults[K]) && Same(Repair(K, Defaults[K]), Defaults[K]);
+		// Everything a file could say, right or wrong
+		for (int A = -1; A <= NumGuns; ++A) for (int B = -1; B <= NumGuns; ++B) for (int P = -3; P <= 9; ++P) for (int G = -1; G <= 9; ++G) for (int H = -1; H <= 9; ++H)
 		{
-			bRepair &= ClassHas(K, W, Setup.Weapons[W].Gun);
-			for (int Slot = 0; Slot < NumSlots; ++Slot) bRepair &= Fits(Setup.Weapons[W].Gun, Slot, Setup.Weapons[W].Parts[Slot]);
+			FClassSetup Try; Try.Weapons[0].Gun = A; Try.Weapons[1].Gun = B; Try.Gear[0] = G; Try.Gear[1] = H; Try.Trait = P;
+			for (int Slot = 0; Slot < NumSlots; ++Slot) { Try.Weapons[0].Parts[Slot] = P; Try.Weapons[1].Parts[Slot] = 3 - P; }
+			const FClassSetup Fixed = Repair(K, Try);
+			bRepair &= Legal(Fixed) && Same(Repair(K, Fixed), Fixed) && (A < 0 || A >= NumGuns || Fixed.Weapons[0].Gun == A);
 		}
-		for (int W = 0; W < 2; ++W) for (int Slot = 0; Slot < NumSlots; ++Slot) bRepair &= Repair(K, Defaults[K]).Weapons[W].Parts[Slot] == Defaults[K].Weapons[W].Parts[Slot];
 	}
-	Check(bRepair, "Broken save files are repaired, starting classes are legal");
+	Check(bRepair, "Broken save files are repaired, legal setups stay as they are");
 	return Failed;
 }

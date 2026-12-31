@@ -67,7 +67,7 @@ TSharedRef<SButton> SBLClassMenu::Card(TFunction<bool()> Active, TFunction<void(
 		[ Content ];
 }
 
-/** An attachment. Greyed out while the points do not allow it. */
+/** An attachment. Greyed out when it does not fit the gun. */
 TSharedRef<SButton> SBLClassMenu::PartCard(TFunction<bool()> Active, int32 Slot, int32 Choice, TFunction<void()> Click, const TSharedRef<SWidget>& Content) const
 {
 	TSharedRef<SButton> Button = Card(Active, Click, Content);
@@ -81,19 +81,12 @@ TSharedRef<SWidget> SBLClassMenu::ClassCards()
 	for (int32 Index = 0; Index < BLWeapons::NumClasses; ++Index)
 	{
 		const BLWeapons::FClassInfo& Info = BLWeapons::Classes[Index];
-		FString Carries[2];
-		for (int32 Slot = 0; Slot < 2; ++Slot)
-		{
-			Carries[Slot] = BLWeapons::Guns[Info.Options[Slot][0]].Name;
-			if (Info.Options[Slot][1] != BLWeapons::None) { Carries[Slot] += FString(TEXT(" or ")) + BLWeapons::Guns[Info.Options[Slot][1]].Name; }
-		}
-		const FString Name = Info.Name, About = Info.About, Guns = Carries[0] + TEXT("  +  ") + Carries[1];
+		const FString Name = Info.Name, About = Info.About;
 		const TSharedRef<SButton> Button = Card(
 			[this, Index]() { return ClassNow() == Index; },
 			[this, Index]() { if (UBLLoadouts* Data = Loadouts()) { Data->Select(Index); } WeaponSlot = 0; ShowWeapon(); },
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight()[ Words([Name]() { return Name; }, 22, true, FLinearColor::White) ]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f)[ Words([Guns]() { return Guns; }, 13, true, FLinearColor::White) ]
 			+ SVerticalBox::Slot().AutoHeight()[ Words([About]() { return About; }, 12, false, FLinearColor(0.85f, 0.86f, 0.87f)) ]);
 		if (Index == 0) { FirstButton = Button; }
 		Row->AddSlot().AutoWidth().Padding(0.f, 0.f, 12.f, 0.f)[ SNew(SBox).WidthOverride(296.f)[ Button ] ];
@@ -103,36 +96,56 @@ TSharedRef<SWidget> SBLClassMenu::ClassCards()
 
 TSharedRef<SWidget> SBLClassMenu::WeaponTabs()
 {
-	// One tab per gun the class can carry. Choosing the second gun of a slot swaps it in.
-	TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+	// Every gun for both hands. Choosing the one in the other hand makes the two change places.
+	TSharedRef<SVerticalBox> Rows = SNew(SVerticalBox);
 	for (int32 Slot = 0; Slot < 2; ++Slot)
 	{
-		Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(Slot == 0 ? 0.f : 26.f, 0.f, 10.f, 0.f)[ Words([Slot]() { return FString(Slot == 0 ? TEXT("Weapon 1") : TEXT("Weapon 2")); }, 14, false, ClassGrey) ];
-		for (int32 Option = 0; Option < 2; ++Option)
-		{
-			const auto Gun = [this, Slot, Option]() { return BLWeapons::Classes[ClassNow()].Options[Slot][Option]; };
-			const auto Carried = [this, Slot, Gun]() { const UBLLoadouts* Data = Loadouts(); return Data && Data->Get(ClassNow()).Weapons[Slot].Gun == Gun(); };
-			Row->AddSlot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
+		TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+		Row->AddSlot().AutoWidth().VAlign(VAlign_Center)
+		[
+			SNew(SBox).WidthOverride(84.f)
 			[
-				SNew(SBox)
-				.Visibility_Lambda([Gun]() { return Gun() == BLWeapons::None ? EVisibility::Collapsed : EVisibility::Visible; })
-				[
-					Card([this, Slot, Carried]() { return WeaponSlot == Slot && Carried(); },
-						[this, Slot, Gun]() { WeaponSlot = Slot; if (UBLLoadouts* Data = Loadouts()) { Data->SetGun(ClassNow(), Slot, Gun()); } ShowWeapon(); },
-						SNew(SVerticalBox)
-						+ SVerticalBox::Slot().AutoHeight()[ Words([Gun]() { return FString(Gun() == BLWeapons::None ? TEXT("") : BLWeapons::Guns[Gun()].Name); }, 16, true, FLinearColor::White) ]
-						+ SVerticalBox::Slot().AutoHeight()[ Words([Carried]() { return FString(Carried() ? TEXT("Carried") : TEXT("Click to carry")); }, 11, false, FLinearColor(0.85f, 0.86f, 0.87f)) ])
-				]
-			];
+				SNew(STextBlock).Text(FText::FromString(Slot == 0 ? TEXT("Gun 1") : TEXT("Gun 2"))).Font(BLFont::Text(14, false))
+				.ColorAndOpacity_Lambda([this, Slot]() { return FSlateColor(WeaponSlot == Slot ? FLinearColor::White : ClassGrey); })
+			]
+		];
+		for (int32 Gun = 0; Gun < BLWeapons::NumGuns; ++Gun)
+		{
+			const FString Name = BLWeapons::Guns[Gun].Name;
+			const TSharedRef<SButton> Button = Card([this, Slot, Gun]() { const UBLLoadouts* Data = Loadouts(); return Data && Data->Get(ClassNow()).Weapons[Slot].Gun == Gun; },
+				[this, Slot, Gun]() { WeaponSlot = Slot; if (UBLLoadouts* Data = Loadouts()) { Data->SetGun(ClassNow(), Slot, Gun); } ShowWeapon(); },
+				Words([Name]() { return Name; }, 12, true, FLinearColor::White));
+			Row->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[ SNew(SBox).WidthOverride(122.f)[ Button ] ];
 		}
+		Rows->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)[ Row ];
 	}
-	return Row;
+	Rows->AddSlot().AutoHeight().Padding(84.f, 0.f, 0.f, 0.f)
+	[
+		Words([this]() { return FString::Printf(TEXT("The attachments below go on gun %d. Click a gun to work on it."), WeaponSlot + 1); }, 11, false, ClassGrey)
+	];
+	return Rows;
 }
 
-int32 SBLClassMenu::PointsLeft() const
+TSharedRef<SWidget> SBLClassMenu::TraitCards()
 {
-	const UBLLoadouts* Data = Loadouts();
-	return Data ? BLWeapons::Points - BLWeapons::Cost(Data->Get(ClassNow())) : 0;
+	TSharedRef<SVerticalBox> Rows = SNew(SVerticalBox);
+	for (int32 First = 0; First < BLWeapons::NumTraits; First += 3)
+	{
+		TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+		Row->AddSlot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).WidthOverride(84.f)[ Words([First]() { return FString(First == 0 ? TEXT("Trait") : TEXT("")); }, 14, false, ClassGrey) ] ];
+		for (int32 Trait = First; Trait < FMath::Min(First + 3, static_cast<int32>(BLWeapons::NumTraits)); ++Trait)
+		{
+			const FString Name = BLWeapons::Traits[Trait].Name, About = BLWeapons::Traits[Trait].About;
+			const TSharedRef<SButton> Button = Card([this, Trait]() { const UBLLoadouts* Data = Loadouts(); return Data && Data->Get(ClassNow()).Trait == Trait; },
+				[this, Trait]() { if (UBLLoadouts* Data = Loadouts()) { Data->SetTrait(ClassNow(), Trait); } },
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()[ Words([Name]() { return Name; }, 15, true, FLinearColor::White) ]
+				+ SVerticalBox::Slot().AutoHeight()[ Words([About]() { return About; }, 9, false, FLinearColor(0.80f, 0.95f, 0.82f)) ]);
+			Row->AddSlot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)[ SNew(SBox).WidthOverride(292.f)[ Button ] ];
+		}
+		Rows->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)[ Row ];
+	}
+	return Rows;
 }
 
 TSharedRef<SWidget> SBLClassMenu::GearRows()
@@ -142,17 +155,16 @@ TSharedRef<SWidget> SBLClassMenu::GearRows()
 	{
 		TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
 		Row->AddSlot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).WidthOverride(84.f)[ Words([Place]() { return FString::Printf(TEXT("Gear %d"), Place + 1); }, 14, false, ClassGrey) ] ];
-		for (int32 Kind = 0; Kind < BLWeapons::NumGearKinds; ++Kind)
+		for (int32 Kind = BLWeapons::NoGear + 1; Kind < BLWeapons::NumGearKinds; ++Kind)
 		{
 			const BLWeapons::FGear& Item = BLWeapons::Gears[Kind];
 			const FString Name = Item.Count > 1 ? FString::Printf(TEXT("%s x%d"), Item.Name, Item.Count) : FString(Item.Name), About = Item.About;
-			TSharedRef<SButton> Button = Card([this, Place, Kind]() { const UBLLoadouts* Data = Loadouts(); return Data && Data->Get(ClassNow()).Gear[Place] == Kind; },
+			const TSharedRef<SButton> Button = Card([this, Place, Kind]() { const UBLLoadouts* Data = Loadouts(); return Data && Data->Get(ClassNow()).Gear[Place] == Kind; },
 				[this, Place, Kind]() { if (UBLLoadouts* Data = Loadouts()) { Data->SetGear(ClassNow(), Place, Kind); } },
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()[ Words([Name]() { return Name; }, 15, true, FLinearColor::White) ]
 				+ SVerticalBox::Slot().AutoHeight()[ Words([About]() { return About; }, 9, false, FLinearColor(0.80f, 0.95f, 0.82f)) ]);
-			Button->SetEnabled(TAttribute<bool>::CreateLambda([this, Place, Kind]() { const UBLLoadouts* Data = Loadouts(); return Data && Data->CanGear(ClassNow(), Place, Kind); }));
-			Row->AddSlot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)[ SNew(SBox).WidthOverride(196.f)[ Button ] ];
+			Row->AddSlot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)[ SNew(SBox).WidthOverride(292.f)[ Button ] ];
 		}
 		Rows->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)[ Row ];
 	}
@@ -217,7 +229,7 @@ TSharedRef<SWidget> SBLClassMenu::StatSheet()
 	TSharedRef<SVerticalBox> Sheet = SNew(SVerticalBox);
 	Sheet->AddSlot().AutoHeight()[ Words([this]() { return FString(StatsNow().Gun.Name); }, 20, true, FLinearColor::White) ];
 	Sheet->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)[ Words([this]() { return FString(StatsNow().Gun.Role); }, 13, false, ClassGrey) ];
-	Sheet->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)[ Words([this]() { return FString::Printf(TEXT("%s: %s"), StatsNow().Gun.Trait, StatsNow().Gun.TraitText); }, 13, true, FLinearColor(1.f, 0.45f, 0.12f)) ];
+	Sheet->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)[ Words([this]() { const UBLLoadouts* Data = Loadouts(); return FString(BLWeapons::Traits[Data ? Data->Get(ClassNow()).Trait : 0].Name); }, 13, true, FLinearColor(1.f, 0.45f, 0.12f)) ];
 	Sheet->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f)[ Words([]() { return FString(TEXT("Time to kill, every shot on the body")); }, 14, true, FLinearColor::White) ];
 	for (const float Metres : { 4.f, 8.f, 20.f, 45.f })
 	{
@@ -264,10 +276,11 @@ void SBLClassMenu::Construct(const FArguments& InArgs)
 				SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Left)
 				[
 					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight()[ Words([]() { return FString(TEXT("Choose your class")); }, 34, true, FLinearColor::White) ]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)[ Words([this]() { return FString::Printf(TEXT("%d of %d points left. Guns, attachments and equipment cost one each."), PointsLeft(), BLWeapons::Points); }, 15, true, FLinearColor(1.f, 0.45f, 0.12f)) ]
+					+ SVerticalBox::Slot().AutoHeight()[ Words([]() { return FString(TEXT("Choose your frame")); }, 34, true, FLinearColor::White) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)[ Words([]() { return FString(TEXT("Any two guns, any attachments, one trait. Every attachment has a drawback.")); }, 15, true, FLinearColor(1.f, 0.45f, 0.12f)) ]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)[ ClassCards() ]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)[ WeaponTabs() ]
+					+ SVerticalBox::Slot().AutoHeight()[ TraitCards() ]
 					+ SVerticalBox::Slot().AutoHeight()[ GearRows() ]
 					+ SVerticalBox::Slot().AutoHeight()[ PartGrid() ]
 				]
@@ -290,7 +303,7 @@ void SBLClassMenu::Construct(const FArguments& InArgs)
 				SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 10.f, 0.f)[ Push(TEXT("Deploy"), FLinearColor(1.f, 0.28f, 0.03f), Deploy) ]
 				+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 10.f, 0.f)[ Push(TEXT("Back"), ClassCard, Back) ]
-				+ SHorizontalBox::Slot().AutoWidth()[ Push(TEXT("Reset this class"), ClassCard, Reset) ]
+				+ SHorizontalBox::Slot().AutoWidth()[ Push(TEXT("Reset this frame"), ClassCard, Reset) ]
 			]
 			]
 		]

@@ -3,12 +3,14 @@ Tools\frames check LowTide. It only reads the map. Times are at sprint speed, 8.
 SPOTS: places to time, as (name, x, y, floor height). SIZE: half the map, in cm. A map that is not listed is measured without them."""
 import os
 MAPNAME = os.environ['FRAMES_MAP']
-SIZE = {'L_LowTide': (3200, 2000), 'L_LastRites': (3600, 2400)}.get(MAPNAME, (4000, 2400))
+SIZE = {'L_LowTide': (3200, 2000), 'L_LastRites': (3600, 2400), 'L_DryDock': (3600, 2400), 'L_LastTrain': (3200, 2000)}.get(MAPNAME, (4000, 2400))
 SPOTS = {
     'L_DeadAir': [('relay ground west', -200, 0, 0), ('relay ground east', 200, 0, 0), ('relay upper north', 0, -600, 400), ('relay upper south', 0, 600, 400), ('relay upper west', -600, 0, 400), ('relay upper east', 600, 0, 400), ('garden house', 100, -1700, 0), ('garden house roof', 0, -1600, 400), ('garden mid north', 0, -2200, 0), ('duct mid tunnel', 0, 1650, 0), ('duct container top', 0, 1980, 260), ('duct mid south', 0, 2250, 0), ('corner platform SW', -3500, 2000, 200), ('corner platform NE', 3500, -2000, 200), ('dock roof', 3400, 800, 400), ('studio deck', -3400, -700, 400)],
     'L_LowTide': [('stage top', 0, 0, 200), ('market west', -900, 0, 0), ('underpass middle', -200, -1500, 0), ('underpass roof', -200, -1500, 400), ('tide middle', 200, 1700, 0), ('container top west', -800, 1500, 260)],
     'L_LastRites': [('altar top', -100, 100, 200), ('nave west', -600, 0, 0), ('gallery north', 0, -1200, 400), ('gallery south', 0, 1200, 400), ('long walk', -1000, -2000, 0), ('vestry', 800, -2000, 0), ('vestry roof', 1200, -2000, 400)],
     'L_HighRent': [('square', 0, 500, 0), ('machine top', -100, 0, 200), ('skyway north', 0, -1200, 400), ('skyway south', 0, 1200, 400), ('tower NW floor', -1500, -900, 400), ('tower NW roof', -1500, -800, 800), ('tower SW roof', -1500, 800, 800), ('tower NE roof', 1500, -800, 800), ('back street north', 0, -2200, 0)],
+    'L_DryDock': [('the break', 0, 100, 0), ('deck west', -800, 200, 200), ('gangway', 0, -100, 460), ('quay west', -800, -2000, 200), ('slip north west', -1000, -1000, 0), ('paint shop', 1000, -2000, 0), ('paint shop roof', 1500, -1900, 400)],
+    'L_LastTrain': [('concourse', 0, 0, 0), ('train roof west', -900, -600, 260), ('platform west', -800, -1600, 200), ('arcade west', -800, 1600, 0), ('arcade roof west', -800, 1700, 400)],
 }.get(MAPNAME, [])
 import unreal, math, heapq, random, time
 W = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world(); SL = unreal.SystemLibrary; V = unreal.Vector; N = unreal.DrawDebugTrace.NONE
@@ -84,7 +86,7 @@ def dijkstra(src):
 def snap(p, tol=130): return min((n for n in node if abs(n[2] + 92 - p.z) < tol), key=lambda n: (pos(n).x - p.x) ** 2 + (pos(n).y - p.y) ** 2)
 R = {}
 for s in ('West', 'East'):  # mean over the six starts
-    q = [dijkstra([snap(starts['%s_%d' % (s, i)])]) for i in range(6)]; R[s] = {n: sum(z[n] for z in q) / 6 for n in q[0]}
+    q = [dijkstra([snap(starts['%s_%d' % (s, i)])]) for i in range(6)]; R[s] = {n: sum(z[n] for z in q) / 6 for n in q[0] if all(n in z for z in q)}
 for name, x, y, z in SPOTS:
     n = snap(V(x, y, z + 92), 40); print('TIME %-20s west %5.2f s  east %5.2f s' % (name, R['West'].get(n, -1), R['East'].get(n, -1)))
 un = [n for n in node if n not in R['West'] and n not in R['East']]; print('UNREACHED on foot', len(un), 'low ones', [(pos(n).x, pos(n).y, n[2]) for n in un if n[2] < 200][:12], 'heights', sorted({n[2] for n in un}))

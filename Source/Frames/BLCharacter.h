@@ -86,12 +86,12 @@ public:
 	bool IsAiming() const { return bAiming; }
 	/** 0 without a scope view, 1 for the 2x and 2 for the 4x. */
 	int32 GetScopeView() const;
-	/** One of the two guns the class carries. */
+	/** One of the two guns he carries. */
 	const TCHAR* GetHeldName(int32 Slot) const { return Held[Slot].Stats.Gun.Name; }
 	int32 GetHeldAmmo(int32 Slot) const { return Slot == InHand ? Ammo : Held[Slot].Ammo; }
 	int32 GetInHand() const { return InHand; }
-	const TCHAR* GetTrait() const { return Weapon.Gun.Trait; }
-	/** The gun's own talent is working right now. */
+	const TCHAR* GetTrait() const { return BLWeapons::Traits[Trait].Name; }
+	/** The trait he picked is working right now. */
 	bool IsTraitOn() const;
 
 	// Equipment
@@ -208,16 +208,17 @@ private:
 	int32 ShotId = 0;        // counts the trigger pulls
 	int32 StruckShot = -1;   // the last one that hit somebody
 	int32 RefundedShot = -1;
-	int32 StrikeGun = 0;     // the gun that shot came from, he may have switched since
 	float Shaking = 0.f;
 	double SprayedAt = -10.0;
 	int32 Streak = 0;
 	float FeedLeft = 0.32f;
 	int32 HeadRow = 0;
-	double LoaderUntil = -10.0; // assault rifle: quick reload
-	double RunnerUntil = -10.0; // SMG: quick feet
+	int32 Trait = 0;            // BLWeapons::ETrait, picked before the match
+	double LoaderUntil = -10.0; // second wind: quick reload
+	double RunnerUntil = -10.0; // runner: quick feet
 	float ReloadLong = 1.f;
 	int32 LastWallKicks = 0;
+	int32 LastSnaps = 0, LastLaunches = 0;
 
 	// Springs: a shot throws the gun, a damped spring brings it home
 	float BackPlace = 0.f, BackSpeed = 0.f, TiltPlace = 0.f, TiltSpeed = 0.f, SidePlace = 0.f, SideSpeed = 0.f;

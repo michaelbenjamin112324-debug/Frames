@@ -22,6 +22,8 @@ namespace BLMaps
 			{ TEXT("Low Tide"), TEXT("64 x 40 m"), TEXT("Night market beside a flooded road. Small and fast."), TEXT("/Game/ArenaKit/Maps/L_LowTide") },
 			{ TEXT("Last Rites"), TEXT("72 x 48 m"), TEXT("Street church round an altar of dead televisions."), TEXT("/Game/ArenaKit/Maps/L_LastRites") },
 			{ TEXT("High Rent"), TEXT("80 x 48 m"), TEXT("Four towers, bridges between them, streets below."), TEXT("/Game/ArenaKit/Maps/L_HighRent") },
+			{ TEXT("Dry Dock"), TEXT("72 x 48 m"), TEXT("A ship broken in two. Edges to hang from everywhere."), TEXT("/Game/ArenaKit/Maps/L_DryDock") },
+			{ TEXT("Last Train"), TEXT("64 x 40 m"), TEXT("Two stranded trains and open track. Built for speed."), TEXT("/Game/ArenaKit/Maps/L_LastTrain") },
 		};
 		return List;
 	}

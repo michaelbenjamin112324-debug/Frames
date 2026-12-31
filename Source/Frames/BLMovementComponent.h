@@ -10,10 +10,11 @@ namespace EBLMove
 	constexpr uint8 WallRun = 1;
 	constexpr uint8 Grapple = 2;
 	constexpr uint8 Mantle = 3;
+	constexpr uint8 Peek = 4; // hanging at an edge, looking over it, or on the way up to it
 }
 
 /**
- * The shared movement kit: sprint, slide, wall run, grapple, mantle and vault.
+ * The shared movement kit: sprint, slide, wall run, grapple, frame grapple, mantle, vault, ledge peek and ledge launch.
  * Every character that uses this component has all of it.
  * Units are centimetres and seconds. Single player only: nothing here is network predicted yet.
  */
@@ -78,12 +79,36 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrappleMaxTime = 2.2f;
 	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrappleCooldown = 2.5f;
 
+	// Frame grapple. Hook the ground close by from a standstill, or after a double jump, and the rope snaps him forward
+	// along it instead of pulling him in. A hop at the touchdown keeps the speed.
+	UPROPERTY(EditAnywhere, Category = "Kit|FrameGrapple") float FrameRange = 1400.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|FrameGrapple") float FrameStillSpeed = 200.f; // on the ground, slower than this counts as standing
+	UPROPERTY(EditAnywhere, Category = "Kit|FrameGrapple") float FramePull = 6200.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|FrameGrapple") float FrameTurn = 14.f; // how hard the flight bends towards the hook
+	UPROPERTY(EditAnywhere, Category = "Kit|FrameGrapple") float FrameTime = 0.42f;
+	UPROPERTY(EditAnywhere, Category = "Kit|FrameGrapple") float FrameCooldown = 1.6f;
+	UPROPERTY(EditAnywhere, Category = "Kit|FrameGrapple") float FrameUp = 420.f; // off the floor
+
 	// Mantle and vault. Heights are measured from the feet.
 	UPROPERTY(EditAnywhere, Category = "Kit|Mantle") float MantleMinHeight = 50.f;
 	UPROPERTY(EditAnywhere, Category = "Kit|Mantle") float MantleMaxHeight = 230.f;
 	UPROPERTY(EditAnywhere, Category = "Kit|Mantle") float VaultMaxHeight = 155.f;
 	UPROPERTY(EditAnywhere, Category = "Kit|Mantle") float VaultMaxDepth = 190.f;
 	UPROPERTY(EditAnywhere, Category = "Kit|Mantle") float MantleReach = 80.f;
+
+	// Ledge peek: jump and forward held at a wall too high to see over. He hangs there with his gun over the top.
+	UPROPERTY(EditAnywhere, Category = "Kit|Ledge") float PeekMinWall = 160.f; // from the floor to the edge
+	UPROPERTY(EditAnywhere, Category = "Kit|Ledge") float PeekEyesOver = 30.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Ledge") float PeekEyeHeight = 64.f; // above the middle of the capsule, same as StandEye in BLCharacter.cpp
+	UPROPERTY(EditAnywhere, Category = "Kit|Ledge") float PeekRise = 700.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Ledge") float PeekSideSpeed = 240.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Ledge") float PeekAgain = 0.45f; // seconds after dropping before he grabs again
+
+	// Ledge launch: jump again with forward held while climbing over, or right after it
+	UPROPERTY(EditAnywhere, Category = "Kit|Ledge") float LaunchSpeed = 1350.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Ledge") float LaunchGain = 200.f; // on top of the speed he came with
+	UPROPERTY(EditAnywhere, Category = "Kit|Ledge") float LaunchUp = 500.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Ledge") float LaunchLate = 0.28f;
 
 	// Called by the character
 	void SetSprinting(bool bOn) { bSprinting = bOn; }
@@ -98,7 +123,7 @@ public:
 	int32 GetWallChain() const { return WallChain; }
 	/** On a wall, or just off it. */
 	bool IsOnWallOrLate() const;
-	bool StartGrapple(const FVector& Point);
+	bool StartGrapple(const FHitResult& Hook);
 	void StopGrapple();
 
 	// State, for camera and HUD
@@ -106,6 +131,15 @@ public:
 	bool IsWallRunning() const { return MovementMode == MOVE_Custom && CustomMovementMode == EBLMove::WallRun; }
 	bool IsGrappling() const { return MovementMode == MOVE_Custom && CustomMovementMode == EBLMove::Grapple; }
 	bool IsMantling() const { return MovementMode == MOVE_Custom && CustomMovementMode == EBLMove::Mantle; }
+	/** Being snapped forward by a frame grapple. */
+	bool IsFrameGrappling() const { return IsGrappling() && bFrame; }
+	/** Rising to an edge or hanging at it. */
+	bool IsOnEdge() const { return MovementMode == MOVE_Custom && CustomMovementMode == EBLMove::Peek; }
+	/** Hanging there, looking over. */
+	bool IsPeeking() const { return IsOnEdge() && bAtEdge; }
+	/** Count every frame grapple that ran its course and every ledge launch; the character plays a sound when they change. */
+	int32 GetSnaps() const { return Snaps; }
+	int32 GetLaunches() const { return Launches; }
 	/** +1 when the wall is on the right, -1 when it is on the left. */
 	float GetWallSide() const { return WallSide; }
 	FVector GetGrapplePoint() const { return GrapplePoint; }
@@ -124,6 +158,7 @@ private:
 	void PhysWallRun(float DeltaTime, int32 Iterations);
 	void PhysGrapple(float DeltaTime, int32 Iterations);
 	void PhysMantle(float DeltaTime, int32 Iterations);
+	void PhysPeek(float DeltaTime, int32 Iterations);
 
 	void Hop(bool bGain);
 	/** The speed he landed with, for as long as a hop or a slide may still use it. */
@@ -137,6 +172,10 @@ private:
 	void StopSlide();
 	void TryStartWallRun();
 	bool TryStartMantle();
+	void ClimbOver();
+	void DropFromEdge();
+	void LedgeLaunch();
+	bool HoldsForward() const;
 	bool HasRoom(const FVector& CapsuleCenter) const;
 	bool TraceWorld(const FVector& From, const FVector& To, FHitResult& OutHit) const;
 	void MoveAndSlide(const FVector& Delta, FHitResult& OutHit);
@@ -175,6 +214,8 @@ private:
 	FVector GrapplePoint = FVector::ZeroVector;
 	float GrappleTime = 0.f;
 	double GrappleAllowedAt = 0.0;
+	bool bFrame = false; // this grapple is a frame grapple
+	int32 Snaps = 0;
 
 	FVector MantleFrom = FVector::ZeroVector;
 	FVector MantleOver = FVector::ZeroVector;
@@ -182,4 +223,15 @@ private:
 	FVector MantleExitVelocity = FVector::ZeroVector;
 	float MantleTime = 0.f;
 	float MantleDuration = 0.3f;
+
+	FVector EdgeInto = FVector::ForwardVector; // from him into the wall
+	FVector EdgeHang = FVector::ZeroVector;
+	double EdgeTop = 0.0;
+	double EdgeAllowedAt = 0.0;
+	double LaunchUntil = -10.0;
+	float MantleSpeed = 0.f; // how fast he arrived
+	bool bAtEdge = false;
+	bool bLaunchNext = false;
+	bool bDrop = false;
+	int32 Launches = 0;
 };

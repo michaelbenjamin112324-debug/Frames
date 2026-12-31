@@ -78,7 +78,10 @@ void SBLMenu::Construct(const FArguments& InArgs)
 		AddRow(Side, TEXT("Slide hop, builds speed"), TEXT("Slide, tap Space, repeat"));
 		AddRow(Side, TEXT("Keep your speed"), TEXT("Hold Space"));
 		AddRow(Side, TEXT("Climb, vault"), TEXT("W at a ledge"));
+		AddRow(Side, TEXT("Look over a ledge"), TEXT("Hold W and Space at it"));
+		AddRow(Side, TEXT("Ledge launch"), TEXT("Tap Space as you climb"));
 		AddRow(Side, TEXT("Grapple"), TEXT("Hold Q"));
+		AddRow(Side, TEXT("Frame grapple"), TEXT("Stand still, Q at the ground"));
 		AddRow(Side, TEXT("Switch weapon"), TEXT("1, 2 or wheel"));
 		AddRow(Side, TEXT("Scoreboard"), TEXT("Hold Tab"));
 		AddRow(Side, TEXT("Pause"), TEXT("P or Esc"));

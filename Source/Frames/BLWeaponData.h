@@ -8,10 +8,9 @@
 namespace BLWeapons
 {
 	constexpr float FullHealth = 100.f;
-	constexpr int NumClasses = 3;
+	constexpr int NumClasses = 3;   // the frames a player can pick. The code calls them classes
 	constexpr int NumSlots = 8;
 	constexpr int NumGear = 2;      // equipment places per class
-	constexpr int Points = 10;      // what a class may spend
 
 	enum EGun { AR, Shotgun, SMG, Sniper, DMR, Compact, Pistol, NumGuns, None = -1 };
 
@@ -35,8 +34,6 @@ namespace BLWeapons
 		float RecoilSide;
 		float RecoilSnap;
 		float Mobility;
-		const TCHAR* Trait;  // what makes this gun itself, see ABLCharacter / sim.js
-		const TCHAR* TraitText;
 	};
 
 	// Where each gun is meant to win: shotgun to 5 m, SMG to 12 m, AR to 30 m, DMR beyond that.
@@ -44,13 +41,30 @@ namespace BLWeapons
 	constexpr FGun Guns[NumGuns] =
 	{
 		//                                                                                         rate  pel  damage                    range           head   mag rel   aim    swap   hip   aim    up     side   snap   move
-		{ TEXT("Assault rifle"),  TEXT("AR"),      TEXT("Best from 12 to 30 m"),                   10.5f, 1, { 28.f, 18.f, 15.f }, { 30.f, 48.f }, 1.35f, 30, 1.6f, 0.23f, 0.45f, 2.2f, 0.12f, 0.34f, 0.55f, 0.70f, 1.00f, TEXT("Second wind"), TEXT("A kill makes the next reload 40% faster") },
-		{ TEXT("Mini shotgun"),   TEXT("Shotgun"), TEXT("Best under 5 m, two solid hits"),          5.5f, 8, { 7.5f, 4.f, 1.5f },  { 6.f, 12.f },  1.00f,  6, 1.7f, 0.18f, 0.35f, 3.2f, 2.60f, 1.60f, 0.60f, 0.75f, 1.02f, TEXT("Slide loader"), TEXT("Sliding feeds shells into the gun") },
-		{ TEXT("SMG"),            TEXT("SMG"),     TEXT("Best from 5 to 12 m"),                    15.0f, 1, { 25.f, 18.f, 13.f }, { 12.f, 22.f }, 1.35f, 32, 1.4f, 0.17f, 0.35f, 1.5f, 0.28f, 0.22f, 0.75f, 0.80f, 1.03f, TEXT("Runner"), TEXT("A kill gives 10% more speed for 5 seconds") },
-		{ TEXT("Sniper rifle"),   TEXT("Sniper"),  TEXT("One shot to the head, two to the body"),   1.1f, 1, { 85.f, 85.f, 85.f }, { 60.f, 90.f }, 1.50f,  5, 2.4f, 0.34f, 0.60f, 6.0f, 0.00f, 3.20f, 0.30f, 0.50f, 0.95f, TEXT("Clean shot"), TEXT("A headshot puts the round back") },
-		{ TEXT("DMR"),            TEXT("DMR"),     TEXT("Best beyond 30 m"),                        3.2f, 1, { 72.f, 55.f, 50.f }, { 60.f, 90.f }, 1.35f, 12, 1.9f, 0.30f, 0.50f, 4.0f, 0.03f, 1.50f, 0.25f, 0.55f, 0.97f, TEXT("Steady hand"), TEXT("Each headshot in a row kicks less") },
-		{ TEXT("Compact SMG"),    TEXT("Compact"), TEXT("Backup: fast, short range"),              16.5f, 1, { 22.f, 17.f, 12.f }, { 9.f, 18.f },  1.35f, 26, 1.3f, 0.15f, 0.28f, 1.8f, 0.45f, 0.24f, 0.90f, 0.80f, 1.03f, TEXT("Quick hands"), TEXT("Comes up twice as fast when the main gun is empty") },
-		{ TEXT("Heavy pistol"),   TEXT("Pistol"),  TEXT("Backup: steady, reaches further"),         8.0f, 1, { 35.f, 26.f, 20.f }, { 14.f, 25.f }, 1.35f, 12, 1.2f, 0.13f, 0.22f, 1.7f, 0.20f, 0.90f, 0.35f, 0.70f, 1.04f, TEXT("Last word"), TEXT("Headshots put a round back") },
+		{ TEXT("Assault rifle"),  TEXT("AR"),      TEXT("Best from 12 to 30 m"),                   10.5f, 1, { 28.f, 18.f, 15.f }, { 30.f, 48.f }, 1.35f, 30, 1.6f, 0.23f, 0.45f, 2.2f, 0.12f, 0.34f, 0.55f, 0.70f, 1.00f },
+		{ TEXT("Mini shotgun"),   TEXT("Shotgun"), TEXT("Best under 5 m, two solid hits"),          5.5f, 8, { 7.5f, 4.f, 1.5f },  { 6.f, 12.f },  1.00f,  6, 1.7f, 0.18f, 0.35f, 3.2f, 2.60f, 1.60f, 0.60f, 0.75f, 1.02f },
+		{ TEXT("SMG"),            TEXT("SMG"),     TEXT("Best from 5 to 12 m"),                    15.0f, 1, { 25.f, 18.f, 13.f }, { 12.f, 22.f }, 1.35f, 32, 1.4f, 0.17f, 0.35f, 1.5f, 0.28f, 0.22f, 0.75f, 0.80f, 1.03f },
+		{ TEXT("Sniper rifle"),   TEXT("Sniper"),  TEXT("One shot to the head, two to the body"),   1.1f, 1, { 85.f, 85.f, 85.f }, { 60.f, 90.f }, 1.50f,  5, 2.4f, 0.34f, 0.60f, 6.0f, 0.00f, 3.20f, 0.30f, 0.50f, 0.95f },
+		{ TEXT("DMR"),            TEXT("DMR"),     TEXT("Best beyond 30 m"),                        3.2f, 1, { 72.f, 55.f, 50.f }, { 60.f, 90.f }, 1.35f, 12, 1.9f, 0.30f, 0.50f, 4.0f, 0.03f, 1.50f, 0.25f, 0.55f, 0.97f },
+		{ TEXT("Compact SMG"),    TEXT("Compact"), TEXT("Backup: fast, short range"),              16.5f, 1, { 22.f, 17.f, 12.f }, { 9.f, 18.f },  1.35f, 26, 1.3f, 0.15f, 0.28f, 1.8f, 0.45f, 0.24f, 0.90f, 0.80f, 1.03f },
+		{ TEXT("Heavy pistol"),   TEXT("Pistol"),  TEXT("Backup: steady, reaches further"),         8.0f, 1, { 35.f, 26.f, 20.f }, { 14.f, 25.f }, 1.35f, 12, 1.2f, 0.13f, 0.22f, 1.7f, 0.20f, 0.90f, 0.35f, 0.70f, 1.04f },
+	};
+
+	/** Pick one. It works with every gun, and none of them touches damage or fire rate. */
+	enum ETrait { SecondWind, SlideLoader, Runner, CleanShot, SteadyHand, QuickHands, NumTraits };
+	struct FTrait
+	{
+		const TCHAR* Name;
+		const TCHAR* About;
+	};
+	constexpr FTrait Traits[NumTraits] =
+	{
+		{ TEXT("Second wind"),  TEXT("A gun kill makes your next reload 40% faster") },
+		{ TEXT("Slide loader"), TEXT("Sliding feeds rounds into the gun you hold") },
+		{ TEXT("Runner"),       TEXT("A gun kill gives 10% more speed for 5 seconds") },
+		{ TEXT("Clean shot"),   TEXT("A headshot puts a round back") },
+		{ TEXT("Steady hand"),  TEXT("Each headshot in a row kicks less") },
+		{ TEXT("Quick hands"),  TEXT("Empty gun? The other comes up twice as fast") },
 	};
 
 	/** How a bullet flies. Air takes the same share of its speed every metre, gravity pulls it down. */
@@ -170,18 +184,17 @@ namespace BLWeapons
 		return true;
 	}
 
-	/** A class: two weapon slots, each with one or two guns to choose from. */
+	/** A frame: how he looks and what he starts with. Any frame can carry any two guns, any fitting attachments and any trait. */
 	struct FClassInfo
 	{
 		const TCHAR* Name;
 		const TCHAR* About;
-		int Options[2][2];
 	};
 	constexpr FClassInfo Classes[NumClasses] =
 	{
-		{ TEXT("VANGUARD"), TEXT("Takes ground: strong up close and in the middle"), { { AR, None }, { Shotgun, None } } },
-		{ TEXT("RUSHER"),   TEXT("Fast SMG, and a sniper for the opening shot"),     { { SMG, None }, { Sniper, None } } },
-		{ TEXT("MARKSMAN"), TEXT("Rules long range, carries a quick backup"),        { { DMR, Sniper }, { Compact, Pistol } } },
+		{ TEXT("VANGUARD"), TEXT("Heavy plates. Starts with a rifle and a shotgun") },
+		{ TEXT("RUSHER"),   TEXT("Light and quick. Starts with an SMG and a sniper") },
+		{ TEXT("MARKSMAN"), TEXT("Long coat. Starts with a DMR and a compact SMG") },
 	};
 
 	struct FWeaponSetup
@@ -193,6 +206,7 @@ namespace BLWeapons
 	{
 		FWeaponSetup Weapons[2];
 		int Gear[NumGear] = { 1, 2 };
+		int Trait = SecondWind;
 	};
 
 	/** Equipment. Damage at the centre and at the edge; Radius in metres. */
@@ -211,7 +225,7 @@ namespace BLWeapons
 	};
 	constexpr FGear Gears[NumGearKinds] =
 	{
-		{ TEXT("Empty"),          TEXT("Leaves a point for the guns"),              0, 0.f,   0.f,  0.f, 0.f,  0.f,  0.f },
+		{ TEXT("Empty"),          TEXT("Nothing"),                                  0, 0.f,   0.f,  0.f, 0.f,  0.f,  0.f },
 		{ TEXT("Throwing knife"), TEXT("Kills in one hit. Walk over it to pick it up"), 2, 200.f, 0.f,  0.f, 42.f, 0.f,  22.f },
 		{ TEXT("Grenade"),        TEXT("Hold to cook it, let go to throw"),         1, 150.f, 30.f, 6.5f, 19.f, 3.2f, 28.f },
 		{ TEXT("Claymore"),       TEXT("Goes off when an enemy walks in front"),    1, 170.f, 40.f, 5.f, 0.f,  0.f,  30.f },
@@ -219,52 +233,40 @@ namespace BLWeapons
 
 	constexpr FClassSetup Defaults[NumClasses] =
 	{
-		{ { { AR, { 0, 1, 0, 0, 0 } }, { Shotgun, { 0, 0, 0, 0, 0 } } }, { Knife, Grenade } },
-		{ { { SMG, { 0, 0, 0, 2, 0 } }, { Sniper, { 2, 0, 0, 0, 0 } } }, { Knife, NoGear } },
-		{ { { DMR, { 1, 0, 0, 1, 0 } }, { Compact, { 0, 0, 0, 0, 0 } } }, { Claymore, Grenade } },
+		{ { { AR, { 0, 1, 0, 0, 0 } }, { Shotgun, { 0, 0, 0, 0, 0 } } }, { Knife, Grenade }, SecondWind },
+		{ { { SMG, { 0, 0, 0, 2, 0 } }, { Sniper, { 2, 0, 0, 0, 0 } } }, { Knife, Grenade }, Runner },
+		{ { { DMR, { 1, 0, 0, 1, 0 } }, { Compact, { 0, 0, 0, 0, 0 } } }, { Claymore, Grenade }, SteadyHand },
 	};
 
-	constexpr bool ClassHas(int ClassIndex, int WeaponSlot, int Gun)
-	{
-		const auto& Options = Classes[ClassIndex].Options[WeaponSlot];
-		return Gun != None && (Options[0] == Gun || Options[1] == Gun);
-	}
-
-	/** Guns, attachments and equipment cost a point each. More than three attachments besides the optic on one gun cost one extra. */
-	constexpr int Cost(const FClassSetup& Setup)
+	/** How many attachments a gun carries. There is no budget: every one pays for itself with its drawback. */
+	constexpr int Fitted(const FWeaponSetup& Weapon)
 	{
 		int Sum = 0;
-		for (const FWeaponSetup& Weapon : Setup.Weapons)
-		{
-			int More = 0;
-			for (int Slot = 0; Slot < NumSlots; ++Slot)
-			{
-				if (Weapon.Parts[Slot] > 0) { ++Sum; More += Slot != Optic; }
-			}
-			Sum += 1 + (More > 3 ? 1 : 0);
-		}
-		for (const int Kind : Setup.Gear) { Sum += Kind != NoGear; }
+		for (const int Part : Weapon.Parts) { Sum += Part > 0; }
 		return Sum;
 	}
 
-	/** Makes any setup legal: guns the class owns, parts the gun takes, no more points than allowed. */
+	/** Makes any setup legal: two different guns, parts they take, two different pieces of equipment, a trait that exists. */
 	constexpr FClassSetup Repair(int ClassIndex, FClassSetup Setup)
 	{
+		const FClassSetup& Own = Defaults[ClassIndex];
 		for (int W = 0; W < 2; ++W)
 		{
 			FWeaponSetup& Weapon = Setup.Weapons[W];
-			if (!ClassHas(ClassIndex, W, Weapon.Gun)) { Weapon = Defaults[ClassIndex].Weapons[W]; }
+			if (Weapon.Gun < 0 || Weapon.Gun >= NumGuns) { Weapon = Own.Weapons[W]; }
 			for (int Slot = 0; Slot < NumSlots; ++Slot)
 			{
 				if (!Fits(Weapon.Gun, Slot, Weapon.Parts[Slot])) { Weapon.Parts[Slot] = 0; }
 			}
 		}
-		for (int& Kind : Setup.Gear) { if (Kind < 0 || Kind >= NumGearKinds) { Kind = NoGear; } }
-		if (Setup.Gear[0] == Setup.Gear[1]) { Setup.Gear[1] = NoGear; }
-		for (int W = 1; W >= 0; --W)
+		if (Setup.Weapons[1].Gun == Setup.Weapons[0].Gun) { Setup.Weapons[1] = Own.Weapons[Own.Weapons[1].Gun == Setup.Weapons[0].Gun ? 0 : 1]; }
+		for (int Place = 0; Place < NumGear; ++Place)
 		{
-			for (int Slot = NumSlots - 1; Slot >= 0 && Cost(Setup) > Points; --Slot) { Setup.Weapons[W].Parts[Slot] = 0; }
+			int& Kind = Setup.Gear[Place];
+			if (Kind <= NoGear || Kind >= NumGearKinds) { Kind = Own.Gear[Place]; }
 		}
+		if (Setup.Gear[0] == Setup.Gear[1]) { Setup.Gear[1] = Setup.Gear[0] == Knife ? Grenade : Knife; }
+		if (Setup.Trait < 0 || Setup.Trait >= NumTraits) { Setup.Trait = Own.Trait; }
 		return Setup;
 	}
 

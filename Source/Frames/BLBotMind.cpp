@@ -3,6 +3,7 @@
 #include "BLCharacter.h"
 #include "BLGameMode.h"
 #include "BLGear.h"
+#include "BLMovementComponent.h"
 #include "BLStreet.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/World.h"
@@ -42,9 +43,15 @@ static bool Clear(const AActor* Eyes, const FVector& From, const FVector& To)
 	return !Eyes->GetWorld()->LineTraceSingleByObjectType(Wall, From, To, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(SCENE_QUERY_STAT(BLBotSight), false, Eyes));
 }
 
+bool ABLBot::HeadOnly(const AActor* Other)
+{
+	const ABLCharacter* Player = Cast<ABLCharacter>(Other);
+	return Player && Player->GetKit()->IsPeeking();
+}
+
 bool ABLBot::CanSee(const AActor* Other) const
 {
-	return Clear(this, GetActorLocation() + FVector(0, 0, 55), Other->GetActorLocation() + FVector(0, 0, 30));
+	return Clear(this, GetActorLocation() + FVector(0, 0, 55), Other->GetActorLocation() + FVector(0, 0, HeadOnly(Other) ? 60 : 30));
 }
 
 float ABLBot::Notice(const AActor* Other) const
@@ -55,7 +62,7 @@ float ABLBot::Notice(const AActor* Other) const
 	const double Front = FVector::DotProduct(To.GetSafeNormal2D(), GetActorForwardVector());
 	const float Zone = Front > SharpCos ? 1.f : Front > DullCos ? DullShare : Far < FeelRange ? 0.6f : 0.f;
 	if (Zone <= 0.f) { return 0.f; }
-	const bool bTop = Clear(this, Eye, Other->GetActorLocation() + FVector(0, 0, 40)), bLow = Clear(this, Eye, Other->GetActorLocation() - FVector(0, 0, 45));
+	const bool bTop = Clear(this, Eye, Other->GetActorLocation() + FVector(0, 0, HeadOnly(Other) ? 60 : 40)), bLow = Clear(this, Eye, Other->GetActorLocation() - FVector(0, 0, 45));
 	if (!bTop && !bLow) { return 0.f; }
 
 	const float Speed = static_cast<float>(Other->GetVelocity().Size());

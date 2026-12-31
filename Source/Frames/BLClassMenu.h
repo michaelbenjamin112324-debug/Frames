@@ -11,8 +11,8 @@ class SVerticalBox;
 class UBLLoadouts;
 
 /**
- * Shown before a match: pick one class, look through every attachment for both of its guns, then deploy.
- * The class is fixed until the match ends.
+ * Shown before a match: pick a frame, any two guns, a trait, equipment and attachments, then deploy.
+ * The code calls a frame a class. It is fixed until the match ends.
  */
 class SBLClassMenu : public SCompoundWidget
 {
@@ -42,7 +42,7 @@ private:
 	TSharedRef<SWidget> WeaponTabs();
 	TSharedRef<SWidget> PartGrid();
 	TSharedRef<SWidget> GearRows();
-	int32 PointsLeft() const;
+	TSharedRef<SWidget> TraitCards();
 	TSharedRef<SWidget> StatSheet();
 	void AddBar(const TSharedRef<SVerticalBox>& Box, const FString& Name, TFunction<float()> Fill, TFunction<FString()> Value) const;
 

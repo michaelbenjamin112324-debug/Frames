@@ -1,0 +1,9 @@
+# What TEST ON THIS PC.bat does, one step per line
+compile
+build DryDock
+build LastTrain
+check DryDock
+check LastTrain
+play LowTide
+play DryDock
+play LastTrain

@@ -70,7 +70,7 @@ static const FBLAchievement GAchievements[] =
 	{ TEXT("Winner stays"), TEXT("Win a match"), EBLCount::Wins, 1.f, 10, -1 },
 	{ TEXT("Regular"), TEXT("Finish 10 matches"), EBLCount::Games, 10.f, -1, 6 },
 	{ TEXT("Tagger"), TEXT("Spray your emblem 10 times"), EBLCount::Sprays, 10.f, -1, 2 },
-	{ TEXT("Gunsmith"), TEXT("Build a class that uses all 10 points"), EBLCount::Builds, 1.f, -1, 1 },
+	{ TEXT("Gunsmith"), TEXT("Start a match with 5 attachments on one gun"), EBLCount::Builds, 1.f, -1, 1 },
 };
 static const FBLControl GControls[] =
 {

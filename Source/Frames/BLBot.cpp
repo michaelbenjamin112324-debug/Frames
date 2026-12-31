@@ -225,7 +225,7 @@ void ABLBot::Shoot(float DeltaSeconds)
 	if (!CanSee(Other)) { return; }
 
 	// He aims at where the target will be when the bullet gets there. A change of direction makes him miss.
-	FVector Aim = Shortcut.IsValid() ? Shortcut->GetActorLocation() + FVector(0, 0, 45) : Other->GetActorLocation() + FVector(0, 0, 12);
+	FVector Aim = Shortcut.IsValid() ? Shortcut->GetActorLocation() + FVector(0, 0, 45) : Other->GetActorLocation() + FVector(0, 0, HeadOnly(Other) ? 54 : 12);
 	const float Metres = static_cast<float>(FVector::Dist(Aim, Muzzle)) / 100.f;
 	if (!Shortcut.IsValid()) { Aim += Other->GetVelocity() * (Rifle.Time(Metres) * FMath::FRandRange(0.75f, 1.05f)); }
 	// Speed is armour: the faster the target moves, the farther away it is and the more he has been shot at, the wider he shoots.

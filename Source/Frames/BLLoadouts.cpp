@@ -16,7 +16,8 @@ void UBLLoadouts::Initialize(FSubsystemCollectionBase& Collection)
 		return;
 	}
 	const UBLLoadoutSave* Saved = Cast<UBLLoadoutSave>(UGameplayStatics::LoadGameFromSlot(LoadoutSlot, 0));
-	if (!Saved || Saved->Version != 3 || Saved->Numbers.Num() != BLWeapons::NumClasses * (2 * PerWeapon + BLWeapons::NumGear) + 1)
+	const bool bTrait = Saved && Saved->Version == 4;
+	if (!Saved || (Saved->Version != 3 && !bTrait) || Saved->Numbers.Num() != BLWeapons::NumClasses * (2 * PerWeapon + BLWeapons::NumGear + (bTrait ? 1 : 0)) + 1)
 	{
 		return;
 	}
@@ -29,6 +30,7 @@ void UBLLoadouts::Initialize(FSubsystemCollectionBase& Collection)
 			for (int& Part : Weapon.Parts) { Part = Saved->Numbers[Next++]; }
 		}
 		for (int& Kind : Setups[Index].Gear) { Kind = Saved->Numbers[Next++]; }
+		if (bTrait) { Setups[Index].Trait = Saved->Numbers[Next++]; }
 		Setups[Index] = BLWeapons::Repair(Index, Setups[Index]); // an old or edited file can never break the game
 	}
 	Selected = FMath::Clamp(Saved->Numbers[Next], 0, BLWeapons::NumClasses - 1);
@@ -45,6 +47,7 @@ void UBLLoadouts::Save() const
 			for (const int Part : Weapon.Parts) { File->Numbers.Add(Part); }
 		}
 		for (const int Kind : Setup.Gear) { File->Numbers.Add(Kind); }
+		File->Numbers.Add(Setup.Trait);
 	}
 	File->Numbers.Add(Selected);
 	UGameplayStatics::SaveGameToSlot(File, LoadoutSlot, 0);
@@ -58,7 +61,10 @@ void UBLLoadouts::Select(int32 ClassIndex)
 
 void UBLLoadouts::SetGun(int32 ClassIndex, int32 WeaponSlot, int32 Gun)
 {
-	Setups[ClassIndex].Weapons[WeaponSlot].Gun = Gun;
+	BLWeapons::FClassSetup& Setup = Setups[ClassIndex];
+	if (Setup.Weapons[WeaponSlot].Gun == Gun) { return; }
+	if (Setup.Weapons[1 - WeaponSlot].Gun == Gun) { Swap(Setup.Weapons[0], Setup.Weapons[1]); }
+	else { Setup.Weapons[WeaponSlot].Gun = Gun; }
 	Setups[ClassIndex] = BLWeapons::Repair(ClassIndex, Setups[ClassIndex]); // drops parts that do not fit the new gun
 	Save();
 }
@@ -75,24 +81,20 @@ void UBLLoadouts::SetPart(int32 ClassIndex, int32 WeaponSlot, int32 Slot, int32 
 
 bool UBLLoadouts::CanPart(int32 ClassIndex, int32 WeaponSlot, int32 Slot, int32 Choice) const
 {
-	BLWeapons::FClassSetup Try = Setups[ClassIndex];
-	if (!BLWeapons::Fits(Try.Weapons[WeaponSlot].Gun, Slot, Choice)) { return false; }
-	Try.Weapons[WeaponSlot].Parts[Slot] = Choice;
-	return BLWeapons::Cost(Try) <= BLWeapons::Points;
+	return BLWeapons::Fits(Setups[ClassIndex].Weapons[WeaponSlot].Gun, Slot, Choice);
 }
 
-bool UBLLoadouts::CanGear(int32 ClassIndex, int32 Place, int32 Kind) const
+void UBLLoadouts::SetTrait(int32 ClassIndex, int32 Trait)
 {
-	BLWeapons::FClassSetup Try = Setups[ClassIndex];
-	if (Kind != BLWeapons::NoGear && Try.Gear[1 - Place] == Kind) { return false; }
-	Try.Gear[Place] = Kind;
-	return BLWeapons::Cost(Try) <= BLWeapons::Points;
+	Setups[ClassIndex].Trait = FMath::Clamp(Trait, 0, BLWeapons::NumTraits - 1);
+	Save();
 }
 
 void UBLLoadouts::SetGear(int32 ClassIndex, int32 Place, int32 Kind)
 {
-	if (!CanGear(ClassIndex, Place, Kind)) { return; }
-	Setups[ClassIndex].Gear[Place] = Kind;
+	int (&Gear)[BLWeapons::NumGear] = Setups[ClassIndex].Gear;
+	if (Gear[1 - Place] == Kind) { Gear[1 - Place] = Gear[Place]; } // already carried: the two change places
+	Gear[Place] = Kind;
 	Save();
 }
 

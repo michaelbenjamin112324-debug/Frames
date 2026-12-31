@@ -118,6 +118,7 @@ void UBLMovementComponent::SetSlideHeld(bool bOn)
 {
 	bSlideHeld = bOn;
 	bWantsToCrouch = bOn;
+	if (bOn && IsOnEdge()) { bDrop = true; }
 }
 
 void UBLMovementComponent::TryStartSlide()
@@ -247,7 +248,12 @@ bool UBLMovementComponent::HandleJump()
 {
 	if (IsMantling())
 	{
-		return true; // already on the way up
+		bLaunchNext = true; // already on the way up: this press is for the launch
+		return true;
+	}
+	if (IsOnEdge())
+	{
+		return true;
 	}
 	if (IsOnWallOrLate())
 	{
@@ -257,6 +263,11 @@ bool UBLMovementComponent::HandleJump()
 	if (IsGrappling())
 	{
 		StopGrapple();
+		return true;
+	}
+	if (Now() < LaunchUntil && HoldsForward() && !bSliding)
+	{
+		LedgeLaunch();
 		return true;
 	}
 	if (!bSliding && TryStartMantle())
@@ -296,6 +307,9 @@ void UBLMovementComponent::PhysCustom(float DeltaTime, int32 Iterations)
 		break;
 	case EBLMove::Mantle:
 		PhysMantle(DeltaTime, Iterations);
+		break;
+	case EBLMove::Peek:
+		PhysPeek(DeltaTime, Iterations);
 		break;
 	default:
 		Super::PhysCustom(DeltaTime, Iterations);
@@ -422,21 +436,25 @@ void UBLMovementComponent::PhysWallRun(float DeltaTime, int32 Iterations)
 	}
 }
 
-bool UBLMovementComponent::StartGrapple(const FVector& Point)
+bool UBLMovementComponent::StartGrapple(const FHitResult& Hook)
 {
 	if (Now() < GrappleAllowedAt || IsGrappling() || IsMantling())
 	{
 		return false;
 	}
+	// The ground close by, from a standstill or after a double jump: a frame grapple.
+	const double Feet = UpdatedComponent->GetComponentLocation().Z - CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const bool bReady = IsMovingOnGround() ? Velocity.Size2D() < FrameStillSpeed : MovementMode == MOVE_Falling && CharacterOwner->JumpCurrentCount >= CharacterOwner->JumpMaxCount;
+	bFrame = bReady && Hook.ImpactNormal.Z > 0.7 && Hook.Distance < FrameRange && Hook.ImpactPoint.Z < Feet + 50.0;
 	if (bSliding)
 	{
 		StopSlide();
 	}
-	GrapplePoint = Point;
+	GrapplePoint = Hook.ImpactPoint;
 	GrappleTime = 0.f;
 	if (IsMovingOnGround())
 	{
-		Velocity.Z = 350.0; // leave the floor cleanly
+		Velocity.Z = bFrame ? FrameUp : 350.0; // leave the floor cleanly
 	}
 	SetMovementMode(MOVE_Custom, EBLMove::Grapple);
 	return true;
@@ -444,7 +462,15 @@ bool UBLMovementComponent::StartGrapple(const FVector& Point)
 
 void UBLMovementComponent::StopGrapple()
 {
-	if (IsGrappling())
+	if (IsFrameGrappling())
+	{
+		bFrame = false;
+		++Snaps;
+		GrappleAllowedAt = Now() + FrameCooldown;
+		CharacterOwner->JumpCurrentCount = 1; // one jump left in the air
+		SetMovementMode(MOVE_Falling); // keeps all of the speed: the hop at the touchdown is his
+	}
+	else if (IsGrappling())
 	{
 		GrappleAllowedAt = Now() + GrappleCooldown;
 		Velocity.Z = FMath::Max(Velocity.Z, 0.0) + 220.0; // a small lift, so letting go feels good
@@ -460,10 +486,23 @@ void UBLMovementComponent::PhysGrapple(float DeltaTime, int32 Iterations)
 	}
 	GrappleTime += DeltaTime;
 	const FVector To = GrapplePoint - UpdatedComponent->GetComponentLocation();
-	if (To.Size() < 170.0 || GrappleTime > GrappleMaxTime)
+	if (To.Size() < 170.0 || GrappleTime > (bFrame ? FrameTime : GrappleMaxTime) || (bFrame && To.Size2D() < 150.0))
 	{
 		StopGrapple();
 		StartNewPhysics(DeltaTime, Iterations);
+		return;
+	}
+	if (bFrame)
+	{
+		// Bends the flight towards the hook and adds speed, up to what air strafing can reach.
+		const FVector Along = To.GetSafeNormal2D();
+		const double Had = Velocity.Size2D(), Fast = FMath::Max(Had, FMath::Min(static_cast<double>(AirTopSpeed), Had + FramePull * DeltaTime));
+		FVector Way = FMath::VInterpTo(FVector(Velocity.X, Velocity.Y, 0.0), Along * Had, DeltaTime, FrameTurn).GetSafeNormal2D();
+		if (Way.IsNearlyZero()) { Way = Along; }
+		Velocity = FVector(Way.X * Fast, Way.Y * Fast, FMath::FInterpTo(static_cast<float>(Velocity.Z), -60.f, DeltaTime, 10.f));
+		FHitResult Bump;
+		MoveAndSlide(Velocity * DeltaTime, Bump);
+		if (Bump.IsValidBlockingHit() && !IsWalkable(Bump)) { Velocity = FVector::VectorPlaneProject(Velocity, Bump.Normal); }
 		return;
 	}
 	// Pull toward the hook, let the player steer the swing, keep a little gravity.
@@ -489,10 +528,15 @@ bool UBLMovementComponent::HasRoom(const FVector& CapsuleCenter) const
 		FCollisionShape::MakeCapsule(Radius - 2.f, HalfHeight - 2.f), Params);
 }
 
+bool UBLMovementComponent::HoldsForward() const
+{
+	return FVector::DotProduct(Acceleration.GetSafeNormal2D(), UpdatedComponent->GetForwardVector()) > 0.5;
+}
+
 bool UBLMovementComponent::TryStartMantle()
 {
 	const FVector Forward = UpdatedComponent->GetForwardVector();
-	if ((bSlideHeld && !bHopped) || FVector::DotProduct(Acceleration.GetSafeNormal2D(), Forward) < 0.5)
+	if ((bSlideHeld && !bHopped) || !HoldsForward() || Now() < EdgeAllowedAt)
 	{
 		return false; // only while pushing forward
 	}
@@ -536,6 +580,12 @@ bool UBLMovementComponent::TryStartMantle()
 	{
 		return false;
 	}
+	// Nothing over his own head on the way up, or he would come through a thin floor.
+	FHitResult Lid;
+	if (Center.Z < Top.ImpactPoint.Z + 20.0 && TraceWorld(Center, FVector(Center.X, Center.Y, Top.ImpactPoint.Z + 20.0), Lid))
+	{
+		return false;
+	}
 	const double Height = Top.ImpactPoint.Z - Feet.Z;
 	const double Speed = Velocity.Size2D();
 
@@ -568,8 +618,113 @@ bool UBLMovementComponent::TryStartMantle()
 	MantleDuration = bVault ? 0.30f : 0.24f + 0.10f * static_cast<float>(Height / 100.0);
 	// A vault keeps the speed. A climb gives a short push forward.
 	MantleExitVelocity = Into * (bVault ? FMath::Max(Speed, 600.0) : 320.0);
+	MantleSpeed = static_cast<float>(Speed);
+	bLaunchNext = false;
+
+	// 4. Jump still held at a wall too high to see over: up to the edge first, for a look.
+	EdgeInto = Into;
+	EdgeTop = Top.ImpactPoint.Z;
+	EdgeHang = FVector(Edge.X, Edge.Y, EdgeTop + PeekEyesOver - PeekEyeHeight) - Into * (Radius + 3.0);
+	FHitResult Under;
+	const FVector Low = Feet + FVector::UpVector * 10.0;
+	if (bJumpHeld && TraceWorld(Low, Low - FVector::UpVector * 900.0, Under) && EdgeTop - Under.ImpactPoint.Z >= PeekMinWall && HasRoom(EdgeHang))
+	{
+		bAtEdge = bDrop = false;
+		Velocity = FVector::ZeroVector;
+		SetMovementMode(MOVE_Custom, EBLMove::Peek);
+		return true;
+	}
 	SetMovementMode(MOVE_Custom, EBLMove::Mantle);
 	return true;
+}
+
+/** Lets go of the edge and falls a little away from it. */
+void UBLMovementComponent::DropFromEdge()
+{
+	EdgeAllowedAt = Now() + PeekAgain;
+	Velocity = EdgeInto * -120.0;
+	SetMovementMode(MOVE_Falling);
+}
+
+/** From the edge on over the top. */
+void UBLMovementComponent::ClimbOver()
+{
+	if (!HasRoom(MantleTo))
+	{
+		DropFromEdge();
+		return;
+	}
+	MantleFrom = UpdatedComponent->GetComponentLocation();
+	MantleTime = 0.f;
+	bLaunchNext = false;
+	SetMovementMode(MOVE_Custom, EBLMove::Mantle);
+}
+
+/** Off the top of a climb, fast and flat, where he looks. */
+void UBLMovementComponent::LedgeLaunch()
+{
+	const FVector Eyes = UpdatedComponent->GetForwardVector();
+	const FVector Way = FVector::DotProduct(Eyes, EdgeInto) > 0.2 ? Eyes.GetSafeNormal2D() : EdgeInto;
+	const float Speed = FMath::Max(LaunchSpeed, FMath::Min(HopMaxSpeed, MantleSpeed + LaunchGain));
+	Velocity = Way * Speed + FVector::UpVector * LaunchUp;
+	LaunchUntil = -10.0;
+	LastJumpAt = Now();
+	AirControlBackAt = Now() + 0.4;
+	bHopped = true;
+	bLaunchNext = false;
+	bWantsToCrouch = false;
+	++Launches;
+	CharacterOwner->JumpCurrentCount = 1; // the double jump is still his
+	SetMovementMode(MOVE_Falling);
+}
+
+void UBLMovementComponent::PhysPeek(float DeltaTime, int32 Iterations)
+{
+	if (DeltaTime < MIN_TICK_TIME)
+	{
+		return;
+	}
+	Velocity = FVector::ZeroVector;
+	const bool bForward = HoldsForward();
+	if (bDrop || (bAtEdge && !bForward))
+	{
+		DropFromEdge();
+		return;
+	}
+	if (!bJumpHeld || !bForward)
+	{
+		ClimbOver();
+		return;
+	}
+
+	const FVector Place = UpdatedComponent->GetComponentLocation();
+	if (!bAtEdge)
+	{
+		const FVector Next = FMath::VInterpConstantTo(Place, EdgeHang, DeltaTime, PeekRise);
+		MoveUpdatedComponent(Next - Place, UpdatedComponent->GetComponentQuat(), false); // the end point was checked
+		bAtEdge = Next.Equals(EdgeHang, 0.5);
+		return;
+	}
+
+	// Hand over hand, as long as the edge goes on and nothing is in the way.
+	const FVector Along = FVector::CrossProduct(FVector::UpVector, EdgeInto).GetSafeNormal();
+	const double Side = FVector::DotProduct(Acceleration.GetSafeNormal2D(), UpdatedComponent->GetRightVector());
+	if (FMath::Abs(Side) < 0.3) { return; }
+	const FVector Way = Along * (FVector::DotProduct(UpdatedComponent->GetRightVector(), Along) * Side > 0.0 ? 1.0 : -1.0);
+	const FVector Step = Way * (PeekSideSpeed * DeltaTime);
+	const FVector Next = EdgeHang + Step;
+	const double Radius = CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	const FVector Hands = Next + EdgeInto * (Radius + 20.0) + Way * 30.0;
+	FHitResult Edge;
+	if (TraceWorld(FVector(Hands.X, Hands.Y, EdgeTop + 30.0), FVector(Hands.X, Hands.Y, EdgeTop - 30.0), Edge)
+		&& FMath::Abs(Edge.ImpactPoint.Z - EdgeTop) < 5.0 && HasRoom(Next))
+	{
+		MoveUpdatedComponent(Next - Place, UpdatedComponent->GetComponentQuat(), false);
+		Velocity = Step / DeltaTime;
+		EdgeHang = Next;
+		MantleTo += Step;
+		MantleOver += Step;
+	}
 }
 
 void UBLMovementComponent::PhysMantle(float DeltaTime, int32 Iterations)
@@ -588,6 +743,8 @@ void UBLMovementComponent::PhysMantle(float DeltaTime, int32 Iterations)
 	if (T >= 1.0)
 	{
 		Velocity = MantleExitVelocity;
-		SetMovementMode(MOVE_Falling);
+		LaunchUntil = Now() + LaunchLate;
+		if (bLaunchNext && HoldsForward()) { LedgeLaunch(); }
+		else { SetMovementMode(MOVE_Falling); }
 	}
 }
