@@ -32,6 +32,8 @@ public:
 	void OpenSettings();
 	void OpenLicences();
 	void OpenMaps();
+	/** Sets the renderer to the graphics level picked under Settings. */
+	void ApplyGraphics();
 	/** Leaves for another map of BLMaps.h. Its main menu opens there. */
 	void GoToMap(int32 Index);
 	/** From one of those pages back to the menu it was opened from. */

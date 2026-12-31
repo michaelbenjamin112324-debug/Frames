@@ -108,6 +108,7 @@ public:
 	bool bToggleAim = false;
 	bool bToggleSprint = false;
 	bool bAlwaysSprint = false;
+	int32 Graphics = 0; // 0 for 120 pictures a second, 1 balanced, 2 best picture
 	void Save() const;
 
 	// Controls

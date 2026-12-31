@@ -4,6 +4,11 @@ build DryDock
 build LastTrain
 check DryDock
 check LastTrain
-play LowTide
+play LowTide -Graphics 2
+play LowTide -Graphics 1
+play LowTide -Graphics 0
+play LowTide -Graphics 0 -Width 2560
+play LowTide -Graphics 0 -Try r.DynamicRes.OperationMode=0;r.ScreenPercentage=60
+play LowTide -Graphics 0 -Try r.DynamicRes.OperationMode=0;r.ScreenPercentage=60;sg.GlobalIlluminationQuality=1
 play DryDock
 play LastTrain

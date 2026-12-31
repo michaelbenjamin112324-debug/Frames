@@ -4,10 +4,11 @@
 #   Tools\frames build MyMap        build the map from its script (the old map file is kept in Saved\MapBackups)
 #   Tools\frames check MyMap        measure routes, spawns and sight lines
 #   Tools\frames play  MyMap [-East] a short match without a window: crashes, frame rate, two pictures
+#                       [-Graphics 0] level 0 to 2   [-Width 2560] picture size   [-Try "r.X=1;r.Y=2"] more settings
 #   Tools\frames tour               every map on the Maps page in one session
 #   Tools\frames open  MyMap        play it yourself
 # Unreal is looked for in the usual places. Set UE_ROOT to its folder if it is somewhere else.
-param([Parameter(Mandatory)][ValidateSet('compile','new','build','check','play','tour','open')][string]$Do, [string]$Map, [switch]$East, [int]$Seconds = 35)
+param([Parameter(Mandatory)][ValidateSet('compile','new','build','check','play','tour','open')][string]$Do, [string]$Map, [switch]$East, [int]$Seconds = 35, [int]$Graphics = -1, [string]$Try = "", [int]$Width = 1920)
 $Game = Split-Path $PSScriptRoot; $Project = "$Game\Frames.uproject"; $Kit = "$Game\ArtSource\ArenaKit"; $Logs = "$Game\Saved\Workflow"
 New-Item -ItemType Directory -Force $Logs | Out-Null
 function Stop-Here($Text) { Write-Host $Text -ForegroundColor Red; exit 1 }
@@ -40,7 +41,7 @@ function Invoke-InUnreal([string]$Python, [int]$Limit) {
 function Start-Match([string]$Level, [string]$Vars, [string]$Until, [int]$Limit) {
     $name = if ($Level) { $Level } else { 'all' }; $log = "$Logs\$Do-$name.log"; Remove-Item $log -ErrorAction SilentlyContinue
     $where = if ($Level) { "/Game/ArenaKit/Maps/$Level" } else { '' }
-    $p = Start-Process $Editor -ArgumentList "`"$Project`" $where -game -RenderOffscreen -unattended -nosplash -nosound -ResX=1920 -ResY=1080 -ForceRes `"-dpcvars=bl.AutoStart=1,$Vars`" `"-abslog=$log`"" -PassThru
+    $p = Start-Process $Editor -ArgumentList "`"$Project`" $where -game -RenderOffscreen -unattended -nosplash -nosound -ResX=$Width -ResY=$([int]($Width * 9 / 16)) -ForceRes `"-dpcvars=bl.AutoStart=1,$Vars`" `"-abslog=$log`"" -PassThru
     $w = [Diagnostics.Stopwatch]::StartNew(); $seen = $null; $done = $false
     while (-not $p.HasExited -and $w.Elapsed.TotalSeconds -lt $Limit -and -not $done) {
         Start-Sleep -Milliseconds 500
@@ -81,7 +82,7 @@ switch ($Do) {
     }
     'check' { Invoke-InUnreal "$PSScriptRoot\check_map.py" 300 }
     'play' {
-        Invoke-WithoutSaving { Start-Match $Level "bl.Side=$([int]$East.IsPresent)" '' 240 }
+        Invoke-WithoutSaving { Start-Match $Level "bl.Side=$([int]$East.IsPresent),bl.Graphics=$Graphics,bl.Try=$Try" '' 240 }
         "Pictures: $Game\Saved\Screenshots\WindowsEditor\ak_menu.png and ak_match.png"
     }
     'tour' { Invoke-WithoutSaving { Start-Match '' 'bl.MapTest=1' 'map test done' 300 } }

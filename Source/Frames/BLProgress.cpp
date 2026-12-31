@@ -129,6 +129,7 @@ void UBLProgress::Initialize(FSubsystemCollectionBase& Collection)
 	if (!File) { return; }
 	for (int32 Index = 0; Index < FMath::Min(File->Counts.Num(), static_cast<int32>(EBLCount::Num)); ++Index) { Counts[Index] = FMath::Max(0.f, File->Counts[Index]); }
 	const TArray<float>& N = File->Numbers;
+	if (N.IsValidIndex(12)) { Graphics = FMath::Clamp(FMath::RoundToInt32(N[12]), 0, 2); }
 	if (N.Num() >= 12)
 	{
 		MouseSpeed = FMath::Clamp(N[0], 0.1f, 4.f); PadSpeedX = FMath::Clamp(N[1], 0.2f, 3.f); PadSpeedY = FMath::Clamp(N[2], 0.2f, 3.f); FieldOfView = FMath::Clamp(N[3], 80.f, 120.f);
@@ -149,7 +150,7 @@ void UBLProgress::Save() const
 	UBLProgressSave* File = Cast<UBLProgressSave>(UGameplayStatics::CreateSaveGameObject(UBLProgressSave::StaticClass()));
 	if (!File) { return; }
 	for (const float Count : Counts) { File->Counts.Add(Count); }
-	File->Numbers = { MouseSpeed, PadSpeedX, PadSpeedY, FieldOfView, Effects, Music, static_cast<float>(Skill), bInvert ? 1.f : 0.f, bAssist ? 1.f : 0.f, bToggleAim ? 1.f : 0.f, bToggleSprint ? 1.f : 0.f, bAlwaysSprint ? 1.f : 0.f };
+	File->Numbers = { MouseSpeed, PadSpeedX, PadSpeedY, FieldOfView, Effects, Music, static_cast<float>(Skill), bInvert ? 1.f : 0.f, bAssist ? 1.f : 0.f, bToggleAim ? 1.f : 0.f, bToggleSprint ? 1.f : 0.f, bAlwaysSprint ? 1.f : 0.f, static_cast<float>(Graphics) };
 	for (const FKey& Key : Keys) { File->Keys.Add(Key.GetFName().ToString()); }
 	File->Emblem = Emblem;
 	File->Palette = Palette;

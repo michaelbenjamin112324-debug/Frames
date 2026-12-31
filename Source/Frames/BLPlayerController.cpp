@@ -20,18 +20,34 @@
 #include "TimerManager.h"
 #include "UnrealClient.h"
 
+static TAutoConsoleVariable<int32> CVarGraphics(TEXT("bl.Graphics"), -1, TEXT("Test, before Play: graphics level 0 to 2 whatever the player picked, -1 his own"));
+static TAutoConsoleVariable<FString> CVarTry(TEXT("bl.Try"), TEXT(""), TEXT("Test, before Play: more settings on top of the level, as name=value;name=value"));
 static TAutoConsoleVariable<int32> CVarMapTest(TEXT("bl.MapTest"), 0, TEXT("Test with bl.AutoStart 1: photographs the Maps page, then plays a while on every map in turn"));
 
 void ABLPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
-	// Tuned for a card like the RTX 3060 at 1080p. Screen percentage is the first thing to change.
-	for (const TCHAR* Setting : { TEXT("sg.GlobalIlluminationQuality 2"), TEXT("sg.ReflectionQuality 2"), TEXT("sg.ShadowQuality 2"), TEXT("r.ScreenPercentage 75") })
-	{
-		ConsoleCommand(Setting, false);
-	}
+	ApplyGraphics();
 	OpenMenu(true);
 	if (CVarMapTest.GetValueOnGameThread() != 0) { MapTest(); }
+}
+
+void ABLPlayerController::ApplyGraphics()
+{
+	// Tuned on an RTX 3060. Outside the editor the resolution follows the load by itself, to stay inside the frame time.
+	static const TCHAR* const Levels[3] =
+	{
+		TEXT("sg.GlobalIlluminationQuality 2;sg.ReflectionQuality 1;sg.ShadowQuality 1;sg.PostProcessQuality 2;sg.EffectsQuality 1;r.Lumen.HardwareRayTracing 0;r.VolumetricFog.GridPixelSize 16;r.VolumetricFog.GridSizeZ 64;r.ScreenPercentage 60;r.DynamicRes.FrameTimeBudget 8.0;r.DynamicRes.MinScreenPercentage 50;r.DynamicRes.MaxScreenPercentage 75;r.DynamicRes.OperationMode 2"),
+		TEXT("sg.GlobalIlluminationQuality 2;sg.ReflectionQuality 2;sg.ShadowQuality 2;sg.PostProcessQuality 3;sg.EffectsQuality 2;r.Lumen.HardwareRayTracing 0;r.VolumetricFog.GridPixelSize 12;r.VolumetricFog.GridSizeZ 96;r.ScreenPercentage 67;r.DynamicRes.FrameTimeBudget 11.0;r.DynamicRes.MinScreenPercentage 50;r.DynamicRes.MaxScreenPercentage 90;r.DynamicRes.OperationMode 2"),
+		TEXT("sg.GlobalIlluminationQuality 2;sg.ReflectionQuality 2;sg.ShadowQuality 2;sg.PostProcessQuality 3;sg.EffectsQuality 3;r.Lumen.HardwareRayTracing 1;r.VolumetricFog.GridPixelSize 8;r.VolumetricFog.GridSizeZ 128;r.ScreenPercentage 75;r.DynamicRes.OperationMode 0"),
+	};
+	const UBLProgress* Progress = UBLProgress::Get(this);
+	const int32 Forced = CVarGraphics.GetValueOnGameThread();
+	const int32 Level = FMath::Clamp(Forced >= 0 ? Forced : Progress ? Progress->Graphics : 0, 0, 2);
+	TArray<FString> Settings;
+	(FString(Levels[Level]) + TEXT(";") + CVarTry.GetValueOnGameThread().Replace(TEXT("="), TEXT(" "))).ParseIntoArray(Settings, TEXT(";"));
+	for (const FString& Setting : Settings) { ConsoleCommand(Setting, false); }
+	UE_LOG(LogTemp, Display, TEXT("BOTLOG graphics level %d"), Level);
 }
 
 void ABLPlayerController::EndPlay(const EEndPlayReason::Type Reason)

@@ -250,6 +250,15 @@ TSharedRef<SWidget> SBLPages::Settings()
 		Skills->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[ Push(Words(Names[Index], 15, PageInk), [Weak, Index]() { if (UBLProgress* Progress = Weak.Get()) { Progress->Skill = Index; } }, [Weak, Index]() { const UBLProgress* Progress = Weak.Get(); return Progress && Progress->Skill == Index; }) ];
 	}
 	Left->AddSlot().AutoHeight().Padding(0.f, 4.f)[ Skills ];
+	TSharedRef<SHorizontalBox> Looks = SNew(SHorizontalBox);
+	Looks->AddSlot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).WidthOverride(260.f)[ Words(TEXT("Graphics"), 16, PageInk) ] ];
+	const TCHAR* const Levels[] = { TEXT("120 fps"), TEXT("Balanced"), TEXT("Best") };
+	const TWeakObjectPtr<ABLPlayerController> Control = Owner;
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		Looks->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[ Push(Words(Levels[Index], 15, PageInk), [Weak, Control, Index]() { if (UBLProgress* Progress = Weak.Get()) { Progress->Graphics = Index; } if (ABLPlayerController* PC = Control.Get()) { PC->ApplyGraphics(); } }, [Weak, Index]() { const UBLProgress* Progress = Weak.Get(); return Progress && Progress->Graphics == Index; }) ];
+	}
+	Left->AddSlot().AutoHeight().Padding(0.f, 4.f)[ Looks ];
 	Left->AddSlot().AutoHeight().Padding(0.f, 18.f, 0.f, 0.f)[ Words(TEXT("Holding or tapping"), 26, PageInk, true) ];
 	AddSwitch(Left, TEXT("Tap to aim"), Switch(&UBLProgress::bToggleAim));
 	AddSwitch(Left, TEXT("Tap to sprint"), Switch(&UBLProgress::bToggleSprint));
