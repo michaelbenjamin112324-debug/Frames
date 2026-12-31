@@ -45,6 +45,7 @@ ABLBot::ABLBot(const FObjectInitializer& ObjectInitializer)
 	PrimaryActorTick.bCanEverTick = true;
 	AutoPossessAI = EAutoPossessAI::Disabled; // it steers itself, without a navmesh
 	GetCapsuleComponent()->InitCapsuleSize(36.f, 90.f);
+	GetCapsuleComponent()->SetGenerateOverlapEvents(false); // nothing listens, and it costs every step
 	UBLFootwork* Move = CastChecked<UBLFootwork>(GetCharacterMovement());
 	Move->bRunPhysicsWithNoController = true;
 	Move->FullSpeed = 640.f;
@@ -98,6 +99,7 @@ UStaticMeshComponent* ABLBot::AddPart(const TCHAR* Name, const TCHAR* Shape, con
 	Part->SetRelativeScale3D(SizeCm / 100.0);
 	// Only bullets hit the parts. The capsule does the walking.
 	Part->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Part->SetGenerateOverlapEvents(false);
 	Part->SetCollisionObjectType(ECC_WorldDynamic);
 	Part->SetCollisionResponseToAllChannels(ECR_Ignore);
 	Part->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
@@ -306,7 +308,7 @@ void ABLBot::Animate(float DeltaSeconds)
 	Stance.Time = static_cast<float>(GetWorld()->GetTimeSeconds()) + static_cast<float>(GetUniqueID() % 7);
 	const APlayerCameraManager* View = UGameplayStatics::GetPlayerCameraManager(this, 0);
 	Stance.bGround = GetCharacterMovement()->IsMovingOnGround() && View && FVector::DistSquared(View->GetCameraLocation(), GetActorLocation()) < FeetSeen * FeetSeen;
-	Body->Pose(Stance);
+	if (WasRecentlyRendered(0.3f) || (GFrameCounter + GetUniqueID()) % 8 == 0) { Body->Pose(Stance); } // out of sight, now and then is enough
 	if (Stride > StepAt)
 	{
 		StepAt = Stride + 2.3f;

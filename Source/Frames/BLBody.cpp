@@ -27,17 +27,19 @@ bool UBLBody::Build(const FBLUniform& InUniform, int32 InKit)
 		Made->RegisterComponent();
 		Joints.Add(Made);
 	}
+	TMap<FName, UMaterialInstanceDynamic*> Shared;
 	for (const FBLBodyPart& Part : BLLook::BodyParts())
 	{
 		if (Part.Kit != -1 && Part.Kit != Kit) { continue; }
 		UStaticMeshComponent* Skin = NewObject<UStaticMeshComponent>(Owner);
 		Skin->SetMobility(EComponentMobility::Movable);
 		Skin->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Skin->SetGenerateOverlapEvents(false); // it moves every frame
 		Skin->SetupAttachment(Joints[Part.Bone]);
 		if (BLLook::Place(Skin, Part.Name, Part.Low, Part.Size))
 		{
 			Skin->RegisterComponent();
-			for (UMaterialInstanceDynamic* Mat : BLLook::PaintArmor(Skin, Uniform, 0.11f)) { Paints.Add(Mat); }
+			for (UMaterialInstanceDynamic* Mat : BLLook::PaintArmor(Skin, Uniform, Uniform.Rim, &Shared)) { Paints.Add(Mat); }
 		}
 	}
 	return true;

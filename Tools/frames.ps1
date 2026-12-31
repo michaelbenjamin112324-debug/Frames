@@ -7,10 +7,11 @@
 #   Tools\frames check MyMap        measure routes, spawns and sight lines
 #   Tools\frames play  MyMap [-East] a short match without a window: crashes, frame rate, two pictures
 #                       [-Graphics 0] level 0 to 2   [-Width 2560] picture size   [-Try "r.X=1;r.Y=2"] more settings
+#   Tools\frames film  MyMap        pictures along the camera path in Tools\film\MyMap.txt, upright for shorts, in Saved\Film\MyMap
 #   Tools\frames tour               every map on the Maps page in one session
 #   Tools\frames open  MyMap        play it yourself
 # Unreal is looked for in the usual places. Set UE_ROOT to its folder if it is somewhere else.
-param([Parameter(Mandatory)][ValidateSet('compile','look','kit','new','build','check','play','tour','open')][string]$Do, [string]$Map, [switch]$East, [int]$Seconds = 35, [int]$Graphics = -1, [string]$Try = "", [int]$Width = 1920)
+param([Parameter(Mandatory)][ValidateSet('compile','look','kit','new','build','check','play','film','tour','open')][string]$Do, [string]$Map, [switch]$East, [int]$Seconds = 35, [int]$Graphics = -1, [string]$Try = "", [int]$Width = 1920, [switch]$Stats)
 $Game = Split-Path $PSScriptRoot; $Project = "$Game\Frames.uproject"; $Kit = "$Game\ArtSource\ArenaKit"; $Logs = "$Game\Saved\Workflow"
 New-Item -ItemType Directory -Force $Logs | Out-Null
 function Stop-Here($Text) { Write-Host $Text -ForegroundColor Red; exit 1 }
@@ -21,11 +22,11 @@ $Editor = "$Engine\Engine\Binaries\Win64\UnrealEditor.exe"
 if ($Do -ne 'new' -and (Get-Process UnrealEditor -ErrorAction SilentlyContinue)) { Stop-Here 'Unreal is open. Save your work, close it, then run this again.' }
 
 # LowTide -> L_LowTide -> build_map_low_tide.py
-if ($Do -in 'new', 'build', 'check', 'play', 'open') {
+if ($Do -in 'new', 'build', 'check', 'play', 'film', 'open') {
     if ($Map -notmatch '^(L_)?[A-Z][A-Za-z0-9]*$') { Stop-Here 'Give the map a name like LowTide: letters and digits, starting with a capital.' }
     $Short = $Map -creplace '^L_', ''; $Level = "L_$Short"; $File = "$Game\Content\ArenaKit\Maps\$Level.umap"
     $Script = if ($Short -eq 'DeadAir') { "$Kit\build_level.py" } else { "$Kit\build_map_$(($Short -creplace '(?<=[a-z0-9])(?=[A-Z])', '_').ToLower()).py" }
-    if ($Do -in 'check', 'play', 'open' -and -not (Test-Path $File)) { Stop-Here "There is no $Level yet. Build it first." }
+    if ($Do -in 'check', 'play', 'film', 'open' -and -not (Test-Path $File)) { Stop-Here "There is no $Level yet. Build it first." }
 }
 
 function Invoke-InUnreal([string]$Python, [int]$Limit) {
@@ -40,10 +41,11 @@ function Invoke-InUnreal([string]$Python, [int]$Limit) {
     if ((Get-Content $out -Tail 1) -ne 'DONE') { Stop-Here "The script failed. See above." }
 }
 
+$Height = [int]($Width * 9 / 16)
 function Start-Match([string]$Level, [string]$Vars, [string]$Until, [int]$Limit) {
     $name = if ($Level) { $Level } else { 'all' }; $log = "$Logs\$Do-$name.log"; Remove-Item $log -ErrorAction SilentlyContinue
     $where = if ($Level) { "/Game/ArenaKit/Maps/$Level" } else { '' }
-    $p = Start-Process $Editor -ArgumentList "`"$Project`" $where -game -RenderOffscreen -unattended -nosplash -nosound -ResX=$Width -ResY=$([int]($Width * 9 / 16)) -ForceRes `"-dpcvars=bl.AutoStart=1,$Vars`" `"-abslog=$log`"" -PassThru
+    $p = Start-Process $Editor -ArgumentList "`"$Project`" $where -game -RenderOffscreen -unattended -nosplash -nosound -ResX=$Width -ResY=$Height -ForceRes `"-dpcvars=bl.AutoStart=1,$Vars`" `"-abslog=$log`"" -PassThru
     $w = [Diagnostics.Stopwatch]::StartNew(); $seen = $null; $done = $false
     while (-not $p.HasExited -and $w.Elapsed.TotalSeconds -lt $Limit -and -not $done) {
         Start-Sleep -Milliseconds 500
@@ -55,6 +57,8 @@ function Start-Match([string]$Level, [string]$Vars, [string]$Until, [int]$Limit)
     Start-Sleep 1; $fps = Select-String $log -Pattern 'BOTLOG fps (\d+)' | ForEach-Object { $_.Matches[0].Groups[1].Value }
     Select-String $log -Pattern 'BOTLOG map test|Fatal error|Ensure condition' | ForEach-Object { $_.Line -replace '^(\[.*?\])+', '' } | ForEach-Object { $_.Substring(0, [Math]::Min(150, $_.Length)) }
     "crashed: $crashed   finished: $done   frames per second: $($fps -join ' ')"
+    Select-String $log -Pattern 'BOTLOG fps' | Select-Object -Last 2 | ForEach-Object { $_.Line -replace '^(\[.*?\])+', '' }
+    if ($Stats) { Select-String $log -Pattern 'LogStats' | ForEach-Object { $_.Line -replace '^(\[.*?\])+', '' } | Set-Content "$Logs\stats-$name.txt" -Encoding UTF8 }
     if ($crashed -or -not $done) { Stop-Here "Something went wrong. See $log" }
 }
 
@@ -86,8 +90,15 @@ switch ($Do) {
     'kit' { $Level = 'all'; Invoke-InUnreal "$PSScriptRoot\add_kit.py" 1200 }
     'check' { Invoke-InUnreal "$PSScriptRoot\check_map.py" 300 }
     'play' {
-        Invoke-WithoutSaving { Start-Match $Level "bl.Side=$([int]$East.IsPresent),bl.Graphics=$Graphics,bl.Try=$Try" '' 240 }
-        "Pictures: $Game\Saved\Screenshots\WindowsEditor\ak_menu.png and ak_match.png"
+        Invoke-WithoutSaving { Start-Match $Level "bl.Side=$([int]$East.IsPresent),bl.Graphics=$Graphics,bl.Try=$Try,bl.Stats=$([int]$Stats.IsPresent)" '' 240 }
+        foreach ($shot in 'menu', 'match') { Copy-Item "$Game\Saved\Screenshots\WindowsEditor\ak_$shot.png" "$Logs\$Level-$shot.png" -Force -ErrorAction SilentlyContinue }
+        "Pictures: $Logs\$Level-menu.png and $Level-match.png"
+    }
+    'film' {
+        Copy-Item "$PSScriptRoot\film\$Short.txt" "$Logs\film.txt" -Force; $Width = 1080; $Height = 1920; $shots = "$Game\Saved\Screenshots\WindowsEditor"
+        Remove-Item "$shots\ak_photo_*.png" -ErrorAction SilentlyContinue
+        Invoke-WithoutSaving { Start-Match $Level 'bl.PhotoTour=film,bl.Graphics=2' 'photo tour done' 600 }
+        $to = "$Game\Saved\Film\$Short"; New-Item -ItemType Directory -Force $to | Out-Null; Move-Item "$shots\ak_photo_*.png" $to -Force; "Pictures: $((Get-ChildItem $to).Count) in $to"
     }
     'tour' { Invoke-WithoutSaving { Start-Match '' 'bl.MapTest=1' 'map test done' 300 } }
     'open' { Start-Process $Editor -ArgumentList "`"$Project`" /Game/ArenaKit/Maps/$Level -game -windowed -ResX=1600 -ResY=900"; "Opening $Level." }

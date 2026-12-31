@@ -117,6 +117,7 @@ FBLUniform FBLUniform::Friend()
 FBLUniform FBLUniform::ForClass(int32 Index)
 {
 	FBLUniform Out;
+	Out.Rim = 0.03f; // seen up close in the menu
 	switch (Index)
 	{
 	case 0: Out.Paint = FLinearColor(0.52f, 0.030f, 0.022f); Out.Shell = FLinearColor(0.52f, 0.49f, 0.42f); Out.Glow = FLinearColor(6.f, 0.9f, 0.2f);  Out.Trim = FLinearColor(0.75f, 0.40f, 0.02f);   break; // lacquer red and bone
@@ -160,7 +161,7 @@ bool BLLook::PlaceModel(UStaticMeshComponent* Part, const TCHAR* Name)
 	return Fit && Place(Part, Name, Fit->Low, Fit->Size);
 }
 
-TArray<UMaterialInstanceDynamic*> BLLook::PaintArmor(UStaticMeshComponent* Part, const FBLUniform& Uniform, float RimPower)
+TArray<UMaterialInstanceDynamic*> BLLook::PaintArmor(UStaticMeshComponent* Part, const FBLUniform& Uniform, float RimPower, TMap<FName, UMaterialInstanceDynamic*>* Shared)
 {
 	TArray<UMaterialInstanceDynamic*> Made;
 	UMaterialInterface* Material = FindMaterial(TEXT("M_Armor"));
@@ -168,8 +169,13 @@ TArray<UMaterialInstanceDynamic*> BLLook::PaintArmor(UStaticMeshComponent* Part,
 	const TArray<FName> Slots = Part->GetMaterialSlotNames();
 	for (int32 Index = 0; Index < Slots.Num(); ++Index)
 	{
+		if (Shared)
+		{
+			if (UMaterialInstanceDynamic** Had = Shared->Find(Slots[Index])) { Part->SetMaterial(Index, *Had); continue; }
+		}
 		UMaterialInstanceDynamic* Mat = Part->CreateDynamicMaterialInstance(Index, Material);
 		if (!Mat) { continue; }
+		if (Shared) { Shared->Add(Slots[Index], Mat); }
 		const FString Slot = Slots[Index].ToString();
 		FLinearColor Color(0.028f, 0.031f, 0.036f); // Dark
 		float Metal = 0.55f, Rough = 0.45f, Self = 0.f;

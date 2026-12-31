@@ -8,6 +8,7 @@
 #include "BLStage.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -16,6 +17,9 @@
 #include "GameFramework/PlayerStart.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "RenderTimer.h"
 #include "TimerManager.h"
 #include "UnrealClient.h"
 
@@ -24,6 +28,7 @@ static TAutoConsoleVariable<int32> CVarAutoStart(TEXT("bl.AutoStart"), 0, TEXT("
 static TAutoConsoleVariable<int32> CVarPathTracing(TEXT("bl.PathTracing"), 0, TEXT("Made levels: 1 stops the game and path traces the picture, 0 goes on playing"));
 static TAutoConsoleVariable<int32> CVarTracedBounce(TEXT("bl.TracedBounce"), 1, TEXT("Made levels, before Play: 1 ray traced bounce light, 0 the faster software kind"));
 static TAutoConsoleVariable<int32> CVarTourLive(TEXT("bl.PhotoTourLive"), 0, TEXT("Test: 1 runs the photo tour in the live look, to time each view"));
+static TAutoConsoleVariable<int32> CVarStats(TEXT("bl.Stats"), 0, TEXT("Test with bl.AutoStart 1: after 22 seconds writes to the log what every thread spends its time on"));
 static TAutoConsoleVariable<int32> CVarStreetTest(TEXT("bl.StreetTest"), 0, TEXT("Test with bl.AutoStart 1: sets off a barrel, a fuse box and a lamp, kills a bot, follows some feet; logs and photographs all of it"));
 static TAutoConsoleVariable<FString> CVarTour(TEXT("bl.PhotoTour"), TEXT(""), TEXT("Made levels, for testing with bl.AutoStart 1: path traced screenshots from name/x/y/z/yaw/pitch/fov;name/..."));
 
@@ -86,26 +91,33 @@ void ABLMapGameMode::PhotoMode()
 
 void ABLMapGameMode::Tour()
 {
-	const FString Text = CVarTour.GetValueOnGameThread();
+	FString Text = CVarTour.GetValueOnGameThread();
+	const bool bFilm = Text == TEXT("film"); // a camera path from Saved/Workflow/film.txt, one stop per picture, while the world crawls along
+	if (bFilm) { static FString Path; if (Path.IsEmpty()) { FFileHelper::LoadFileToString(Path, *(FPaths::ProjectSavedDir() / TEXT("Workflow/film.txt"))); } Text = Path; }
 	if (Text.IsEmpty() || CVarAutoStart.GetValueOnGameThread() == 0 || GetWorld()->GetTimeSeconds() < 9.0) { return; }
 	TArray<FString> Stops, Part;
 	Text.ParseIntoArray(Stops, TEXT(";"));
 	if (Stop >= Stops.Num()) { return; }
-	const uint64 Frames = GFrameCounter - StopFrame;
+	const uint64 Frames = GFrameCounter - StopFrame, Last = bFilm ? 11 : 342;
 	if (Stop >= 0)
 	{
 		Stops[Stop].ParseIntoArray(Part, TEXT("/"));
-		if (Frames == 12) { CVarPathTracing->Set(CVarTourLive.GetValueOnGameThread() ? 0 : 1); StopClock = FPlatformTime::Seconds(); } // the camera only moves while the game runs
-		if (Frames == 342)
+		if (Frames == 12 && !bFilm) { CVarPathTracing->Set(CVarTourLive.GetValueOnGameThread() ? 0 : 1); StopClock = FPlatformTime::Seconds(); } // the camera only moves while the game runs
+		if (Frames == Last)
 		{
-			UE_LOG(LogTemp, Display, TEXT("BOTLOG photo %s: 330 frames in %.1f s"), *Part[0], FPlatformTime::Seconds() - StopClock);
+			if (!bFilm) { UE_LOG(LogTemp, Display, TEXT("BOTLOG photo %s: 330 frames in %.1f s"), *Part[0], FPlatformTime::Seconds() - StopClock); }
 			FScreenshotRequest::RequestScreenshot(TEXT("ak_photo_") + Part[0], false, false);
 		}
-		if (Frames < 348) { return; }
+		if (Frames < Last + (bFilm ? 2 : 6)) { return; }
 	}
 	if (++Stop >= Stops.Num()) { CVarPathTracing->Set(0); UE_LOG(LogTemp, Display, TEXT("BOTLOG photo tour done")); return; }
 	StopFrame = GFrameCounter;
 	CVarPathTracing->Set(0);
+	if (bFilm)
+	{
+		UGameplayStatics::SetGlobalTimeDilation(this, 0.2f); // about a thirtieth of a second between two pictures
+		if (APlayerController* Control = GetWorld()->GetFirstPlayerController(); Control && Control->MyHUD) { Control->MyHUD->bShowHUD = false; }
+	}
 	Stops[Stop].ParseIntoArray(Part, TEXT("/"));
 	if (Part.Num() < 7) { return; }
 	if (!TourCamera) { TourCamera = GetWorld()->SpawnActor<ACameraActor>(); TourCamera->GetCameraComponent()->bConstrainAspectRatio = false; }
@@ -241,13 +253,18 @@ void ABLMapGameMode::Prepare()
 		FTimerHandle Once, Often, Menu, Match;
 		World->GetTimerManager().SetTimer(Menu, FTimerDelegate::CreateLambda([] { FScreenshotRequest::RequestScreenshot(TEXT("ak_menu"), true, false); }), 1.5f, false);
 		World->GetTimerManager().SetTimer(Match, FTimerDelegate::CreateLambda([] { FScreenshotRequest::RequestScreenshot(TEXT("ak_match"), true, false); }), 6.f, false);
+		if (CVarStats.GetValueOnGameThread() != 0)
+		{
+			FTimerHandle Stats;
+			World->GetTimerManager().SetTimer(Stats, FTimerDelegate::CreateWeakLambda(this, [World] { GEngine->Exec(World, TEXT("stat dumpave -num=200 -ms=0.08 -depth=12")); }), 22.f, false);
+		}
 		World->GetTimerManager().SetTimer(Once, FTimerDelegate::CreateWeakLambda(this, [World]
 		{
 			if (ABLPlayerController* Control = Cast<ABLPlayerController>(World->GetFirstPlayerController())) { Control->StartMatch(); }
 		}), 2.f, false);
 		World->GetTimerManager().SetTimer(Often, FTimerDelegate::CreateWeakLambda(this, [World, Frames = GFrameCounter, Clock = FPlatformTime::Seconds()]() mutable
 		{
-			UE_LOG(LogTemp, Display, TEXT("BOTLOG fps %.0f"), (GFrameCounter - Frames) / (FPlatformTime::Seconds() - Clock)); Frames = GFrameCounter; Clock = FPlatformTime::Seconds();
+			UE_LOG(LogTemp, Display, TEXT("BOTLOG fps %.0f  game %.1f ms  render %.1f ms  rhi %.1f ms"), (GFrameCounter - Frames) / (FPlatformTime::Seconds() - Clock), FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(GRHIThreadTime)); Frames = GFrameCounter; Clock = FPlatformTime::Seconds();
 			for (TActorIterator<ABLBot> It(World); It; ++It)
 			{
 				const FVector At = It->GetActorLocation();

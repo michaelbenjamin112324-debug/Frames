@@ -66,6 +66,7 @@ ABLCharacter::ABLCharacter(const FObjectInitializer& ObjectInitializer)
 	PrimaryActorTick.bCanEverTick = true;
 	Kit = Cast<UBLMovementComponent>(GetCharacterMovement());
 	GetCapsuleComponent()->InitCapsuleSize(36.f, 92.f);
+	GetCapsuleComponent()->SetGenerateOverlapEvents(false);
 	JumpMaxCount = 2; // double jump
 	bUseControllerRotationYaw = true;
 

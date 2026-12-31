@@ -26,9 +26,8 @@ static const FLinearColor HudGlass(0.004f, 0.016f, 0.024f, 0.55f);
 
 static FSlateFontInfo HudFont(float Pixels, bool bBold, bool bWide)
 {
-	static const FString Folder = FPaths::ProjectContentDir() / TEXT("Fonts/");
 	const TCHAR* File = bWide ? (bBold ? TEXT("Barlow-SemiBold.font") : TEXT("Barlow-Regular.font")) : (bBold ? TEXT("BarlowCondensed-Bold.font") : TEXT("BarlowCondensed-SemiBold.font"));
-	return FSlateFontInfo(Folder + File, FMath::Max(6, FMath::RoundToInt32(Pixels * 0.75f))); // Slate counts in points
+	return BLFont::Get(File, FMath::Max(6, FMath::RoundToInt32(Pixels * 0.75f))); // Slate counts in points
 }
 
 float ABLHUD::Write(const FString& Text, float X, float Y, float Size, const FLinearColor& Color, EAlign Align, bool bBold, bool bWide)

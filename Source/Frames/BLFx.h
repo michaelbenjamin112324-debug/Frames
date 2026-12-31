@@ -57,6 +57,7 @@ private:
 
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Meshes; // one per look
 	TArray<FParticle> Particles;
+	int32 Shown[3] = {}; // how many of each look were drawn last time
 	float ScrapePart = 0.f;
 	float JetPart = 0.f;
 };

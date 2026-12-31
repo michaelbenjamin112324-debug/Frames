@@ -1,19 +1,10 @@
 # What TEST ON THIS PC.bat does, one step per line
 compile
-look
-kit
-build DryDock
-build LastTrain
-build LowTide
-build LastRites
-build HighRent
-check DryDock
-check LastTrain
-play LowTide -Graphics 2
-play LowTide -Graphics 1
-play LowTide -Graphics 0
-play LowTide -Graphics 0 -Width 2560
-play LowTide -Graphics 0 -Try r.DynamicRes.OperationMode=0;r.ScreenPercentage=60
-play LowTide -Graphics 0 -Try r.DynamicRes.OperationMode=0;r.ScreenPercentage=60;sg.GlobalIlluminationQuality=1
-play DryDock
-play LastTrain
+play LowTide -Graphics 0 -Stats
+play LowTide -Graphics 0 -Try r.Nanite=0
+play DryDock -Graphics 0 -Try r.Nanite=0
+play HighRent -Graphics 0 -Try r.Nanite=0
+play HighRent -Graphics 0
+play LowTide -Graphics 0 -Width 2560 -Try r.Nanite=0
+play DryDock -Graphics 1
+play DryDock -Graphics 2

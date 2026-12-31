@@ -251,13 +251,16 @@ void ABLFx::Tick(float DeltaSeconds)
 	{
 		UInstancedStaticMeshComponent* Mesh = Meshes[Look];
 		if (Mesh->GetInstanceCount() < Room[Look]) { continue; }
+		const int32 Alive = Places[Look].Num(), Touch = FMath::Max(Alive, Shown[Look]); // the places used now, and those to empty from last time
+		Shown[Look] = Alive;
+		if (Touch == 0) { continue; }
 		for (int32 Index = 0; Index < Colors[Look].Num(); ++Index)
 		{
 			const FLinearColor& C = Colors[Look][Index];
 			const float Data[4] = { C.R, C.G, C.B, C.A };
 			Mesh->SetCustomData(Index, MakeArrayView(Data, 4), false);
 		}
-		while (Places[Look].Num() < Room[Look]) { Places[Look].Add(Nowhere); }
+		while (Places[Look].Num() < Touch) { Places[Look].Add(Nowhere); }
 		Mesh->BatchUpdateInstancesTransforms(0, Places[Look], true, true, true);
 	}
 }
