@@ -204,8 +204,7 @@ void ABLFx::Tick(float DeltaSeconds)
 	const APlayerCameraManager* View = UGameplayStatics::GetPlayerCameraManager(this, 0);
 	const FVector Eye = View ? View->GetCameraLocation() : FVector::ZeroVector;
 
-	TArray<FTransform> Places[3];
-	TArray<FLinearColor> Colors[3];
+	for (int32 Look = 0; Look < 3; ++Look) { Places[Look].Reset(); Colors[Look].Reset(); }
 	for (int32 Index = Particles.Num() - 1; Index >= 0; --Index)
 	{
 		FParticle& P = Particles[Index];

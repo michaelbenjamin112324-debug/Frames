@@ -57,6 +57,8 @@ private:
 
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Meshes; // one per look
 	TArray<FParticle> Particles;
+	TArray<FTransform> Places[3]; // kept from frame to frame, so drawing asks for no memory
+	TArray<FLinearColor> Colors[3];
 	int32 Shown[3] = {}; // how many of each look were drawn last time
 	float ScrapePart = 0.f;
 	float JetPart = 0.f;

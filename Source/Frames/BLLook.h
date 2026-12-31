@@ -31,7 +31,7 @@ struct FBLLamp
 	float Radius;
 };
 
-/** One plate set of the soldier: which bone moves it, which class wears it (-1 = all). From ArtSource/split_models.py. */
+/** One plate set of the soldier: which bone moves it, which class wears it. From ArtSource/split_models.py. */
 struct FBLBodyPart
 {
 	const TCHAR* Name;

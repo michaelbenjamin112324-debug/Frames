@@ -46,8 +46,12 @@ void ABLPlayerController::ApplyGraphics()
 	const UBLProgress* Progress = UBLProgress::Get(this);
 	const int32 Forced = CVarGraphics.GetValueOnGameThread();
 	const int32 Level = FMath::Clamp(Forced >= 0 ? Forced : Progress ? Progress->Graphics : 0, 0, 2);
+	// At 1080p the card has time left over, so it may draw finer; at 1440p and up it is the card that sets the pace
+	int32 Wide = 0, High = 0;
+	GetViewportSize(Wide, High);
+	const FString Finer = Level == 0 && High > 0 && High <= 1200 ? TEXT(";r.ScreenPercentage 80;") : TEXT(";");
 	TArray<FString> Settings;
-	(FString(Levels[Level]) + TEXT(";") + CVarTry.GetValueOnGameThread().Replace(TEXT("="), TEXT(" "))).ParseIntoArray(Settings, TEXT(";"));
+	(FString(Levels[Level]) + Finer + CVarTry.GetValueOnGameThread().Replace(TEXT("="), TEXT(" "))).ParseIntoArray(Settings, TEXT(";"));
 	for (const FString& Setting : Settings) { ConsoleCommand(Setting, false); }
 	UE_LOG(LogTemp, Display, TEXT("BOTLOG graphics level %d"), Level);
 }

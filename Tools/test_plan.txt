@@ -2,16 +2,10 @@
 compile
 look
 kit
-build LowTide
 play LowTide -Stats
-build DryDock
-play DryDock
-build LastTrain
 play LastTrain
-build LastRites
-play LastRites
-build HighRent
-play HighRent
-build DeadAir
 play DeadAir
-check DryDock
+play LowTide -Width 2560
+film LowTide
+film DryDock
+film LastTrain

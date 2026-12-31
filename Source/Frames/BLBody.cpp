@@ -14,7 +14,7 @@ int32 UBLBody::ParentOf(int32 Bone)
 bool UBLBody::Build(const FBLUniform& InUniform, int32 InKit)
 {
 	AActor* Owner = GetOwner();
-	if (!Owner || !Joints.IsEmpty() || !BLLook::FindMesh(TEXT("SM_Body_Chest"))) { return false; }
+	if (!Owner || !Joints.IsEmpty() || !BLLook::FindMesh(TEXT("SM_Vanguard_Chest"))) { return false; }
 	Uniform = InUniform;
 	Kit = InKit;
 	for (int32 Bone = 0; Bone < static_cast<int32>(EBLBone::Num); ++Bone)
@@ -30,7 +30,7 @@ bool UBLBody::Build(const FBLUniform& InUniform, int32 InKit)
 	TMap<FName, UMaterialInstanceDynamic*> Shared;
 	for (const FBLBodyPart& Part : BLLook::BodyParts())
 	{
-		if (Part.Kit != -1 && Part.Kit != Kit) { continue; }
+		if (Part.Kit != Kit) { continue; }
 		UStaticMeshComponent* Skin = NewObject<UStaticMeshComponent>(Owner);
 		Skin->SetMobility(EComponentMobility::Movable);
 		BLLook::OnlyForShow(Skin, true);
