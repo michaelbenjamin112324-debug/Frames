@@ -2,10 +2,10 @@
 Metres. Faces +X, Z up. Blender's -Y is the soldier's right."""
 import bpy, math, os, sys
 from mathutils import Vector as V, Matrix as M, Quaternion as Q
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
+OUT = sys.argv[1] if __name__ == '__main__' and len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
 def wipe():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for n in 'Armor Shell Fabric Dark Cloth Metal Glow Stone'.split(): bpy.data.materials.new(n)
+    for n in 'Armor Shell Fabric Dark Cloth Metal Glow Stone Trim Visor'.split(): bpy.data.materials.new(n)
 parts = []
 def finish(o, mat, bone, bevel, seg=2):
     o.data.materials.append(bpy.data.materials[mat]); bpy.context.view_layer.objects.active = o
@@ -54,17 +54,12 @@ def trooper():
     box('hips', 'Armor', (.105, 0, .83), (.03, .12, .12), rot=(0, 8, 0), top=(1, 1.35))
     box('chest', 'Cloth', (-.005, 0, 1.03), (.19, .27, .17), top=(1.05, 1.12)); box('chest', 'Dark', (0, 0, 1.165), (.225, .37, .16), top=(.82, .86))
     for s in (1, -1):
-        box('chest', 'Armor' if s < 0 else 'Shell', (.105, .083 * s, 1.175), (.075, .148, .15), rot=(0, -9, 7 * s), top=(.7, .92), shift=(-.012, -.004 * s)); box('chest', 'Shell', (.10, .062 * s, 1.055), (.05, .095, .055), rot=(0, 6, 9 * s)); box('chest', 'Shell', (.09, .058 * s, .995), (.045, .085, .05), rot=(0, 10, 9 * s))
+        box('chest', 'Dark', (.085, .06 * s, 1.03), (.05, .10, .09), rot=(0, 8, 9 * s))
         box('chest', 'Dark', (.02, .13 * s, 1.262), (.13, .05, .035), rot=(18 * s, 0, 0)); tube('chest', 'Metal', (.10, .15 * s, 1.09), (-.09, .15 * s, 1.04), .009)
-    box('chest', 'Glow', (.143, 0, 1.19), (.012, .010, .085), bevel=.002)
     # jump pack
     box('chest', 'Shell', (-.155, 0, 1.17), (.09, .20, .20), top=(.75, .8)); box('chest', 'Dark', (-.16, 0, 1.05), (.075, .16, .05))
     for s in (1, -1): tube('chest', 'Metal', (-.165, .125 * s, 1.22), (-.18, .135 * s, 1.03), .036, .044, 14, .006); tube('chest', 'Glow', (-.18, .135 * s, 1.034), (-.1815, .136 * s, 1.022), .032, .032, 14); box('chest', 'Shell', (-.15, .165 * s, 1.17), (.07, .02, .10), rot=(0, 5, 0), top=(.6, 1))
-    # head: tall helmet, brow, one slit
-    tube('head', 'Cloth', (0, 0, 1.25), (.008, 0, 1.34), .062, .058, 14); box('head', 'Dark', (.010, 0, 1.432), (.196, .160, .200), top=(.82, .76), shift=(-.012, 0), bevel=.042)
-    box('head', 'Shell', (-.014, 0, 1.492), (.196, .178, .104), top=(.72, .60), shift=(-.022, 0), bevel=.034); box('head', 'Armor', (.092, 0, 1.482), (.060, .158, .034), rot=(0, 14, 0), top=(.6, .85)); box('head', 'Glow', (.101, 0, 1.449), (.022, .128, .018), bevel=.005)
-    for s in (1, -1): box('head', 'Shell', (.068, .057 * s, 1.382), (.088, .038, .078), rot=(0, -8, -20 * s), top=(1.1, .8)); tube('head', 'Metal', (-.01, .088 * s, 1.435), (-.01, .106 * s, 1.435), .036, .030, 14, .005); box('head', 'Glow', (-.01, .107 * s, 1.435), (.03, .004, .007), bevel=0)
-    tube('head', 'Dark', (.105, .025, 1.365), (.128, .027, 1.36), .022, .019, 12); tube('head', 'Dark', (.105, -.025, 1.365), (.128, -.027, 1.36), .022, .019, 12); tube('head', 'Metal', (-.06, -.095, 1.47), (-.09, -.10, 1.60), .006, .003, 8)
+    tube('head', 'Cloth', (0, 0, 1.25), (.008, 0, 1.34), .062, .058, 14)
     # arms
     for s, sh, el, ha, A, F in ((-1, 'armR', 'foreR', 'handR', 'armR', 'foreR'), (1, 'armL', 'foreL', 'handL', 'armL', 'foreL')):
         a, e, h = V(J[sh]), V(J[el]), V(J[ha]); out = V((-.02, s, 0)).normalized()
@@ -85,19 +80,7 @@ def trooper():
     box(B, 'Dark', g + V((.02, 0, .01)), (.34, .042, .075), top=(.92, .8)); box(B, 'Armor', g + V((.13, 0, .012)), (.22, .050, .052), top=(1, .7)); box(B, 'Dark', g + V((-.21, 0, -.005)), (.14, .036, .085), top=(1, .8), shift=(.02, 0)); box(B, 'Dark', g + V((-.02, 0, -.065)), (.042, .034, .085), rot=(0, 16, 0)); box(B, 'Armor', g + V((.085, 0, -.075)), (.052, .032, .115), rot=(0, -14, 0))
     tube(B, 'Metal', g + V((.22, 0, .018)), g + V((.44, 0, .018)), .012, .012, 10); tube(B, 'Dark', g + V((.40, 0, .018)), g + V((.49, 0, .018)), .021, .019, 10, .003); box(B, 'Dark', g + V((.0, 0, .068)), (.10, .034, .045)); box(B, 'Glow', g + V((.052, 0, .070)), (.006, .022, .026), bevel=0); box(B, 'Glow', g + V((.14, -.026, .012)), (.10, .004, .006), bevel=0); box(B, 'Glow', g + V((.14, .026, .012)), (.10, .004, .006), bevel=0)
     made = [join('Body')]
-    # what tells the classes apart at a glance. Vanguard: big shoulders and collar. Rusher: crest and fins. Marksman: hood, cloak, scope eye.
-    for s, A, a in ((-1, 'armR', V(J['armR'])), (1, 'armL', V(J['armL']))):
-        box(A, 'Shell', a + V((-.005, .050 * s, .052)), (.19, .13, .10), rot=(-24 * s, 0, 0), top=(.78, .62), shift=(0, -.02 * s), bevel=.02); box(A, 'Armor', a + V((-.005, .098 * s, .000)), (.16, .030, .10), rot=(-14 * s, 0, 0), top=(.86, 1), bevel=.01)
-    for s in (1, -1): box('chest', 'Shell', (-.03, .115 * s, 1.315), (.17, .035, .10), rot=(-24 * s, 0, 0), top=(.7, .8), bevel=.012)
-    box('chest', 'Shell', (-.10, 0, 1.31), (.035, .19, .11), rot=(0, 12, 0), top=(1, .8), bevel=.012); box('chest', 'Armor', (.152, .045, 1.10), (.02, .05, .03)); made.append(join('Vanguard'))
-    box('head', 'Armor', (-.035, 0, 1.560), (.20, .026, .075), rot=(0, -10, 0), top=(.55, .5), shift=(-.045, 0), bevel=.007)
-    for s, A, F in ((-1, 'armR', 'foreR'), (1, 'armL', 'foreL')):
-        a, e, h = V(J[A]), V(J[F]), V(J['handR' if s < 0 else 'handL']); plate(F, 'Armor', e, h, (-.25, .45), .012, .05, V((-.02, s, .1)).normalized() * .066, top=(.6, .4), bevel=.004)
-        box('chest', 'Armor', (-.20, .085 * s, 1.24), (.022, .035, .24), rot=(0, -24, 0), top=(.7, .4), shift=(-.03, .02 * s), bevel=.005)
-    for K in ('footR', 'footL'): box(K, 'Armor', V(J[K]) + V((-.085, 0, .02)), (.02, .05, .13), rot=(0, -22, 0), top=(.7, .5), bevel=.005)
-    made.append(join('Rusher'))
-    tube('head', 'Glow', (.098, .040, 1.500), (.106, .040, 1.500), .013, .013, 14); tube('head', 'Metal', (.070, .040, 1.500), (.100, .040, 1.500), .021, .021, 14, .003)
-    cloth(); made.append(join('Marksman'))
+    made += [vanguard(), rusher(), marksman()]
     arm = bpy.data.armatures.new('Rig'); rig = bpy.data.objects.new('Rig', arm); bpy.context.collection.objects.link(rig); bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode='EDIT')
     for n, p in PARENT.items():
         b = arm.edit_bones.new(n); b.head = J[n]; b.tail = V(J[n]) + V((0, 0, .08)); b.roll = 0  # every bone points straight up, so the game can turn them in plain axes
@@ -105,6 +88,88 @@ def trooper():
     bpy.ops.object.mode_set(mode='OBJECT')
     for o in made: o.parent = rig; o.modifiers.new('Rig', 'ARMATURE').object = rig
     export('Trooper.glb', export_skins=True)
+
+SIDES = ((-1, 'armR', 'foreR', 'handR', 'legR', 'shinR', 'footR'), (1, 'armL', 'foreL', 'handL', 'legL', 'shinL', 'footL'))
+def mark(bone, at, size, rot=(0, 0, 0), kind='plus', mat='Trim'):
+    """Painted signs as thin strips: a plus, a pair of brackets or three bars. They face along +X before rot."""
+    R = M.Rotation(math.radians(rot[2]), 3, 'Z') @ M.Rotation(math.radians(rot[1]), 3, 'Y') @ M.Rotation(math.radians(rot[0]), 3, 'X'); t = size * .16
+    strips = {'plus': [(0, 0, size, t), (0, 0, t, size)], 'bars': [(0, (i - 1) * size * .36, size, t) for i in range(3)],
+              'frame': [(y * size * .5, z * size * .5 - z * size * .13, t, size * .32) for y in (-1, 1) for z in (-1, 1)] + [(y * size * .5 - y * size * .13, z * size * .5, size * .32, t) for y in (-1, 1) for z in (-1, 1)]}[kind]
+    for y, z, w, h in strips: o = box(bone, mat, V(at) + R @ V((0, y, z)), (.004, w, h), bevel=0); o.rotation_euler = R.to_euler()
+
+def vanguard():
+    """The wall: a slab for a face, a collar up to the jaw, shoulders in two storeys, a radiator on the back."""
+    h = 'head'
+    box(h, 'Dark', (.0, 0, 1.425), (.19, .17, .19), top=(.9, .86), bevel=.03); box(h, 'Shell', (-.012, 0, 1.500), (.215, .205, .105), top=(.78, .74), shift=(-.014, 0), bevel=.024)
+    box(h, 'Armor', (.098, 0, 1.425), (.050, .176, .165), rot=(0, 5, 0), top=(.8, .92), bevel=.014); box(h, 'Visor', (.125, .012, 1.446), (.016, .138, .062), rot=(0, 5, 0), bevel=.006)
+    for i, (y, w) in enumerate(((.030, .092), (.018, .066), (.040, .040))): box(h, 'Glow', (.1345, y, 1.464 - i * .018), (.004, w, .007), bevel=0)
+    for s in (1, -1): box(h, 'Shell', (-.004, .104 * s, 1.420), (.120, .026, .135), top=(.8, .8), bevel=.010); tube(h, 'Metal', (-.02, .112 * s, 1.425), (-.02, .128 * s, 1.425), .030, .026, 14, .004); box(h, 'Dark', (.112, .050 * s, 1.365), (.03, .050, .030), rot=(0, -12, -12 * s), bevel=.006)
+    box(h, 'Trim', (-.010, .046, 1.5535), (.150, .022, .005), rot=(0, 3, 0), bevel=0); box(h, 'Trim', (-.010, .018, 1.5545), (.150, .010, .005), rot=(0, 3, 0), bevel=0); mark(h, (.1262, -.050, 1.392), .022, (0, -5, 0))
+    c = 'chest'
+    box(c, 'Shell', (.108, 0, 1.180), (.085, .330, .165), rot=(0, -8, 0), top=(.70, .90), shift=(-.012, 0), bevel=.020); box(c, 'Armor', (.140, 0, 1.196), (.040, .150, .105), rot=(0, -8, 0), top=(.8, .86), bevel=.010); box(c, 'Dark', (.158, 0, 1.196), (.012, .108, .070), rot=(0, -8, 0), bevel=.003)
+    for i in range(4): box(c, 'Metal', (.164, 0, 1.171 + i * .0165), (.010, .100, .006), rot=(0, 20, 0), bevel=0)
+    box(c, 'Glow', (.1665, .064, 1.196), (.005, .006, .066), rot=(0, -8, 0), bevel=0); box(c, 'Shell', (.108, 0, 1.066), (.060, .240, .060), rot=(0, 6, 0), top=(.9, 1.12), bevel=.012); box(c, 'Armor', (.098, 0, 1.000), (.050, .200, .055), rot=(0, 10, 0), top=(.95, 1.1), bevel=.010)
+    mark(c, (.1535, -.118, 1.205), .034, (0, -8, 0), 'frame'); mark(c, (.1425, .082, 1.066), .030, (0, 6, 0), 'bars')
+    for s in (1, -1): box(c, 'Shell', (-.010, .118 * s, 1.325), (.210, .040, .130), rot=(-20 * s, 0, 0), top=(.72, .8), bevel=.012); box(c, 'Trim', (-.010, .150 * s, 1.318), (.120, .004, .014), rot=(-20 * s, 0, 0), bevel=0)
+    box(c, 'Shell', (.108, 0, 1.290), (.040, .180, .075), rot=(0, -20, 0), top=(.8, .8), bevel=.010); box(c, 'Shell', (-.115, 0, 1.325), (.040, .210, .130), rot=(0, 12, 0), top=(1, .82), bevel=.012)
+    for s in (1, -1): tube(c, 'Trim', (-.225, .070 * s, 1.09), (-.225, .070 * s, 1.27), .032, .032, 18, .006); tube(c, 'Metal', (-.225, .070 * s, 1.27), (-.225, .070 * s, 1.292), .020, .014, 12, .003); box(c, 'Dark', (-.215, .070 * s, 1.18), (.060, .080, .020), bevel=.004)
+    for q, A, F, H, L, S, K in SIDES:
+        a, e, w, k, f = V(J[A]), V(J[F]), V(J[H]), V(J[S]), V(J[K]); out = V((-.02, q, 0)).normalized(); fw = V((1, 0, 0))
+        box(A, 'Shell', a + V((-.005, .062 * q, .050)), (.215, .130, .125), rot=(-16 * q, 0, 0), top=(.80, .66), shift=(0, -.018 * q), bevel=.018); box(A, 'Armor', a + V((-.005, .108 * q, -.012)), (.190, .045, .150), rot=(-10 * q, 0, 0), top=(.94, 1), bevel=.012); box(A, 'Dark', a + V((-.005, .098 * q, -.098)), (.150, .040, .035), rot=(-10 * q, 0, 0), bevel=.006)
+        mark(A, a + V((.020, .1345 * q, -.006)), .050, (0, 10 * q if q > 0 else -10 * q, 90 * q), 'frame' if q < 0 else 'plus'); box(A, 'Trim', a + V((-.005, .1375 * q, -.066)), (.140, .004, .012), rot=(-10 * q, 0, 0), bevel=0)
+        plate(F, 'Shell', e, w, (.10, .88), .044, .100, out * .046, top=(.86, .8)); plate(F, 'Trim', e, w, (.20, .34), .010, .060, out * .070, bevel=.002)
+        box(S, 'Shell', k + V((.066, 0, .006)), (.055, .112, .130), rot=(0, -6, 0), top=(.7, .78), bevel=.014); box(S, 'Trim', k + V((.0945, 0, .010)), (.005, .060, .014), rot=(0, -10, 0), bevel=0); plate(S, 'Armor', k, f, (.22, .96), .046, .118, fw * .058, top=(.9, 1.16)); mark(S, k + V((.0835, .026 * q, -.205)), .034, (0, 4, 0), 'plus')
+        plate(L, 'Armor', V(J[L]), k, (.16, .66), .034, .110, fw * .082 + V((0, q * .03, 0)), top=(.9, 1.1))
+    return join('Vanguard')
+
+def rusher():
+    """The blade: a smooth wrap-round visor, two swept ears, one bare arm, a scarf that trails, springs on the calves."""
+    h = 'head'
+    ball(h, 'Dark', (-.004, 0, 1.448), .100, (1.04, .86, 1.02)); ball(h, 'Shell', (-.022, 0, 1.462), .102, (1.02, .90, 1.02)); ball(h, 'Visor', (.016, 0, 1.446), .093, (1.04, .90, .62))
+    box(h, 'Shell', (.066, 0, 1.372), (.080, .098, .056), rot=(0, -14, 0), top=(1.05, 1.18), bevel=.014); box(h, 'Trim', (.108, 0, 1.374), (.005, .046, .008), rot=(0, -14, 0), bevel=0)
+    for i in range(7): t = math.radians(-6 + i * 11); box(h, 'Glow', (.016 + .0975 * math.cos(t), .0845 * math.sin(t), 1.422), (.004, .017, .005), rot=(0, 0, math.degrees(t)), bevel=0)
+    for s in (1, -1): box(h, 'Armor', (-.050, .096 * s, 1.492), (.200, .014, .062), rot=(0, 24, 5 * s), top=(.45, .6), shift=(-.060, 0), bevel=.004); box(h, 'Trim', (-.128, .100 * s, 1.545), (.060, .010, .018), rot=(0, 24, 5 * s), bevel=.002); tube(h, 'Metal', (.0, .084 * s, 1.452), (.0, .100 * s, 1.452), .026, .022, 16, .003)
+    box(h, 'Armor', (-.02, 0, 1.561), (.150, .030, .012), rot=(0, 4, 0), bevel=.004); mark(h, (-.119, 0, 1.470), .034, (0, 0, 180), 'plus')
+    c = 'chest'
+    for s in (1, -1): box(c, 'Shell' if s < 0 else 'Armor', (.100, .076 * s, 1.185), (.060, .135, .120), rot=(0, -10, 10 * s), top=(.66, .86), shift=(-.010, -.006 * s), bevel=.016); box(c, 'Dark', (.020, .112 * s, 1.268), (.150, .036, .022), rot=(16 * s, 0, 0), bevel=.005)
+    box(c, 'Dark', (.112, 0, 1.105), (.040, .180, .045), rot=(0, 6, 0), bevel=.008); box(c, 'Trim', (.134, -.036, 1.106), (.008, .060, .030), rot=(0, 6, 0), bevel=.002); box(c, 'Glow', (.1345, .050, 1.106), (.006, .050, .006), rot=(0, 6, 0), bevel=0); mark(c, (.1335, .080, 1.190), .030, (0, -10, 10), 'plus'); box(c, 'Shell', (.092, 0, 1.010), (.040, .150, .055), rot=(0, 10, 0), top=(1, 1.2), bevel=.010)
+    ring(c, 'Fabric', (-.004, 0, 1.302), .092, .026, (0, -10, 0), 28)
+    tail = [[(-.115 - .045 * i - .012 * math.sin(i * 1.4 + j), -.035 + j * .030 + .014 * math.sin(i * .9), 1.300 - .062 * i + .010 * math.cos(j * 1.6 + i)) for j in range(4)] for i in range(7)]; sheet(tail, .006, 'Fabric', lambda q: {'chest': 1})
+    for s in (1, -1): box(c, 'Armor', (-.205, .080 * s, 1.225), (.020, .034, .250), rot=(0, -26, 0), top=(.7, .4), shift=(-.03, .02 * s), bevel=.005)
+    for q, A, F, H, L, S, K in SIDES:
+        a, e, w, k, f = V(J[A]), V(J[F]), V(J[H]), V(J[S]), V(J[K]); out = V((-.02, q, 0)).normalized(); d = (e - a).normalized(); g = (w - e).normalized()
+        if q > 0: box(A, 'Armor', a + V((-.005, .062 * q, .036)), (.165, .085, .120), rot=(-22 * q, 0, 0), top=(.66, .6), shift=(-.010, -.016 * q), bevel=.018); mark(A, a + V((-.005, .108 * q, .030)), .044, (0, 22, 90), 'bars')
+        else:
+            for i in range(3): tube(A, 'Trim' if i == 1 else 'Metal', a + d * (.085 + .030 * i), a + d * (.097 + .030 * i), .0545 - .002 * i, .0535 - .002 * i, 20, .002)
+        plate(F, 'Armor', e, w, (-.30, .50), .014, .054, out * .062 + V((0, 0, .008)), top=(.6, .4), bevel=.004); tube(F, 'Trim', e + g * .17, e + g * .185, .047, .046, 18, .002); tube(F, 'Dark', e + g * .195, e + g * .225, .049, .046, 18, .003)
+        for i in range(2): box('hips', 'Dark' if i else 'Trim', (.055 - .085 * i, .158 * q, .905), (.062, .040, .072), rot=(0, 0, -8 * q), top=(.92, .9), bevel=.008)
+        plate(L, 'Trim', V(J[L]), k, (.34, .40), .010, .105, V((.078, q * .018, 0)), bevel=.001); mark(L, V(J[L]).lerp(k, .56) + V((.0905, .010 * q, 0)), .046, (0, -4, 14 * q), 'frame')
+        box(S, 'Armor', k + V((.060, 0, .012)), (.036, .080, .110), rot=(0, -8, 0), top=(.6, .6), bevel=.010)
+        rows = [((-.072 - .040 * math.sin(t * math.pi)), k.z - .06 + (f.z + .02 - k.z) * t) for t in [i / 6 for i in range(7)]]
+        for (x0, z0), (x1, z1) in zip(rows, rows[1:]): tube(S, 'Armor', (x0, f.y, z0), (x1, f.y, z1), .011, .011, 8)
+        box(K, 'Trim', f + V((-.075, 0, -.030)), (.026, .076, .040), rot=(0, 10, 0), bevel=.006); box(K, 'Armor', f + V((.120, 0, -.028)), (.070, .080, .036), rot=(0, 16, 0), top=(.6, .8), bevel=.008)
+    return join('Rusher')
+
+def marksman():
+    """The watcher: three lenses under a hood, a long coat, a screen on the forearm, spare magazines on one thigh."""
+    h = 'head'
+    box(h, 'Dark', (.008, 0, 1.428), (.180, .150, .190), top=(.82, .78), shift=(-.012, 0), bevel=.040); box(h, 'Shell', (.082, 0, 1.392), (.060, .118, .090), rot=(0, -8, 0), top=(.95, 1.14), bevel=.014); box(h, 'Armor', (.090, 0, 1.488), (.052, .140, .030), rot=(0, 14, 0), top=(.6, .85), bevel=.008)
+    for y, z, R, g in ((.030, 1.450, .030, .020), (-.036, 1.462, .019, .011), (-.034, 1.422, .015, .008)): tube(h, 'Metal', (.085, y, z), (.122, y, z), R, R * .92, 20, .003); tube(h, 'Visor', (.118, y, z), (.1235, y, z), R * .82, R * .82, 20); tube(h, 'Glow', (.1225, y, z), (.1245, y, z), g, g, 18)
+    tube(h, 'Dark', (.098, .0, 1.366), (.130, .0, 1.360), .020, .017, 12); box(h, 'Trim', (.111, .040, 1.392), (.006, .008, .046), rot=(0, -8, 0), bevel=0); tube(h, 'Metal', (-.05, -.110, 1.50), (-.09, -.118, 1.66), .005, .002, 8); ball(h, 'Glow', (-.0905, -.118, 1.662), .006)
+    cloth(); ball(h, 'Fabric', (-.062, 0, 1.415), .082, (.8, .95, 1.05)); c = 'chest'
+    for s in (1, -1): box(c, 'Shell', (.098, .078 * s, 1.180), (.055, .140, .130), rot=(0, -9, 8 * s), top=(.7, .92), shift=(-.010, -.004 * s), bevel=.014)
+    box(c, 'Dark', (.118, .0, 1.180), (.030, .040, .150), rot=(0, -9, 0), bevel=.006)  # and a strap across it
+    for i in range(6): t = i / 5; box(c, 'Trim' if i % 3 == 1 else 'Dark', (.134 - .012 * abs(t - .5), .130 - .250 * t, 1.262 - .190 * t), (.018, .050, .034), rot=(37, -8, 0), bevel=.005)
+    mark(c, (.1235, -.090, 1.205), .036, (0, -9, -8), 'frame'); box(c, 'Shell', (.095, 0, 1.010), (.040, .160, .070), rot=(0, 10, 0), top=(1, 1.2), bevel=.010)
+    for q, A, F, H, L, S, K in SIDES:
+        a, e, w, k, f = V(J[A]), V(J[F]), V(J[H]), V(J[S]), V(J[K]); out = V((-.02, q, 0)).normalized(); g = (w - e).normalized()
+        box(A, 'Fabric', a + V((-.010, .036 * q, .030)), (.170, .110, .130), rot=(-26 * q, 0, 0), top=(.7, .6), shift=(0, -.02 * q), bevel=.034); box(A, 'Trim', a + V((-.010, .074 * q, -.012)), (.120, .012, .012), rot=(-26 * q, 0, 0), bevel=.001)
+        if q > 0: plate(F, 'Dark', e, w, (.14, .86), .026, .086, out * .054, bevel=.006); plate(F, 'Visor', e, w, (.22, .78), .006, .066, out * .069, bevel=.001); [plate(F, 'Glow', e, w, (.28 + .09 * i, .32 + .09 * i), .003, (.050, .028, .042, .018, .036)[i], out * .0725, bevel=0) for i in range(5)]
+        else:
+            plate(L, 'Dark', V(J[L]), k, (.30, .62), .020, .130, V((.012, q * .086, 0)), bevel=.006)
+            for i in range(3): plate(L, 'Trim' if i == 0 else 'Metal', V(J[L]), k, (.33, .60), .026, .026, V((-.030 + .042 * i, q * .104, 0)), bevel=.004)
+        plate(S, 'Trim', k, f, (.40, .46), .008, .100, V((.071, 0, 0)), bevel=.001); box(S, 'Shell', k + V((.058, 0, .006)), (.040, .086, .100), rot=(0, -6, 0), top=(.7, .7), bevel=.012)
+    return join('Marksman')
 
 def sheet(rows, thick, mat, weights):
     """A cloth surface from rows of points, thickened, weighted by a function of the point."""

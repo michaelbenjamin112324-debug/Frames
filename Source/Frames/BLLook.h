@@ -54,6 +54,7 @@ struct FBLUniform
 	FLinearColor Paint = FLinearColor(0.46f, 0.05f, 0.02f);
 	FLinearColor Shell = FLinearColor(0.12f, 0.108f, 0.10f);
 	FLinearColor Glow = FLinearColor(7.f, 1.1f, 0.25f);
+	FLinearColor Trim = FLinearColor(0.75f, 0.34f, 0.02f); // painted signs, straps and stripes
 
 	static FBLUniform Enemy() { return FBLUniform(); }
 	static FBLUniform Friend();
@@ -77,7 +78,7 @@ namespace BLLook
 	UStaticMesh* FindMesh(const FString& Name);
 	UTexture2D* FindTexture(const FString& Name);
 
-	/** Soldier, hands and scenery: slots are Armor, Shell, Fabric, Dark, Cloth, Metal, Glow, Stone. Returns the materials that can burn away. */
+	/** Soldier, hands and scenery: slots are Armor, Shell, Trim, Visor, Fabric, Dark, Cloth, Metal, Glow, Stone. Returns the materials that can burn away. */
 	TArray<UMaterialInstanceDynamic*> PaintArmor(UStaticMeshComponent* Part, const FBLUniform& Uniform, float RimPower = 0.f);
 	/** Gives Part its mesh and puts it exactly where the table says, relative to its parent. False when the mesh is missing. */
 	bool Place(UStaticMeshComponent* Part, const TCHAR* Name, const float (&Low)[3], const float (&Size)[3]);

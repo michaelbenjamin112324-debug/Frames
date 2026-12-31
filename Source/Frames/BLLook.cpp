@@ -110,6 +110,7 @@ FBLUniform FBLUniform::Friend()
 	Out.Paint = FLinearColor(0.02f, 0.24f, 0.30f);
 	Out.Shell = FLinearColor(0.34f, 0.36f, 0.37f);
 	Out.Glow = FLinearColor(0.7f, 4.6f, 6.4f);
+	Out.Trim = FLinearColor(0.75f, 0.80f, 0.82f);
 	return Out;
 }
 
@@ -118,9 +119,9 @@ FBLUniform FBLUniform::ForClass(int32 Index)
 	FBLUniform Out;
 	switch (Index)
 	{
-	case 0: Out.Paint = FLinearColor(0.62f, 0.15f, 0.015f); Out.Shell = FLinearColor(0.38f, 0.36f, 0.33f);   Out.Glow = FLinearColor(5.f, 1.4f, 0.15f);  break;
-	case 1: Out.Paint = FLinearColor(0.012f, 0.30f, 0.37f); Out.Shell = FLinearColor(0.10f, 0.115f, 0.13f);  Out.Glow = FLinearColor(0.1f, 3.25f, 3.75f); break;
-	default: Out.Paint = FLinearColor(0.17f, 0.24f, 0.05f); Out.Shell = FLinearColor(0.20f, 0.195f, 0.165f); Out.Glow = FLinearColor(2.75f, 4.25f, 0.5f); break;
+	case 0: Out.Paint = FLinearColor(0.52f, 0.030f, 0.022f); Out.Shell = FLinearColor(0.52f, 0.49f, 0.42f); Out.Glow = FLinearColor(6.f, 0.9f, 0.2f);  Out.Trim = FLinearColor(0.75f, 0.40f, 0.02f);   break; // lacquer red and bone
+	case 1: Out.Paint = FLinearColor(0.010f, 0.33f, 0.42f); Out.Shell = FLinearColor(0.085f, 0.09f, 0.105f); Out.Glow = FLinearColor(0.2f, 3.4f, 4.f);  Out.Trim = FLinearColor(0.85f, 0.015f, 0.20f);  break; // cyan and graphite
+	default: Out.Paint = FLinearColor(0.16f, 0.075f, 0.30f); Out.Shell = FLinearColor(0.24f, 0.235f, 0.20f); Out.Glow = FLinearColor(2.4f, 4.4f, 0.4f); Out.Trim = FLinearColor(0.45f, 0.62f, 0.03f);   break; // violet and ash
 	}
 	return Out;
 }
@@ -174,6 +175,8 @@ TArray<UMaterialInstanceDynamic*> BLLook::PaintArmor(UStaticMeshComponent* Part,
 		float Metal = 0.55f, Rough = 0.45f, Self = 0.f;
 		if (Slot.Contains(TEXT("Armor")))       { Color = Uniform.Paint; Metal = 0.3f; Rough = 0.46f; }
 		else if (Slot.Contains(TEXT("Shell")))  { Color = Uniform.Shell; Metal = 0.2f; Rough = 0.52f; }
+		else if (Slot.Contains(TEXT("Trim")))   { Color = Uniform.Trim; Metal = 0.1f; Rough = 0.38f; }
+		else if (Slot.Contains(TEXT("Visor")))  { Color = FLinearColor(0.006f, 0.007f, 0.010f); Metal = 0.2f; Rough = 0.06f; }
 		else if (Slot.Contains(TEXT("Fabric"))) { Color = Uniform.Paint * 0.42f; Metal = 0.f; Rough = 0.98f; }
 		else if (Slot.Contains(TEXT("Cloth")))  { Color = FLinearColor(0.045f, 0.047f, 0.05f); Metal = 0.f; Rough = 0.95f; }
 		else if (Slot.Contains(TEXT("Metal")))  { Color = FLinearColor(0.28f, 0.28f, 0.29f); Metal = 0.95f; Rough = 0.32f; }
