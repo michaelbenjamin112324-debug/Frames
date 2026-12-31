@@ -3,6 +3,7 @@
 #include "BLCharacter.h"
 #include "BLFx.h"
 #include "BLGear.h"
+#include "BLLook.h"
 #include "BLSounds.h"
 #include "BLWeaponData.h"
 #include "Camera/PlayerCameraManager.h"
@@ -266,8 +267,7 @@ ABLRain::ABLRain()
 	PrimaryActorTick.TickGroup = TG_PostUpdateWork;
 	Curtain = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Curtain"));
 	SetRootComponent(Curtain);
-	Curtain->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Curtain->SetCastShadow(false);
+	BLLook::OnlyForShow(Curtain);
 	Drops = CreateDefaultSubobject<UAudioComponent>(TEXT("Drops"));
 	City = CreateDefaultSubobject<UAudioComponent>(TEXT("City"));
 	for (UAudioComponent* Sound : { Drops.Get(), City.Get() })

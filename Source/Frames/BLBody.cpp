@@ -33,8 +33,7 @@ bool UBLBody::Build(const FBLUniform& InUniform, int32 InKit)
 		if (Part.Kit != -1 && Part.Kit != Kit) { continue; }
 		UStaticMeshComponent* Skin = NewObject<UStaticMeshComponent>(Owner);
 		Skin->SetMobility(EComponentMobility::Movable);
-		Skin->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Skin->SetGenerateOverlapEvents(false); // it moves every frame
+		BLLook::OnlyForShow(Skin, true);
 		Skin->SetupAttachment(Joints[Part.Bone]);
 		if (BLLook::Place(Skin, Part.Name, Part.Low, Part.Size))
 		{

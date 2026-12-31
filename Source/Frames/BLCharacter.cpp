@@ -89,8 +89,7 @@ ABLCharacter::ABLCharacter(const FObjectInitializer& ObjectInitializer)
 	for (UStaticMeshComponent* Model : { GunModel.Get(), ScopeModel.Get(), GloveR.Get(), GloveL.Get() })
 	{
 		Model->SetupAttachment(GunRoot);
-		Model->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Model->SetCastShadow(false);
+		BLLook::OnlyForShow(Model);
 	}
 	for (const TCHAR* Name : { TEXT("Receiver"), TEXT("Shroud"), TEXT("Barrel"), TEXT("Stock"), TEXT("StockPad"), TEXT("Magazine"), TEXT("Grip"),
 		TEXT("Muzzle"), TEXT("LongBarrel"), TEXT("Foregrip"), TEXT("MagazineExtra"), TEXT("SightBase"), TEXT("SightLeft"), TEXT("SightRight"), TEXT("SightTop"),
@@ -127,8 +126,7 @@ UStaticMeshComponent* ABLCharacter::AddGunPart(const TCHAR* Name, const FVector&
 	Part->SetMaterial(0, Basic.Object);
 	Part->SetRelativeLocation(Location);
 	Part->SetRelativeScale3D(SizeCm / 100.0); // the engine cube is 100 cm
-	Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Part->SetCastShadow(false);
+	BLLook::OnlyForShow(Part);
 	GunParts.Add(Part);
 	return Part;
 }

@@ -47,8 +47,7 @@ void ABLGraffiti::BeginPlay()
 		Mesh->SetupAttachment(GetRootComponent());
 		Mesh->SetMobility(EComponentMobility::Movable);
 		Mesh->SetStaticMesh(Plane);
-		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Mesh->SetCastShadow(false);
+		BLLook::OnlyForShow(Mesh);
 		UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Base, this);
 		Paint->SetTextureParameterValue(TEXT("Picture"), Texture);
 		Mesh->SetMaterial(0, Paint);
@@ -74,8 +73,7 @@ UStaticMeshComponent* ABLGraffiti::Stick(const FVector& At, const FVector& Right
 	Mark->SetupAttachment(GetRootComponent());
 	Mark->SetMobility(EComponentMobility::Movable);
 	Mark->SetStaticMesh(Plane);
-	Mark->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Mark->SetCastShadow(false);
+	BLLook::OnlyForShow(Mark);
 	Mark->SetRelativeTransform(Seat(At, Right, Down, Normal, Wide, High));
 	Mark->RegisterComponent();
 	return Mark;

@@ -1,61 +1,13 @@
 """Builds /Game/ArenaKit/Maps/L_DeadAir from the kit. X east, Y south, Z up, centimetres, grid 200.
 UnrealEditor-Cmd Frames.uproject -run=pythonscript -script="<this file>"
 It rebuilds the whole level: hand edits in L_DeadAir are lost, so work on a copy once you edit by hand."""
-import importlib, math, os, random, sys
-import unreal
-ROOT = '/Game/ArenaKit'; MAP = ROOT + '/Maps/L_DeadAir'
-EAL = unreal.EditorAssetLibrary; rnd = random.Random(97)
-LES = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem); EAS = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
-MESH = {p.split('/')[-1].split('.')[0][6:]: p.split('.')[0] for p in EAL.list_assets(ROOT + '/Meshes', True, False)}
-MI = {p.split('/')[-1].split('.')[0][6:]: p.split('.')[0] for p in EAL.list_assets(ROOT + '/Materials', True, False)}
-V, R = unreal.Vector, lambda yaw=0, pitch=0, roll=0: unreal.Rotator(roll=roll, pitch=pitch, yaw=yaw)
-
-if EAL.does_asset_exist(MAP):
-    LES.load_level(MAP)
-    for a in EAS.get_all_level_actors():
-        if not isinstance(a, (unreal.WorldSettings, unreal.Brush)) or isinstance(a, unreal.Volume): EAS.destroy_actor(a)
-else: LES.new_level(MAP)
-COUNT = {}; LOW = []
-
-def spawn(cls, x, y, z, rot=None, folder='', label=None):
-    a = EAS.spawn_actor_from_class(cls, V(x, y, z), rot or R()); a.set_folder_path(folder)
-    if label: a.set_actor_label(label)
-    return a
-def K(mesh, x, y, z=0, yaw=0, folder='Layout', s=None, pitch=0, roll=0, solid=True, **mats):
-    """A kit piece. mats: Slot='material without MI_AK_'."""
-    a = spawn(unreal.StaticMeshActor, x, y, z, R(yaw, pitch, roll), folder); m = unreal.load_asset(MESH[mesh]); c = a.static_mesh_component
-    c.set_static_mesh(m); COUNT[mesh] = COUNT.get(mesh, 0) + 1; a.set_actor_label('%s_%03d' % (mesh, COUNT[mesh]))
-    if s: a.set_actor_scale3d(V(*s) if isinstance(s, tuple) else V(s, s, s))
-    slots = [str(q.get_editor_property('material_slot_name')) for q in m.get_editor_property('static_materials')]
-    for k, v in mats.items(): c.set_material(slots.index(k), unreal.load_asset(MI[v]))
-    if not solid: c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
-    return a
+import importlib, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import street; importlib.reload(street)
+from street import *
+begin('L_DeadAir', 97); rnd = street.rnd
 def both(fn, *a, **k):  # the same thing for the other side: turned by 180 degrees about the middle
     fn(1, *a, **k); fn(-1, *a, **k)
-def D(mi, x, y, z, w, h, face, folder='Paint', roll=0, depth=30):
-    """A decal of w x h, seen from `face`: +x -x +y -y or up."""
-    # Unreal projects a decal along its X, with the picture's right along Z and its bottom along Y.
-    # On a floor, roll is the way (yaw) someone looks who reads it upright.
-    n = {'+x': (1, 0, 0), '-x': (-1, 0, 0), '+y': (0, 1, 0), '-y': (0, -1, 0), 'up': (0, 0, 1)}[face]
-    right = (-math.sin(math.radians(roll)), math.cos(math.radians(roll)), 0) if face == 'up' else (n[1], -n[0], 0)
-    rot = unreal.MathLibrary.make_rot_from_xz(V(-n[0], -n[1], -n[2]), V(*right))
-    a = spawn(unreal.DecalActor, x, y, z, rot, folder, 'Decal_' + mi.replace('Decal_', '')); d = a.decal
-    d.set_decal_material(unreal.load_asset(MI[mi])); d.set_editor_property('decal_size', V(depth, h / 2, w / 2)); d.set_editor_property('sort_order', len(LOW)); d.set_editor_property('fade_screen_size', .002); LOW.append(a); return a
-def light(x, y, z, col, power, radius, folder='Light/Lamps', shadows=False):  # shadows only where they show: the lamps cost more frame rate than all other effects together
-    a = spawn(unreal.PointLight, x, y, z, None, folder); c = a.point_light_component
-    c.set_mobility(unreal.ComponentMobility.MOVABLE); c.set_editor_property('intensity_units', unreal.LightUnits.UNITLESS); c.set_intensity(power * 450); c.set_light_color(unreal.LinearColor(*col, 1)); c.set_attenuation_radius(radius); c.set_cast_shadows(shadows); c.set_editor_property('source_radius', 4.0); c.set_editor_property('soft_source_radius', 12.0); c.set_editor_property('volumetric_scattering_intensity', 1.4)
-def hazard(kind, mesh, x, y, z=0, yaw=0, at=(0, 0, 0), col=(1, .42, .1), power=0, radius=900, reach=None, pool=None, shadows=False, folder='Street', **mats):
-    """Something that answers to bullets: Barrel, Fusebox, Lamp or Fire. `at` is where its light sits, seen from the mesh."""
-    a = spawn(unreal.BLHazard, x, y, z, R(yaw), folder + '/' + kind); m = unreal.load_asset(MESH[mesh]); COUNT[mesh] = COUNT.get(mesh, 0) + 1; a.set_actor_label('%s_%03d' % (kind, COUNT[mesh]))
-    a.set_editor_property('kind', getattr(HAZ, kind.upper())); c = a.get_editor_property('model'); c.set_static_mesh(m); slots = [str(q.get_editor_property('material_slot_name')) for q in m.get_editor_property('static_materials')]
-    for k, v in mats.items(): c.set_material(slots.index(k), unreal.load_asset(MI[v]))
-    l = a.get_editor_property('light'); l.set_relative_location(V(*at), False, False); l.set_editor_property('intensity_units', unreal.LightUnits.UNITLESS); l.set_intensity(power * 450); l.set_light_color(unreal.LinearColor(*col, 1)); l.set_attenuation_radius(radius); l.set_cast_shadows(shadows); l.set_editor_property('source_radius', 6.0); l.set_editor_property('volumetric_scattering_intensity', 1.5)
-    a.set_editor_property('reach', float(reach if reach else radius * .75))
-    if pool: a.set_editor_property('pool', V(*pool))
-    return a
-LIME, CORAL, PURPLE, WARM, MINT = (.62, 1, .08), (1, .16, .16), (.35, .12, 1), (1, .62, .32), (.2, 1, .6)
-SODIUM, CYAN, MAGENTA, RED = (1, .42, .12), (.08, .72, 1), (1, .06, .42), (1, .05, .03)
-HAZ = type(unreal.get_default_object(unreal.BLHazard).get_editor_property('kind'))
 
 # =================================================================== ground, 80 x 48 m
 for i in range(10):
@@ -220,14 +172,14 @@ def house(cols, z0, storeys, y, yaw, axis='x'):
     for n, t in enumerate(cols):
         for k in range(storeys - (n % 3 == 1)):
             x, yy = (t, y) if axis == 'x' else (y, t); z = z0 + k * 400
-            K('Block_400x400x400', *((x, yy - q * 200) if axis == 'x' else (x - q * 200, yy)), z, 0, 'Backdrop/Tenements', solid=False, Surface=rnd.choice(('Concrete_Dark', 'Concrete', 'Plaster_Slate_Filthy', 'Plaster_Bone_Filthy', 'Plaster_Coral_Filthy', 'Metal_Rust')))
+            N('Block_400x400x400', *((x, yy - q * 200) if axis == 'x' else (x - q * 200, yy)), z, 0, 'Backdrop/Tenements', Surface=rnd.choice(('Concrete_Dark', 'Concrete', 'Plaster_Slate_Filthy', 'Plaster_Bone_Filthy', 'Plaster_Coral_Filthy', 'Metal_Rust')))
             d = q * 3
             for h in (-95, 95):
                 e = rnd.random(); at = (x + h, yy + d) if axis == 'x' else (x + d, yy + h)
-                if e < .42: K('Window_200x100', *at, z + 210, yaw, 'Backdrop/Tenements', s=.72, solid=False, Sign='Win_' + rnd.choice(('Argue', 'Alone', 'Alone', 'Tv')))
+                if e < .42: N('Window_200x100', *at, z + 210, yaw, 'Backdrop/Tenements', s=.72, Sign='Win_' + rnd.choice(('Argue', 'Alone', 'Alone', 'Tv')))
                 elif e < .62: K('ACUnit_90', *at, z + 170, yaw, 'Backdrop/Tenements')
             if axis == 'x' and rnd.random() < .3: K('Laundry_400', x, yy + d * 5, z + 330, yaw, 'Backdrop/Tenements')
-            if rnd.random() < .3: K('Pipes_400', *((x, yy + d) if axis == 'x' else (x + d, yy)), z + 20, yaw, 'Backdrop/Tenements', solid=False)
+            if rnd.random() < .3: N('Pipes_400', *((x, yy + d) if axis == 'x' else (x + d, yy)), z + 20, yaw, 'Backdrop/Tenements')
 house(range(-3400, -1399, 400), 400, 4, -2760, 0); house(range(600, 2601, 400), 400, 3, -2760, 0); house(range(1400, 3401, 400), 400, 4, 2760, 180); house(range(-2600, -599, 400), 400, 3, 2760, 180)
 house(range(200, 1801, 400), 400, 4, -4360, -90, 'y'); house(range(-1800, -199, 400), 400, 4, 4360, 90, 'y')
 for x, y, z, r, m, c in ((-300, -2740, 480, 0, 'Neo_God', (.5, .15, 1)), (300, 2740, 480, 180, 'Neo_Fine', (1, .2, .45)), (3100, -2740, 420, 0, 'Neo_Noodle', SODIUM), (-3300, 2740, 420, 180, 'Neo_Debt', RED)): K('Sign_800x400_Legs', x, y, z, r, f, Sign=m); light(x, y * .93, z + 330, c, 46, 1900, 'Light/Neon')
@@ -282,13 +234,13 @@ for x in (-3000, -1900, -300, 1700, 3100): D('Decal_Sten_Leak_Ink', x, -2378, 23
 # =================================================================== backdrop: only seen, never reached
 f = 'Backdrop'
 for i, (m, x, y, z, r) in enumerate((('A', 1500, -9500, -5200, 10), ('B', -4200, -11500, -4600, -14), ('C', 6200, -12500, -7000, 24), ('B', 11500, -5200, -4300, 70), ('A', 13000, 1800, -4600, 40), ('C', 10500, 8200, -7200, 5), ('B', 3000, 11500, -4900, 8), ('A', -2600, 9800, -5600, -20), ('C', -8800, 9500, -7600, 33), ('A', -12500, 2800, -4700, 12), ('B', -11800, -3800, -4900, 80), ('C', -9500, -10500, -6600, 50), ('A', -700, -16000, -3600, 0), ('B', 8500, -17500, -3200, 30), ('C', 17500, -9000, -5000, 15), ('A', 7000, 16500, -4000, 45))):
-    K('Skyline_' + m, x, y, z, r, f, solid=False, Facade='Facade' if i % 3 else 'Facade_Dark')
+    N('Skyline_' + m, x, y, z, r, f, Facade='Facade' if i % 3 else 'Facade_Dark')
 for y, r in ((-2620, 0), (2620, 180)):  # the roof goes on for a little outside the wall
-    for x in range(-3800, 3801, 400): K('Block_400x400x400', x, y + (-0 if y < 0 else 0), -20, 0, f, solid=False, Surface='Concrete_Mossy' if y < 0 else 'Concrete_Dark')
+    for x in range(-3800, 3801, 400): N('Block_400x400x400', x, y + (-0 if y < 0 else 0), -20, 0, f, Surface='Concrete_Mossy' if y < 0 else 'Concrete_Dark')
 for x in (-4220, 4220):
-    for y in range(-2600, 2601, 400): K('Block_400x400x400', x, y, -20, 0, f, solid=False, Surface='Concrete')
-for m, x, y, r in (('HVAC_200x200x150', 700, -2640, 0), ('Mast_800', 2600, -2640, 0), ('Dish_200', -2700, -2640, 30), ('HVAC_200x200x150', -600, 2640, 0), ('Mast_800', -2300, 2640, 0), ('Dish_200', 3300, 2640, 200)): K(m, x, y, 380, r, f, solid=False)
-g = spawn(unreal.StaticMeshActor, 0, 0, -3800, None, f, 'Street far below'); g.static_mesh_component.set_static_mesh(unreal.load_asset('/Engine/BasicShapes/Plane')); g.static_mesh_component.set_material(0, unreal.load_asset(MI['Rubber'])); g.set_actor_scale3d(V(900, 900, 1)); g.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    for y in range(-2600, 2601, 400): N('Block_400x400x400', x, y, -20, 0, f, Surface='Concrete')
+for m, x, y, r in (('HVAC_200x200x150', 700, -2640, 0), ('Mast_800', 2600, -2640, 0), ('Dish_200', -2700, -2640, 30), ('HVAC_200x200x150', -600, 2640, 0), ('Mast_800', -2300, 2640, 0), ('Dish_200', 3300, 2640, 200)): N(m, x, y, 380, r, f)
+g = spawn(unreal.StaticMeshActor, 0, 0, -3800, None, f, 'Street far below'); g.static_mesh_component.set_static_mesh(unreal.load_asset('/Engine/BasicShapes/Plane')); g.static_mesh_component.set_material(0, unreal.load_asset(MI['Rubber'])); g.set_actor_scale3d(V(900, 900, 1)); g.static_mesh_component.set_collision_profile_name('NoCollision')
 
 # =================================================================== invisible fence: stops bodies, not bullets, sight, grapples or wall runs
 for x, y, z, sx, sy, sz in ((0, -2460, 1500, 84, 1.2, 22), (0, 2460, 1500, 84, 1.2, 22), (-4060, 0, 1500, 1.2, 50, 22), (4060, 0, 1500, 1.2, 50, 22), (0, 0, 2650, 84, 50, 1)):
@@ -296,7 +248,7 @@ for x, y, z, sx, sy, sz in ((0, -2460, 1500, 84, 1.2, 22), (0, 2460, 1500, 84, 1
 
 # candles: wax that lets light through; no collision
 for x, y, z in ((95, -40, 0), (-95, 40, 0), (-330, -1930, 0), (2910, 780, 100)):
-    K('Candles', x, y, z, rnd.randrange(360), 'Dressing/Candles', solid=False); light(x, y, z + 58, (1, .5, .18), 1.6, 480, 'Light/Candles')
+    N('Candles', x, y, z, rnd.randrange(360), 'Dressing/Candles'); light(x, y, z + 58, (1, .5, .18), 1.6, 480, 'Light/Candles')
 
 # glowing fungi in the damp corners, dust in the rooms; no collision, no lamps
 f = 'Dressing/Fungi'
@@ -314,6 +266,4 @@ for tag, x, y, z, yaw in (('HoldEast', 100, -1500, 492, 180), ('HoldEast', 2910,
     a = spawn(unreal.TargetPoint, x, y, z, R(yaw), f, tag); a.set_editor_property('tags', [tag])
 
 # =================================================================== the city, the garrison and the night are the same for every map
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import street; importlib.reload(street); street.NAME = 'L_DeadAir'
-street.city(4000, 2400, 97); street.garrison(4000, 2400, clad=False); street.night()
+city(4000, 2400, 97); garrison(4000, 2400, clad=False); night()

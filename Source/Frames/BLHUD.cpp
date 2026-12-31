@@ -10,6 +10,7 @@
 #include "BLSounds.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
+#include "Engine/Font.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Fonts/FontMeasure.h"
@@ -30,6 +31,14 @@ static FSlateFontInfo HudFont(float Pixels, bool bBold, bool bWide)
 	return BLFont::Get(File, FMath::Max(6, FMath::RoundToInt32(Pixels * 0.75f))); // Slate counts in points
 }
 
+/** Unreal draws no canvas text without a UFont, not even when the font comes from a file. This empty one only says: use the live glyph cache. */
+static const UFont* LiveFont()
+{
+	static UFont* Made = nullptr;
+	if (!Made) { Made = NewObject<UFont>(); Made->FontCacheType = EFontCacheType::Runtime; Made->AddToRoot(); }
+	return Made;
+}
+
 float ABLHUD::Write(const FString& Text, float X, float Y, float Size, const FLinearColor& Color, EAlign Align, bool bBold, bool bWide)
 {
 	const FSlateFontInfo Font = HudFont(Size * S, bBold, bWide);
@@ -37,6 +46,7 @@ float ABLHUD::Write(const FString& Text, float X, float Y, float Size, const FLi
 	if (FSlateApplication::IsInitialized()) { Room = FVector2D(FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Font)); }
 	const double Left = Align == EAlign::Left ? X : Align == EAlign::Center ? X - Room.X * 0.5 : X - Room.X;
 	FCanvasTextItem Item(FVector2D(Left, Y - Room.Y * 0.5), FText::FromString(Text), Font, Color);
+	Item.Font = LiveFont();
 	Item.EnableShadow(FLinearColor(0.f, 0.02f, 0.03f, 0.7f * Color.A), FVector2D(1.2 * S, 1.2 * S));
 	Item.BlendMode = SE_BLEND_Translucent;
 	Canvas->DrawItem(Item);
@@ -127,6 +137,7 @@ float ABLHUD::Scrawl(const FString& Text, float X, float Y, float Size, const FL
 	if (FSlateApplication::IsInitialized()) { Room = FVector2D(FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Font)); }
 	const double Left = Align == EAlign::Left ? X : Align == EAlign::Center ? X - Room.X * 0.5 : X - Room.X;
 	FCanvasTextItem Item(FVector2D(Left, Y - Room.Y * 0.5), FText::FromString(Text), Font, Color);
+	Item.Font = LiveFont();
 	if (bShadow) { Item.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.7f * Color.A), FVector2D(1.5 * S, 1.5 * S)); }
 	Item.BlendMode = SE_BLEND_Translucent;
 	Canvas->DrawItem(Item);
@@ -187,7 +198,7 @@ void ABLHUD::DrawGear(const ABLCharacter& Player)
 		FString Key;
 		if (Progress)
 		{
-			for (const FBLControl& Control : UBLProgress::Controls()) { if (FCString::Strcmp(Control.Name, Slot == 0 ? TEXT("Gear1") : TEXT("Gear2")) == 0) { Key = Progress->GetKey(Control, 0).GetDisplayName(false).ToString(); } }
+			for (const FBLControl& Control : UBLProgress::Controls()) { if (FCString::Strcmp(Control.Name, Slot == 0 ? TEXT("Gear1") : TEXT("Gear2")) == 0) { Key = Progress->GetKey(Control, 0).GetDisplayName(false).ToString().Replace(TEXT("Thumb Mouse Button 2"), TEXT("Mouse 5")).Replace(TEXT("Thumb Mouse Button"), TEXT("Mouse 4")).Replace(TEXT("Middle Mouse Button"), TEXT("Mouse 3")); } }
 		}
 		Scrawl(FString::Printf(TEXT("%s  %d"), *Key, Item.Left), X + Size * 0.5f, Row + Size + 16.f * S, 27.f, HudWhite, EFace::Terminal, EAlign::Center);
 		X -= Size + 20.f * S;

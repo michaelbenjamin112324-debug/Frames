@@ -30,14 +30,14 @@ def spawn(cls, x, y, z, rot=None, folder='', label=None):
     if label: a.set_actor_label(label)
     return a
 def slots_of(m): return [str(q.get_editor_property('material_slot_name')) for q in m.get_editor_property('static_materials')]
-def K(mesh, x, y, z=0, yaw=0, folder='Layout', s=None, solid=True, **mats):
+def K(mesh, x, y, z=0, yaw=0, folder='Layout', s=None, pitch=0, roll=0, solid=True, **mats):
     """A kit piece. mats: Slot='material without MI_AK_'."""
-    a = spawn(unreal.StaticMeshActor, x, y, z, R(yaw), folder); m = unreal.load_asset(MESH[mesh]); c = a.static_mesh_component
+    a = spawn(unreal.StaticMeshActor, x, y, z, R(yaw, pitch, roll), folder); m = unreal.load_asset(MESH[mesh]); c = a.static_mesh_component
     c.set_static_mesh(m); COUNT[mesh] = COUNT.get(mesh, 0) + 1; a.set_actor_label('%s_%03d' % (mesh, COUNT[mesh]))
     if s: a.set_actor_scale3d(V(*s) if isinstance(s, tuple) else V(s, s, s))
     names = slots_of(m)
     for k, v in mats.items(): c.set_material(names.index(k), unreal.load_asset(MI[v]))
-    if not solid: c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    if not solid: c.set_collision_profile_name('NoCollision')
     return a
 def N(mesh, x, y, z=0, yaw=0, folder='Backdrop', s=1, speed=0, span=0, shadow=False, **mats):
     """A piece nobody can touch. All copies of the same piece and paint are drawn in one go. speed: cm a second along its nose, span: how far out it turns up again."""
@@ -55,20 +55,21 @@ def D(mi, x, y, z, w, h, face, folder='Paint', roll=0, depth=30):
     n = {'+x': (1, 0, 0), '-x': (-1, 0, 0), '+y': (0, 1, 0), '-y': (0, -1, 0), 'up': (0, 0, 1)}[face]
     right = (-math.sin(math.radians(roll)), math.cos(math.radians(roll)), 0) if face == 'up' else (n[1], -n[0], 0)
     rot = unreal.MathLibrary.make_rot_from_xz(V(-n[0], -n[1], -n[2]), V(*right))
-    a = spawn(unreal.DecalActor, x, y, z, rot, folder, 'Decal_' + mi.replace('Decal_', '')); d = a.decal
-    d.set_decal_material(unreal.load_asset(MI['Decal_' + mi])); d.set_editor_property('decal_size', V(depth, h / 2, w / 2)); d.set_editor_property('sort_order', len(LOW)); d.set_editor_property('fade_screen_size', .002); LOW.append(a)
+    mi = mi.replace('Decal_', ''); a = spawn(unreal.DecalActor, x, y, z, rot, folder, 'Decal_' + mi); d = a.decal
+    d.set_decal_material(unreal.load_asset(MI['Decal_' + mi])); d.set_editor_property('decal_size', V(depth, h / 2, w / 2)); d.set_editor_property('sort_order', len(LOW)); d.set_editor_property('fade_screen_size', .002); LOW.append(a); return a
 def light(x, y, z, col, power, radius, folder='Light/Neon', shadows=False):
     a = spawn(unreal.PointLight, x, y, z, None, folder); c = a.point_light_component
     c.set_mobility(unreal.ComponentMobility.MOVABLE); c.set_editor_property('intensity_units', unreal.LightUnits.UNITLESS); c.set_intensity(power * 450); c.set_light_color(unreal.LinearColor(*col, 1)); c.set_attenuation_radius(radius); c.set_cast_shadows(shadows)
     c.set_editor_property('source_radius', 4.0); c.set_editor_property('soft_source_radius', 12.0); c.set_editor_property('volumetric_scattering_intensity', 1.4)
-def hazard(kind, mesh, x, y, z=0, yaw=0, at=(0, 0, 0), col=SODIUM, power=0, radius=900, reach=None, pool=None, shadows=False, **mats):
+def hazard(kind, mesh, x, y, z=0, yaw=0, at=(0, 0, 0), col=SODIUM, power=0, radius=900, reach=None, pool=None, shadows=False, folder='Street', **mats):
     """Something that answers to bullets: Barrel, Fusebox, Lamp or Fire. `at` is where its light sits, seen from the mesh."""
-    a = spawn(unreal.BLHazard, x, y, z, R(yaw), 'Street/' + kind); m = unreal.load_asset(MESH[mesh]); COUNT[mesh] = COUNT.get(mesh, 0) + 1; a.set_actor_label('%s_%03d' % (kind, COUNT[mesh]))
+    a = spawn(unreal.BLHazard, x, y, z, R(yaw), folder + '/' + kind); m = unreal.load_asset(MESH[mesh]); COUNT[mesh] = COUNT.get(mesh, 0) + 1; a.set_actor_label('%s_%03d' % (kind, COUNT[mesh]))
     a.set_editor_property('kind', getattr(HAZ, kind.upper())); c = a.get_editor_property('model'); c.set_static_mesh(m); names = slots_of(m)
     for k, v in mats.items(): c.set_material(names.index(k), unreal.load_asset(MI[v]))
     l = a.get_editor_property('light'); l.set_relative_location(V(*at), False, False); l.set_editor_property('intensity_units', unreal.LightUnits.UNITLESS); l.set_intensity(power * 450); l.set_light_color(unreal.LinearColor(*col, 1)); l.set_attenuation_radius(radius); l.set_cast_shadows(shadows); l.set_editor_property('source_radius', 6.0); l.set_editor_property('volumetric_scattering_intensity', 1.5)
     a.set_editor_property('reach', float(reach if reach else radius * .75))
     if pool: a.set_editor_property('pool', V(*pool))
+    return a
 def barrel(x, y, z=0): hazard('Barrel', 'FuelBarrel', x, y, z)
 def fire(x, y, z=0): hazard('Fire', 'FireDrum', x, y, z, at=(0, 0, 118), col=(1, .36, .08), power=26, radius=1100); D('Mark_Burn', x, y, z + 1, 260, 260, 'up', 'Stories')
 def pole(x, y, yaw, col=SODIUM, shadows=False, power=40): hazard('Lamp', 'StreetLamp_Pole', x, y, 0, yaw, at=(0, 112, 420), col=col, power=power, radius=1500, shadows=shadows)
@@ -158,7 +159,7 @@ def shell(hx, hy, ground, pal, graf, signs):
         K('Sign_800x400_Legs', x, q * (hy + 330), 380, 0 if q < 0 else 180, 'Dressing/Signs', Sign=m, solid=False); light(x, q * (hy + 60), 760, c, 46, 1900)
     for i, (m, x, y, z, r) in enumerate((('A', 1500, -9500, -5200, 10), ('B', -4200, -11500, -4600, -14), ('C', 6200, -12500, -7000, 24), ('B', 11500, -5200, -4300, 70), ('A', 13000, 1800, -4600, 40), ('C', 10500, 8200, -7200, 5), ('B', 3000, 11500, -4900, 8), ('A', -2600, 9800, -5600, -20), ('C', -8800, 9500, -7600, 33), ('A', -12500, 2800, -4700, 12), ('B', -11800, -3800, -4900, 80), ('C', -9500, -10500, -6600, 50), ('A', -700, -16000, -3600, 0), ('B', 8500, -17500, -3200, 30), ('C', 17500, -9000, -5000, 15), ('A', 7000, 16500, -4000, 45))):
         N('Skyline_' + m, x, y, z, r, 'Backdrop', Facade='Facade' if i % 3 else 'Facade_Dark')
-    g = spawn(unreal.StaticMeshActor, 0, 0, -3800, None, 'Backdrop', 'Street far below'); c = g.static_mesh_component; c.set_static_mesh(unreal.load_asset('/Engine/BasicShapes/Plane')); c.set_material(0, unreal.load_asset(MI['Rubber'])); g.set_actor_scale3d(V(900, 900, 1)); c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    g = spawn(unreal.StaticMeshActor, 0, 0, -3800, None, 'Backdrop', 'Street far below'); c = g.static_mesh_component; c.set_static_mesh(unreal.load_asset('/Engine/BasicShapes/Plane')); c.set_material(0, unreal.load_asset(MI['Rubber'])); g.set_actor_scale3d(V(900, 900, 1)); c.set_collision_profile_name('NoCollision')
     city(hx, hy, hx + hy); garrison(hx, hy, seed=hx - hy)
     # stops bodies, not bullets, sight, grapples or wall runs
     for x, y, z, sx, sy, sz in ((0, -hy - 60, 1500, hx / 50 + 4, 1.2, 22), (0, hy + 60, 1500, hx / 50 + 4, 1.2, 22), (-hx - 60, 0, 1500, 1.2, hy / 50 + 2, 22), (hx + 60, 0, 1500, 1.2, hy / 50 + 2, 22), (0, 0, 2650, hx / 50 + 4, hy / 50 + 2, 1)):
@@ -228,7 +229,7 @@ def night(haze=(.0085, .0085, .0125)):
     batches(); f = 'Light'; sky = '/Game/ArenaKit/Textures/Backdrop/T_AK_NightSky'
     moon = spawn(unreal.DirectionalLight, 0, 0, 2000, R(-68, -52), f, 'Moon'); c = moon.get_component_by_class(unreal.DirectionalLightComponent); c.set_mobility(unreal.ComponentMobility.MOVABLE)
     c.set_intensity(.55); c.set_light_color(unreal.LinearColor(.42, .58, 1, 1)); c.set_editor_property('atmosphere_sun_light', False); c.set_editor_property('light_source_angle', 2.0); c.set_editor_property('volumetric_scattering_intensity', .6)
-    dome = spawn(unreal.StaticMeshActor, 0, 0, 0, None, f, 'Night sky'); c = dome.static_mesh_component; c.set_static_mesh(unreal.load_asset('/Engine/BasicShapes/Sphere')); c.set_material(0, unreal.load_asset(MI['NightSky'])); c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); c.set_cast_shadow(False); dome.set_actor_scale3d(V(1800, 1800, 1800))
+    dome = spawn(unreal.StaticMeshActor, 0, 0, 0, None, f, 'Night sky'); c = dome.static_mesh_component; c.set_static_mesh(unreal.load_asset('/Engine/BasicShapes/Sphere')); c.set_material(0, unreal.load_asset(MI['NightSky'])); c.set_collision_profile_name('NoCollision'); c.set_cast_shadow(False); dome.set_actor_scale3d(V(1800, 1800, 1800))
     lit = spawn(unreal.SkyLight, 0, 0, 1000, None, f); c = lit.get_component_by_class(unreal.SkyLightComponent); c.set_mobility(unreal.ComponentMobility.MOVABLE); c.set_editor_property('source_type', unreal.SkyLightSourceType.SLS_SPECIFIED_CUBEMAP); c.set_cubemap(unreal.load_asset(sky)); c.set_editor_property('lower_hemisphere_is_black', False); c.set_intensity(1.8)
     fog = spawn(unreal.ExponentialHeightFog, 0, 0, 0, None, f, 'Fog'); c = fog.get_component_by_class(unreal.ExponentialHeightFogComponent)
     for k, v in dict(fog_density=.045, fog_height_falloff=.06, start_distance=300.0, fog_max_opacity=1.0, fog_cutoff_distance=60000.0, fog_inscattering_luminance=unreal.LinearColor(*haze, 1), directional_inscattering_luminance=unreal.LinearColor(0, 0, 0, 1), enable_volumetric_fog=True, volumetric_fog_scattering_distribution=.3, volumetric_fog_extinction_scale=1.1, volumetric_fog_distance=6000.0).items(): c.set_editor_property(k, v)

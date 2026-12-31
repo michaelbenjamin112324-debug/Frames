@@ -20,5 +20,9 @@ float Smear = smoothstep(0.52, 0.74, M.N(P * float3(0.9, 0.9, 0.16) + 31.0)); //
 float Top = saturate(Normal.z);
 OutRough = clamp(Rough * (1.0 + (Mid - 0.5) * 0.75 + (Fine - 0.5) * 0.35 - Smear * 0.38 + Dirt * 0.45) * lerp(1.0, 0.62, Top), 0.05, 0.95); // rain stands on what looks up
 OutMetal = saturate(Metal * (1.0 - Dirt * 0.5));
-float3 C = Color * lerp(0.74, 1.24, Tone);
-return lerp(C, C * float3(0.50, 0.45, 0.38) + 0.004, Dirt * 0.55);
+float Chip = smoothstep(0.70, 0.76, Mid * 0.62 + Fine * 0.42) * step(0.03, dot(Color, 0.333)); // paint knocked off: bare dull metal below
+float Runs = smoothstep(0.50, 0.80, M.N(P * float3(1.6, 1.6, 0.09) + 53.0)) * (1.0 - Top); // what the rain washed down
+float3 C = Color * lerp(0.48, 0.96, Tone);
+C = lerp(C, C * float3(0.42, 0.36, 0.29) + 0.003, saturate(Dirt * 0.70 + Runs * 0.45));
+OutRough = lerp(OutRough, 0.38, Chip); OutMetal = lerp(OutMetal, 0.85, Chip);
+return lerp(C, float3(0.105, 0.100, 0.095), Chip);

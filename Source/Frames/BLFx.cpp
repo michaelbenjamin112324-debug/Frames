@@ -24,8 +24,7 @@ ABLFx::ABLFx()
 		Mesh->SetupAttachment(GetRootComponent());
 		Mesh->SetMobility(EComponentMobility::Movable);
 		Mesh->SetStaticMesh(Look == 0 ? Cube.Object : Plane.Object);
-		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Mesh->SetCastShadow(false);
+		BLLook::OnlyForShow(Mesh);
 		Mesh->NumCustomDataFloats = 4;
 		Meshes.Add(Mesh);
 	}

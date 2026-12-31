@@ -130,7 +130,7 @@ def night_sky():
     """The panorama from make_night_sky.py, seen from wherever the eye is."""
     s = M('M_AK_NightSky', two_sided=True, is_sky=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT); way = s.code('return -E;', [('E', s.n('CameraVectorWS'))])
     pic = s.n('TextureSampleParameterCube', parameter_name='Sky', texture=tex('T_AK_NightSky'), sampler_type=ST.SAMPLERTYPE_LINEAR_COLOR); s.wire(way, '', pic, 'UVs')
-    s.out(s.code('return Sky * Strength;', [('Sky', pic, 'RGB'), ('Strength', s.scalar('Strength', 1.6))]), '', P.MP_EMISSIVE_COLOR); s.done()
+    s.out(s.code('return Sky * Strength;', [('Sky', pic, 'RGB'), ('Strength', s.scalar('Strength', .9))]), '', P.MP_EMISSIVE_COLOR); s.done()
 def masters():
     rain(); night_sky()
     surface('M_AK_Surface', False); surface('M_AK_SurfaceGraffiti', True)

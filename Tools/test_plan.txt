@@ -3,8 +3,16 @@ compile
 look
 kit
 build LowTide
-play LowTide
+play LowTide -Stats
+play LowTide -Try r.VolumetricFog=0
+play LowTide -Try r.FilmGrain=0;r.BloomQuality=1
 build DryDock
 play DryDock
 build LastTrain
 play LastTrain
+build LastRites
+play LastRites
+build HighRent
+play HighRent
+build DeadAir
+play DeadAir

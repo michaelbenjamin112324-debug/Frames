@@ -69,6 +69,8 @@ struct FBLUniform
  */
 namespace BLLook
 {
+	/** For parts that only have to look good while they move: nothing collides with them, and the bounced light does not follow them. */
+	void OnlyForShow(UStaticMeshComponent* Part, bool bShadow = false);
 	/** Call after the part has its final scale: bevels and texture size follow it. */
 	void Paint(UStaticMeshComponent* Part, const FLinearColor& Color, EBLSurface Surface, float Wear = 0.6f);
 	void Glow(UStaticMeshComponent* Part, const FLinearColor& Color, float Strength = 6.f);

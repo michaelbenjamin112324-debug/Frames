@@ -95,7 +95,7 @@ def _import_all(force):
 
 
 # What changed since an older build, so it is made again once. The number is kept in Saved/frames_look.txt.
-STAMP = 15
+STAMP = 16
 CHANGED = ("SM_Body_", "SM_Vanguard_", "SM_Rusher_", "SM_Marksman_")  # every name that begins like this
 
 

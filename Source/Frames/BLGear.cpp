@@ -33,7 +33,7 @@ UStaticMeshComponent* ABLGear::Box(const FVector& Place, const FVector& Size, co
 	Part->SetupAttachment(GetRootComponent());
 	Part->SetMobility(EComponentMobility::Movable);
 	Part->SetStaticMesh(GearCube);
-	Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	BLLook::OnlyForShow(Part, true);
 	Part->SetRelativeLocation(Place);
 	Part->SetRelativeRotation(Turn);
 	Part->SetRelativeScale3D(Size / 100.0);

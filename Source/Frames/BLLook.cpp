@@ -225,3 +225,14 @@ void BLLook::Grade(FPostProcessSettings& Look)
 	BL_SET(AutoExposureSpeedDown, 3.f);
 #undef BL_SET
 }
+
+void BLLook::OnlyForShow(UStaticMeshComponent* Part, bool bShadow)
+{
+	Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Part->SetGenerateOverlapEvents(false);
+	Part->SetCastShadow(bShadow);
+	Part->SetReceivesDecals(false);
+	Part->SetAffectDistanceFieldLighting(false);
+	Part->SetAffectDynamicIndirectLighting(false);
+	Part->IndirectLightingCacheQuality = ILCQ_Off;
+}

@@ -29,7 +29,7 @@ ABLStage::ABLStage()
 	}
 	KeyLight->SetRelativeLocation(FVector(120, 260, 130));
 	KeyLight->SetLightColor(FLinearColor(1.f, 0.62f, 0.34f));
-	KeyLight->SetIntensity(9000.f);
+	KeyLight->SetIntensity(6500.f);
 	RimLight->SetRelativeLocation(FVector(560, -120, 120));
 	RimLight->SetLightColor(FLinearColor(0.18f, 0.62f, 0.85f));
 	RimLight->SetIntensity(9000.f);
