@@ -1,10 +1,11 @@
 # What TEST ON THIS PC.bat does, one step per line
 compile
-play LowTide -Graphics 0 -Stats
-play LowTide -Graphics 0 -Try r.Nanite=0
-play DryDock -Graphics 0 -Try r.Nanite=0
-play HighRent -Graphics 0 -Try r.Nanite=0
-play HighRent -Graphics 0
-play LowTide -Graphics 0 -Width 2560 -Try r.Nanite=0
-play DryDock -Graphics 1
-play DryDock -Graphics 2
+build DryDock
+play DeadAir
+play LowTide
+play LastRites
+play HighRent
+play DryDock
+play LastTrain
+play LastTrain -East
+tour

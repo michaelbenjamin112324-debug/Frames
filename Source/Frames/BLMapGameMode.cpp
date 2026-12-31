@@ -115,7 +115,7 @@ void ABLMapGameMode::Tour()
 	CVarPathTracing->Set(0);
 	if (bFilm)
 	{
-		UGameplayStatics::SetGlobalTimeDilation(this, 0.2f); // about a thirtieth of a second between two pictures
+		UGameplayStatics::SetGlobalTimeDilation(this, 0.055f); // writing a picture takes 0.6 s, so about a thirtieth of a second between two pictures
 		if (APlayerController* Control = GetWorld()->GetFirstPlayerController(); Control && Control->MyHUD) { Control->MyHUD->bShowHUD = false; }
 	}
 	Stops[Stop].ParseIntoArray(Part, TEXT("/"));

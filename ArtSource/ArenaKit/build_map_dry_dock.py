@@ -72,4 +72,4 @@ def half(S):  # written for the west team; the north lane is an open quay on its
 both('turn', half)
 K('Mast_800', 0, 0, 0, 0, 'Layout/Wreck', Accent='Metal_Orange'); D('Mark_Drag', 0, 300, 1, 900, 300, 'up', 'Stories', roll=20); D('Mark_Burn', 60, -240, 1, 420, 420, 'up', 'Stories')
 K('Candles', 60, 90, 0, 20, 'Stories', solid=False); K('Bear_30', -70, 80, 0, 190, 'Stories'); light(0, 90, 80, (1, .5, .18), 4, 520, 'Light/Candles')
-finish(((-3300, -100), (-3300, 150), (-3300, -1130), (-3300, 1080), (-3420, -1300), (-3420, 1250)), ((-900, -2130, 200), (1500, -1800, 400)), (-2350, 1300, -24), haze=(.0070, .0092, .0130), turn='turn')
+finish(((-3300, -100), (-3300, 150), (-3300, -1130), (-3300, 1080), (-3420, -1300), (-3420, 1250)), ((-900, -2130, 200), (1500, -1800, 400)), (-2400, 640, -4), haze=(.0070, .0092, .0130), turn='turn')

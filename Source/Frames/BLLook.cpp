@@ -117,7 +117,7 @@ FBLUniform FBLUniform::Friend()
 FBLUniform FBLUniform::ForClass(int32 Index)
 {
 	FBLUniform Out;
-	Out.Rim = 0.03f; // seen up close in the menu
+	Out.Rim = 0.008f; // seen up close in the menu
 	switch (Index)
 	{
 	case 0: Out.Paint = FLinearColor(0.52f, 0.030f, 0.022f); Out.Shell = FLinearColor(0.52f, 0.49f, 0.42f); Out.Glow = FLinearColor(6.f, 0.9f, 0.2f);  Out.Trim = FLinearColor(0.75f, 0.40f, 0.02f);   break; // lacquer red and bone
