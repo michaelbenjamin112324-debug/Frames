@@ -95,8 +95,9 @@ def _import_all(force):
 
 
 # What changed since an older build, so it is made again once. The number is kept in Saved/frames_look.txt.
-STAMP = 16
-CHANGED = ("SM_Body_", "SM_Vanguard_", "SM_Rusher_", "SM_Marksman_")  # every name that begins like this
+STAMP = 18
+CHANGED = ("M_Gun", "M_Armor", "SM_Body_", "SM_Vanguard_", "SM_Rusher_", "SM_Marksman_")  # every name that begins like this
+GONE = ("S_Music_Pads", "S_Music_Pulse", "S_Music_Arp", "S_Music_Drums", "S_Music_Horn")  # the game has no music any more
 
 
 def _stamp_file():
@@ -111,7 +112,12 @@ def _drop_outdated():
         old = 0
     if old >= STAMP:
         return
-    for name in [item[0] for item in _wanted() if item[0].startswith(CHANGED)]:
+    for name in GONE:  # the source goes too, or it would be imported again
+        source = _source("Sound/" + name[2:] + ".wav")
+        if os.path.exists(source):
+            os.remove(source)
+    made = [name for name, _maker in MATERIALS + PAINT] + [item[0] for item in _wanted()]
+    for name in [name for name in made if name.startswith(CHANGED)] + list(GONE):
         path = "{}/{}".format(LOOK, name)
         if EAL.does_asset_exist(path):
             EAL.delete_asset(path)

@@ -261,6 +261,6 @@ void ABLFx::Tick(float DeltaSeconds)
 			Mesh->SetCustomData(Index, MakeArrayView(Data, 4), false);
 		}
 		while (Places[Look].Num() < Touch) { Places[Look].Add(Nowhere); }
-		Mesh->BatchUpdateInstancesTransforms(0, Places[Look], true, true, true);
+		Mesh->BatchUpdateInstancesTransforms(0, Places[Look], true, false, true); // false: only the changed places are sent, the mesh is not set up again
 	}
 }

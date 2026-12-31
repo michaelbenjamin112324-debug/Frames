@@ -256,7 +256,7 @@ void ABLBatch::Tick(float DeltaSeconds)
 		if ((At | Nose) > Span) { At -= Nose * (2.0 * Span); }
 		Place.SetLocation(At);
 	}
-	Copies->BatchUpdateInstancesTransforms(0, Places, true, true, false);
+	Copies->BatchUpdateInstancesTransforms(0, Places, true, false, false);
 }
 
 // ---------------------------------------------------------------- rain

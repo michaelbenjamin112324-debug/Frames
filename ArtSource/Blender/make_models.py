@@ -35,6 +35,34 @@ def plate(bone, mat, a, b, t, w, h, out, bevel=None, top=(1, 1)):
     """Armour lying along a limb from a to b: t along it (0 to 1), out = offset direction and distance."""
     a, b = V(a), V(b); d = (b - a); z = d.normalized(); o = V(out); x = (o - z * o.dot(z)).normalized(); y = z.cross(x)
     m = M((x, y, z)).transposed(); s = box(bone, mat, (0, 0, 0), (w, h, d.length * (t[1] - t[0])), top=top, bevel=bevel); s.rotation_euler = m.to_euler(); s.location = a + d * ((t[0] + t[1]) / 2) + x * o.length; return s
+def limb(bone, mat, a, b, rows, n=16):
+    """Cloth over muscle: ellipses along a limb. rows: (t, forwards, backwards, sideways) from a to b."""
+    a, b = V(a), V(b); z = (b - a).normalized(); x = V((1, 0, 0)); x = (x - z * x.dot(z)).normalized(); y = z.cross(x); vs, fs = [], []
+    for t, f, k, w in rows:
+        for i in range(n): c, q = math.cos(i / n * math.tau), math.sin(i / n * math.tau); vs.append(a + (b - a) * t + x * (c * (f if c > 0 else k)) + y * (q * w))
+    for r in range(len(rows) - 1):
+        for i in range(n): j = (i + 1) % n; fs.append((r * n + i, r * n + j, r * n + n + j, r * n + n + i))
+    fs += [tuple(reversed(range(n))), tuple(range((len(rows) - 1) * n, len(rows) * n))]; me = bpy.data.meshes.new('l'); me.from_pydata(vs, [], fs); o = bpy.data.objects.new('l', me); bpy.context.collection.objects.link(o)
+    import bmesh; bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free(); o.select_set(True); return finish(o, mat, bone, 0)
+def shell(bone, mat, a, b, t, out, rows, arc=150, thick=.012, n=9, bevel=.0035):
+    """Armour bent round a limb. rows: (share of the length, radius, share of the arc), so an edge can sweep in and out."""
+    a, b = V(a), V(b); z = (b - a).normalized(); x = V(out); x = (x - z * x.dot(z)).normalized(); y = z.cross(x); vs, fs = [], []
+    for g, r, w in rows:
+        p = a + (b - a) * (t[0] + (t[1] - t[0]) * g)
+        for i in range(n): q = math.radians(arc * w * (i / (n - 1) - .5)); vs.append(p + (x * math.cos(q) + y * math.sin(q)) * r)
+    m = len(rows)
+    for r in range(m - 1):
+        for i in range(n - 1): fs.append((r * n + i, r * n + i + 1, r * n + n + i + 1, r * n + n + i))
+    me = bpy.data.meshes.new('s'); me.from_pydata(vs, [], fs); o = bpy.data.objects.new('s', me); bpy.context.collection.objects.link(o); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+    k = o.modifiers.new('t', 'SOLIDIFY'); k.thickness = thick; k.offset = 1 if (V(me.polygons[0].normal).dot(x) > 0) else -1; bpy.ops.object.modifier_apply(modifier='t'); return finish(o, mat, bone, bevel, 1)
+def hose(bone, mat, pts, r, n=7):
+    """A cable through points, smoothed."""
+    P = [V(p) for p in pts]; Q = []
+    for i in range(len(P) - 1):
+        p0, p1, p2, p3 = P[max(0, i - 1)], P[i], P[i + 1], P[min(len(P) - 1, i + 2)]
+        for k in range(4): u = k / 4; Q.append(.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (3 * p1 - p0 - 3 * p2 + p3) * u ** 3))
+    Q.append(P[-1])
+    for q, w in zip(Q, Q[1:]): tube(bone, mat, q, w, r, r, n)
 def join(name):
     bpy.ops.object.select_all(action='DESELECT')
     for o in parts: o.select_set(True)
@@ -51,6 +79,7 @@ def trooper():
     # torso: layered plates over cloth
     box('hips', 'Cloth', (0, 0, .87), (.20, .27, .16), top=(.92, .88)); box('hips', 'Dark', (.0, 0, .925), (.235, .31, .05)); box('hips', 'Metal', (.115, 0, .925), (.03, .07, .055))
     for s in (1, -1): box('hips', 'Shell', (.01, .155 * s, .85), (.17, .04, .15), rot=(-10 * s, 0, 0), top=(1, .7)); box('hips', 'Dark', (-.07, .15 * s, .90), (.08, .06, .09))
+    for y, w, m in ((.095, .055, 'Dark'), (-.085, .070, 'Fabric'), (.155, .045, 'Fabric'), (-.158, .045, 'Dark')): box('hips', m, (.108 if abs(y) < .12 else .060, y, .905), (.040, w, .064), rot=(0, 0, 40 * (1 if y > 0 else -1) if abs(y) > .12 else 0), top=(.85, .92), bevel=.009)
     box('hips', 'Armor', (.105, 0, .83), (.03, .12, .12), rot=(0, 8, 0), top=(1, 1.35))
     box('chest', 'Cloth', (-.005, 0, 1.03), (.19, .27, .17), top=(1.05, 1.12)); box('chest', 'Dark', (0, 0, 1.165), (.225, .37, .16), top=(.82, .86))
     for s in (1, -1):
@@ -65,16 +94,21 @@ def trooper():
         a, e, h = V(J[sh]), V(J[el]), V(J[ha]); out = V((-.02, s, 0)).normalized()
         ball(A, 'Dark', a, .062); tube(A, 'Cloth', a, e, .050, .044, 14); ball(A, 'Dark', e, .046); tube(F, 'Cloth', e, h, .044, .034, 14)
         box(A, 'Armor' if s < 0 else 'Shell', a + V((0, .032 * s, .012)), (.150, .10, .135), rot=(-20 * s, 0, 0), top=(.72, .62), shift=(0, -.018 * s), bevel=.022); box(A, 'Dark', a + V((0, .055 * s, -.062)), (.125, .035, .05), rot=(-12 * s, 0, 0)); box(A, 'Glow', a + V((.0, .083 * s, -.012)), (.055, .006, .009), rot=(-20 * s, 0, 0), bevel=0)
-        plate(A, 'Shell', a, e, (.45, .90), .026, .075, out * .046); plate(F, 'Shell', e, h, (.12, .82), .034, .080, out * .036, top=(.8, .72)); plate(F, 'Armor', e, h, (.25, .7), .012, .03, out * .056)
+        shell(A, 'Shell', a, e, (.42, .92), out, ((0, .058, .8), (.2, .060, 1), (.75, .054, 1), (1, .050, .7)), 170); shell(F, 'Shell', e, h, (.08, .50), out, ((0, .046, .6), (.25, .053, 1), (1, .049, .9)), 190, .010); shell(F, 'Shell', e, h, (.54, .86), out, ((0, .047, .9), (.6, .043, 1), (1, .039, .7)), 200, .009); shell(F, 'Armor', e, h, (.18, .44), out, ((0, .061, .5), (.3, .065, 1), (1, .061, .8)), 80, .006)
+        tube(F, 'Dark', e + (h - e) * .88, e + (h - e) * .95, .040, .038, 16, .003); hose(A, 'Dark', (a + V((-.05, .02 * s, .02)), a.lerp(e, .5) + V((-.062, .012 * s, 0)), e + V((-.05, .01 * s, .02))), .0075)
         d = (h - e).normalized(); box(F, 'Dark', h + d * .03, (.085, .055, .06), rot=(0, 0, math.degrees(math.atan2(d.y, d.x))), bevel=.016)
     # legs
     for s, L, S, K in ((-1, 'legR', 'shinR', 'footR'), (1, 'legL', 'shinL', 'footL')):
         a, k, f = V(J[L]), V(J[S]), V(J[K]); fw = V((1, 0, 0)); sd = V((0, s, 0))
-        ball(L, 'Cloth', a, .082); tube(L, 'Cloth', a, k, .092, .062, 16); tube(S, 'Cloth', k + V((-.012, 0, -.05)), f, .066, .044, 16)
-        plate(L, 'Shell', a, k, (.18, .80), .036, .128, fw * .068 + sd * .022, top=(.9, 1.12)); plate(L, 'Dark', a, k, (.25, .7), .035, .10, sd * .070); plate(L, 'Metal', a, k, (.1, .95), .014, .024, sd * .090)
-        ball(L, 'Dark', k, .056); box(S, 'Armor', k + V((.052, 0, .005)), (.045, .088, .105), rot=(0, -6, 0), top=(.75, .75), bevel=.014)
-        plate(S, 'Shell', k, f, (.16, .92), .042, .098, fw * .048, top=(.9, 1.22)); plate(S, 'Dark', k, f, (.12, .62), .045, .082, fw * -.040); plate(S, 'Metal', k, f, (.05, 1.0), .012, .022, sd * .060); ball(S, 'Metal', k + sd * .062, .021)
-        box(K, 'Dark', f + V((.045, 0, -.050)), (.235, .098, .075), top=(.78, .82), shift=(-.02, 0), bevel=.014); box(K, 'Shell', f + V((.09, 0, -.018)), (.12, .085, .045), rot=(0, 14, 0), top=(.75, .8)); box(K, 'Metal', f + V((.045, 0, -.083)), (.245, .102, .014), bevel=.004)
+        ball(L, 'Cloth', a + V((0, .004 * s, .012)), .092, (1, .92, 1)); box('hips', 'Dark', (.0, .100 * s, .835), (.19, .12, .06), rot=(14 * s, 0, 0), top=(1, .8), bevel=.022); limb(L, 'Cloth', a, k, ((-.02, .074, .078, .072), (.18, .088, .086, .080), (.45, .084, .078, .074), (.75, .066, .064, .060), (1.0, .056, .054, .054))); limb(S, 'Cloth', k, f, ((-.02, .054, .052, .052), (.14, .050, .066, .056), (.32, .048, .082, .060), (.55, .046, .066, .052), (.8, .042, .044, .042), (1, .044, .044, .042)))
+        shell(L, 'Shell', a, k, (.07, .43), fw + sd * .45, ((0, .096, .45), (.22, .103, .9), (.75, .100, 1), (1, .094, .82)), 150, .013); shell(L, 'Shell', a, k, (.46, .82), fw + sd * .25, ((0, .092, .82), (.25, .091, 1), (.75, .078, .85), (1, .070, .35)), 150, .012); [box(L, 'Metal', a.lerp(k, .445) + V((.086 * math.cos(g), .086 * math.sin(g), 0)), (.008, .016, .008), rot=(0, 0, math.degrees(g)), bevel=.002) for g in (s * -.35, s * .25, s * .85)]; shell(L, 'Dark', a, k, (.20, .74), sd - fw * .5, ((0, .090, .6), (.15, .096, 1), (.85, .078, 1), (1, .070, .6)), 95, .010)
+        for q in (.24, .66): tube(L, 'Dark', a.lerp(k, q), a.lerp(k, q + .05), .0955 - q * .032, .0940 - q * .032, 20, .002); box(L, 'Metal', a.lerp(k, q + .025) + sd * (.099 - q * .032), (.030, .010, .026), bevel=.003)
+        ball(L, 'Dark', k, .056); shell(S, 'Armor', k + V((.004, 0, .070)), k + V((.002, 0, -.075)), (0, 1), fw, ((0, .056, .25), (.22, .063, .72), (.5, .066, 1), (.78, .063, .72), (1, .057, .25)), 105, .012); box(S, 'Dark', k + V((.0785, 0, .002)), (.006, .034, .050), bevel=.002); tube(S, 'Metal', k + sd * .050, k + sd * .068, .024, .020, 14, .003)
+        shell(S, 'Shell', k, f, (.20, .66), fw, ((0, .054, .4), (.16, .062, .85), (.6, .060, 1), (1, .054, .8)), 180, .012); shell(S, 'Shell', k, f, (.69, .93), fw, ((0, .054, .9), (.5, .054, 1), (1, .061, .75)), 215, .010); box(S, 'Metal', k.lerp(f, .44) + V((.0745, 0, 0)), (.006, .010, .120), rot=(0, 4, 0), bevel=.002); shell(S, 'Dark', k, f, (.16, .56), -fw, ((0, .072, .6), (.3, .092, 1), (.7, .086, .9), (1, .064, .5)), 110, .009)
+        hose(S, 'Dark', (k + V((-.050, .030 * s, .01)), k.lerp(f, .3) + V((-.040, .064 * s, 0)), k.lerp(f, .7) + V((-.030, .050 * s, 0)), f + V((-.045, .030 * s, .02))), .0065)
+        limb(K, 'Dark', f + V((-.012, 0, .075)), f + V((-.012, 0, -.055)), ((0, .046, .046, .044), (.35, .050, .050, .047), (.7, .056, .054, .050), (1, .060, .058, .052)), 14)
+        box(K, 'Dark', f + V((.062, 0, -.050)), (.180, .096, .062), top=(.62, .74), shift=(-.030, 0), bevel=.018); box(K, 'Shell', f + V((.118, 0, -.034)), (.080, .090, .040), rot=(0, 16, 0), top=(.55, .74), shift=(-.012, 0), bevel=.014); box(K, 'Shell', f + V((-.056, 0, -.036)), (.034, .076, .060), rot=(0, -8, 0), top=(.8, .8), bevel=.010)
+        box(K, 'Metal', f + V((.045, 0, -.084)), (.245, .102, .012), bevel=.004); [box(K, 'Dark', f + V((-.050 + .048 * i, 0, -.0905)), (.022, .100, .008), bevel=0) for i in range(5)]; [box(K, 'Fabric', f + V((.040 + .012 * i, 0, .010 - .014 * i)), (.010, .070 + .004 * i, .008), rot=(0, 40, 0), bevel=.002) for i in range(3)]
     # rifle
     g = V((.25, -.10, 1.08)); B = 'gun'
     box(B, 'Dark', g + V((.02, 0, .01)), (.34, .042, .075), top=(.92, .8)); box(B, 'Armor', g + V((.13, 0, .012)), (.22, .050, .052), top=(1, .7)); box(B, 'Dark', g + V((-.21, 0, -.005)), (.14, .036, .085), top=(1, .8), shift=(.02, 0)); box(B, 'Dark', g + V((-.02, 0, -.065)), (.042, .034, .085), rot=(0, 16, 0)); box(B, 'Armor', g + V((.085, 0, -.075)), (.052, .032, .115), rot=(0, -14, 0))
@@ -117,9 +151,9 @@ def vanguard():
         a, e, w, k, f = V(J[A]), V(J[F]), V(J[H]), V(J[S]), V(J[K]); out = V((-.02, q, 0)).normalized(); fw = V((1, 0, 0))
         box(A, 'Shell', a + V((-.005, .062 * q, .050)), (.215, .130, .125), rot=(-16 * q, 0, 0), top=(.80, .66), shift=(0, -.018 * q), bevel=.018); box(A, 'Armor', a + V((-.005, .108 * q, -.012)), (.190, .045, .150), rot=(-10 * q, 0, 0), top=(.94, 1), bevel=.012); box(A, 'Dark', a + V((-.005, .098 * q, -.098)), (.150, .040, .035), rot=(-10 * q, 0, 0), bevel=.006)
         mark(A, a + V((.020, .1345 * q, -.006)), .050, (0, 10 * q if q > 0 else -10 * q, 90 * q), 'frame' if q < 0 else 'plus'); box(A, 'Trim', a + V((-.005, .1375 * q, -.066)), (.140, .004, .012), rot=(-10 * q, 0, 0), bevel=0)
-        plate(F, 'Shell', e, w, (.10, .88), .044, .100, out * .046, top=(.86, .8)); plate(F, 'Trim', e, w, (.20, .34), .010, .060, out * .070, bevel=.002)
-        box(S, 'Shell', k + V((.066, 0, .006)), (.055, .112, .130), rot=(0, -6, 0), top=(.7, .78), bevel=.014); box(S, 'Trim', k + V((.0945, 0, .010)), (.005, .060, .014), rot=(0, -10, 0), bevel=0); plate(S, 'Armor', k, f, (.22, .96), .046, .118, fw * .058, top=(.9, 1.16)); mark(S, k + V((.0835, .026 * q, -.205)), .034, (0, 4, 0), 'plus')
-        plate(L, 'Armor', V(J[L]), k, (.16, .66), .034, .110, fw * .082 + V((0, q * .03, 0)), top=(.9, 1.1))
+        shell(F, 'Shell', e, w, (.04, .56), out, ((0, .062, .5), (.2, .072, .95), (1, .067, .9)), 160, .014); shell(F, 'Trim', e, w, (.20, .27), out, ((0, .0865, 1), (1, .0855, 1)), 80, .003, bevel=0)
+        box(S, 'Shell', k + V((.066, 0, .006)), (.055, .112, .130), rot=(0, -6, 0), top=(.7, .78), bevel=.014); box(S, 'Trim', k + V((.0945, 0, .010)), (.005, .060, .014), rot=(0, -10, 0), bevel=0); shell(S, 'Armor', k, f, (.24, .94), fw, ((0, .080, .55), (.12, .086, .95), (.6, .080, 1), (.9, .076, 1), (1, .080, .8)), 150, .016); mark(S, k + V((.0975, .0, -.180)), .030, (0, 4, 0), 'plus')
+        shell(L, 'Armor', V(J[L]), k, (.14, .62), fw + V((0, q * .5, 0)), ((0, .112, .5), (.15, .119, .95), (.8, .106, 1), (1, .098, .6)), 120, .014)
     return join('Vanguard')
 
 def rusher():
@@ -143,7 +177,7 @@ def rusher():
             for i in range(3): tube(A, 'Trim' if i == 1 else 'Metal', a + d * (.085 + .030 * i), a + d * (.097 + .030 * i), .0545 - .002 * i, .0535 - .002 * i, 20, .002)
         plate(F, 'Armor', e, w, (-.30, .50), .014, .054, out * .062 + V((0, 0, .008)), top=(.6, .4), bevel=.004); tube(F, 'Trim', e + g * .17, e + g * .185, .047, .046, 18, .002); tube(F, 'Dark', e + g * .195, e + g * .225, .049, .046, 18, .003)
         for i in range(2): box('hips', 'Dark' if i else 'Trim', (.055 - .085 * i, .158 * q, .905), (.062, .040, .072), rot=(0, 0, -8 * q), top=(.92, .9), bevel=.008)
-        plate(L, 'Trim', V(J[L]), k, (.34, .40), .010, .105, V((.078, q * .018, 0)), bevel=.001); mark(L, V(J[L]).lerp(k, .56) + V((.0905, .010 * q, 0)), .046, (0, -4, 14 * q), 'frame')
+        shell(L, 'Trim', V(J[L]), k, (.36, .41), V((1, .35 * q, 0)), ((0, .112, 1), (1, .110, 1)), 120, .003, bevel=0); mark(L, V(J[L]).lerp(k, .56) + V((.1085, .034 * q, 0)), .040, (0, -4, 18 * q), 'frame')
         box(S, 'Armor', k + V((.060, 0, .012)), (.036, .080, .110), rot=(0, -8, 0), top=(.6, .6), bevel=.010)
         rows = [((-.072 - .040 * math.sin(t * math.pi)), k.z - .06 + (f.z + .02 - k.z) * t) for t in [i / 6 for i in range(7)]]
         for (x0, z0), (x1, z1) in zip(rows, rows[1:]): tube(S, 'Armor', (x0, f.y, z0), (x1, f.y, z1), .011, .011, 8)
@@ -168,7 +202,7 @@ def marksman():
         else:
             plate(L, 'Dark', V(J[L]), k, (.30, .62), .020, .130, V((.012, q * .086, 0)), bevel=.006)
             for i in range(3): plate(L, 'Trim' if i == 0 else 'Metal', V(J[L]), k, (.33, .60), .026, .026, V((-.030 + .042 * i, q * .104, 0)), bevel=.004)
-        plate(S, 'Trim', k, f, (.40, .46), .008, .100, V((.071, 0, 0)), bevel=.001); box(S, 'Shell', k + V((.058, 0, .006)), (.040, .086, .100), rot=(0, -6, 0), top=(.7, .7), bevel=.012)
+        shell(S, 'Trim', k, f, (.40, .45), V((1, 0, 0)), ((0, .077, 1), (1, .077, 1)), 130, .003, bevel=0); box(S, 'Shell', k + V((.058, 0, .006)), (.040, .086, .100), rot=(0, -6, 0), top=(.7, .7), bevel=.012)
     return join('Marksman')
 
 def sheet(rows, thick, mat, weights):

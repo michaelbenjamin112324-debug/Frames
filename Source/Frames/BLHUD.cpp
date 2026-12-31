@@ -198,7 +198,7 @@ void ABLHUD::DrawGear(const ABLCharacter& Player)
 		FString Key;
 		if (Progress)
 		{
-			for (const FBLControl& Control : UBLProgress::Controls()) { if (FCString::Strcmp(Control.Name, Slot == 0 ? TEXT("Gear1") : TEXT("Gear2")) == 0) { Key = Progress->GetKey(Control, 0).GetDisplayName(false).ToString().Replace(TEXT("Thumb Mouse Button 2"), TEXT("Mouse 5")).Replace(TEXT("Thumb Mouse Button"), TEXT("Mouse 4")).Replace(TEXT("Middle Mouse Button"), TEXT("Mouse 3")); } }
+			for (const FBLControl& Control : UBLProgress::Controls()) { if (FCString::Strcmp(Control.Name, Slot == 0 ? TEXT("Gear1") : TEXT("Gear2")) == 0) { Key = Progress->GetKey(Control, 0).GetDisplayName(false).ToString().Replace(TEXT("Thumb Mouse Button 2"), TEXT("M5")).Replace(TEXT("Thumb Mouse Button"), TEXT("M4")).Replace(TEXT("Middle Mouse Button"), TEXT("M3")); } }
 		}
 		Scrawl(FString::Printf(TEXT("%s  %d"), *Key, Item.Left), X + Size * 0.5f, Row + Size + 16.f * S, 27.f, HudWhite, EFace::Terminal, EAlign::Center);
 		X -= Size + 20.f * S;
