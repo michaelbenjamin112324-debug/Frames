@@ -594,6 +594,38 @@ p.box((0, -9, -59), (226, 20, 5), 'Surface', 1.5)
 p = Piece('SM_AK_RainCurtain')  # three open cylinders around the camera, the material makes them rain
 for r, h in ((170, 500), (420, 1000), (950, 2000)): p.sheet(lambda u, v: (r * math.cos(u * 6.283), r * math.sin(u * 6.283), h * (v - .5)), 32, 1, 'Rain', uv=lambda u, v: (u * r * 6.283 / 100, v * h / 100))
 
+# ------------------------------------------------------------------ the city: towers, billboards, a rail and what flies between them. No collision, seen from far away
+def mega(name, boxes, fins, strips, crown):
+    """boxes: (x, y, z, w, d, h). fins: ribs up the front and back. strips: vertical lines of light (x, y, z0, z1)."""
+    p = Piece(name)
+    for x, y, z, w, d, h in boxes:
+        p.box((x, y, z + h / 2), (w, d, h), 'Facade', 0); p.box((x, y, z + h + 20), (w + 90, d + 90, 60), 'Trim', 0)
+        for k in range(1, int(h // 1900) + 1): p.box((x, y, z + k * 1900), (w + 70, d + 70, 110), 'Trim', 0)
+    for x, y, z, w, d, h in fins: p.box((x, y, z + h / 2), (w, d, h), 'Trim', 0)
+    for x, y, a, b in strips: p.box((x, y, (a + b) / 2), (26, 26, b - a), 'Glow', 0)
+    for x, y, z, h in crown: p.tube((x, y, z), (x, y, z + h), 16, 'Trim', 6, 5); p.box((x, y, z + h), (30, 30, 40), 'Glow', 0)
+mega('SM_AK_Mega_A', [(0, 0, 0, 1800, 1500, 7200), (0, 0, 7260, 1300, 1100, 2300), (-1150, 0, 0, 500, 1100, 4600)], [(s * (300 + 260 * k), t * 770, 0, 70, 90, 7100 - 500 * k) for s in (-1, 1) for k in range(3) for t in (-1, 1)], [(s * 915, t * 765, 600, 7000) for s in (-1, 1) for t in (-1, 1)], [(-300, 0, 9600, 1500), (280, 200, 9600, 900)])
+mega('SM_AK_Mega_B', [(-620, 0, 0, 900, 1300, 8800), (620, 0, 0, 900, 1300, 7400), (0, 0, 4200, 700, 700, 620)], [(x, t * 670, 0, 60, 80, 7300) for x in (-900, -340, 340, 900) for t in (-1, 1)], [(x, t * 665, 900, 7200) for x in (-160, 160) for t in (-1, 1)] + [(-1080, 0, 900, 8700)], [(-620, 0, 8870, 2100), (620, 0, 7470, 700)])
+mega('SM_AK_Mega_C', [(0, 0, 0, 2600, 1500, 3400), (-300, 0, 3460, 1700, 1300, 3000), (-300, 0, 6520, 1000, 1000, 1700)], [(-1250 + 250 * k, t * 770, 0, 50, 90, 3300) for k in range(11) for t in (-1, 1)], [(-1160, t * 665, 3500, 6400) for t in (-1, 1)] + [(560, t * 665, 3500, 6400) for t in (-1, 1)], [(-300, 0, 8280, 1800)])
+for name, w, h in (('SM_AK_Billboard_2000x1000', 2000, 1000), ('SM_AK_Billboard_1000x2000', 1000, 2000)):
+    p = Piece(name); p.quad(((-w / 2, -30, 0), (w / 2, -30, 0), (w / 2, -30, h), (-w / 2, -30, h)), 'Sign'); p.box((0, 0, h / 2), (w + 60, 50, h + 60), 'Trim', 0)
+    for x in (-w / 2 + 100, w / 2 - 100): p.box((x, 90, h / 2), (50, 180, h * .9), 'Trim', 0)
+    p.box((0, -34, -34), (w + 60, 14, 12), 'Glow', 0)
+p = Piece('SM_AK_Rail_1600')
+p.prism([(-70, 0), (70, 0), (95, 60), (95, 150), (-95, 150), (-95, 60)], 'x', -800, 800, 'Surface'); p.box((0, 0, 168), (1600, 60, 36), 'Trim', 0)
+for y in (-98, 98): p.box((0, y, 105), (1600, 6, 10), 'Glow', 0)
+for x in range(-700, 701, 200): p.box((x, 0, 60), (24, 204, 130), 'Trim', 0)
+p = Piece('SM_AK_RailPylon'); p.prism([(-150, 0), (150, 0), (70, 2400), (-70, 2400)], 'x', -70, 70, 'Surface'); p.box((0, 0, 2430), (180, 460, 90), 'Surface', 0); p.box((74, 0, 1500), (8, 14, 1500), 'Glow', 0)
+p = Piece('SM_AK_Train_1800')
+p.prism([(-100, 40), (100, 40), (120, 130), (95, 280), (60, 300), (-60, 300), (-95, 280), (-120, 130)], 'x', -900, 900, 'Surface'); p.box((0, 0, 20), (1700, 120, 50), 'Trim', 0)
+for y in (-112, 112): p.box((0, y, 205), (1660, 14, 62), 'Glow', 0); p.box((0, y * 1.06, 120), (1700, 8, 22), 'Accent', 0)
+for x in (-903, 903): p.box((x, 0, 200), (8, 130, 50), 'Glow', 0)
+p = Piece('SM_AK_Flyer')
+p.prism([(-260, 30), (-200, 0), (170, 0), (260, 34), (150, 62), (60, 108), (-120, 112), (-230, 74)], 'y', -92, 92, 'Surface'); p.prism([(130, 64), (62, 100), (-110, 104), (-190, 74)], 'y', -96, 96, 'Rubber')
+for x in (-170, 150):
+    for y in (-108, 108): p.tube((x, y, 14), (x, y, 40), 44, 'Trim', 14); p.tube((x, y, 8), (x, y, 14), 34, 'Glow', 14)
+p.box((255, 0, 38), (10, 150, 8), 'Accent', 0); p.box((-256, 0, 44), (10, 160, 10), 'Accent', 0)
+
 # ------------------------------------------------------------------ export
 def write(p):
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -614,6 +646,8 @@ def write(p):
     d = [[min(v.co[k] for v in p.bm.verts) for k in range(3)], [max(v.co[k] for v in p.bm.verts) for k in range(3)]]
     return dict(slots=p.slots, tris=sum(len(f.verts) - 2 for f in p.bm.faces), min=[round(x, 1) for x in d[0]], max=[round(x, 1) for x in d[1]], hulls=len(p.hulls))
 
+if '--only' in sys.argv: PIECES = {n: p for n, p in PIECES.items() if any(o in n for o in sys.argv[sys.argv.index('--only') + 1].split(','))}
 info = {n: write(p) for n, p in PIECES.items()}
+if '--only' in sys.argv: info = json.load(open(os.path.join(OUT, 'kit.json'))) | info
 json.dump(info, open(os.path.join(OUT, 'kit.json'), 'w'), indent=1)
 print('KIT', len(info), 'pieces', sum(i['tris'] for i in info.values()), 'triangles')

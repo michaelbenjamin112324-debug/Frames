@@ -1,7 +1,7 @@
 # The slum maps
 
 In the game: Main menu > Map. In the editor: open a map in `/Game/ArenaKit/Maps` and press Play. `bl.Side 1` in the console before Play starts you on the east side.
-All four use the same rules, bots, weapons, weather and street hazards. Layouts, names and signs are original: the
+All six use the same rules, bots, weapons, weather and street hazards. Layouts, names and signs are original: the
 games below were studied for what players like about their maps, and nothing was copied from them.
 
 | Map | Size | In one line | Learned from |
@@ -10,6 +10,8 @@ games below were studied for what players like about their maps, and nothing was
 | `L_LowTide` | 64 x 40 m | Night market beside a flooded road. Small and fast | Black Ops 3: Combine, Fringe, Evac, Hunted |
 | `L_LastRites` | 72 x 48 m | Street church round an altar of dead televisions | Destiny 2: Endless Vale, Burnout, Altar of Flame, Javelin-4 |
 | `L_HighRent` | 80 x 48 m | Four tenements tied together by skybridges | The Finals: Skyway Stadium, Monaco, Seoul, Kyoto |
+| `L_DryDock` | 72 x 48 m | A ship broken in two. Edges to hang from everywhere | Made for the ledge moves |
+| `L_LastTrain` | 64 x 40 m | Two stranded trains and open track. Built for speed | Made for wall runs and the frame grapple |
 
 ## What was taken from each game
 
@@ -44,6 +46,11 @@ Seconds at sprint speed, mean of six starts per side. Both halves are the same, 
 - **High Rent**: roofs see far but have two open edges. One bridge per side is broken: a 4 m jump.
 - **Water**: `MI_AK_Asphalt_Flood` is Low Tide's road. `PuddleLevel` higher = more water.
 - Bots walk the ground floor only. Two enemy marksmen per map stand on high posts; nobody else will follow you up.
+
+## The city
+
+`city()` in `street.py` puts towers, billboards, a rail and traffic round every map that uses `shell()` (all but Dead Air). It has no
+collision and no lamps: its light is painted on. The signs are drawn by `make_city_signs.py`, the pieces are at the end of `make_kit.py`.
 
 ## Changing a map
 

@@ -9,7 +9,7 @@ from street import *
 begin('L_LastTrain', 107)
 shell(3200, 2000, lambda x, y: 'Asphalt_Wet' if abs(y) < 800 else 'Pavers_Dark',
       ['Plaster_Purple_Filthy', 'Plaster_Slate_Filthy', 'Concrete', 'Plaster_Blue_Filthy', 'Concrete_Dark'], ['Wall_Graf_Run', 'Wall_Graf_Niko', 'Concrete_Graf_Static', 'Concrete_Graf_Khz', 'Wall_Graf_Still'],
-      ((-1300, -1, 'Neo_Hotel', MAGENTA), (1500, -1, 'Neo_Clinic', CYAN), (-1700, 1, 'Neo_Pawn', LIME), (1300, 1, 'Neo_Noodle', SODIUM)))
+      ((-1300, -1, 'Neo_Halo', MAGENTA), (1500, -1, 'Neo_Sleep', CYAN), (-1700, 1, 'Neo_Kite', SODIUM), (1300, 1, 'Neo_Noodle', SODIUM)))
 
 def half(S):  # written for the west side, x below zero
     own = 'Metal_' + S.c
@@ -58,7 +58,7 @@ both('mirror', half)
 K('Container_600x240x260', 0, -640, 0, 0, 'Layout/Trains', Surface='Metal_Purple'); K('Sign_400x200', 0, -500, 270, 0, 'Dressing/Signs', Sign='Neo_Fine', solid=False); light(0, -380, 380, (1, .2, .45), 18, 1200)
 K('CRTStack_200x100x230', 0, 0, 0, 90, 'Layout/Track bed', Surface='Shell_Purple', Glow='Screen_Hello'); K('CRTStack_200x100x230', 0, 0, 230, 90, 'Layout/Track bed', Surface='Shell_Ink', Glow='Screen_Static'); K('Case_100x100x100', 0, 170, 0, 0, 'Layout/Track bed', Surface='Shell_Orange')
 K('CRTStack_200x100x230', 0, 1500, 0, 90, 'Layout/Arcade', Glow='Screen_Bars'); K('CRTStack_200x100x230', 0, -1780, 200, 90, 'Layout/Platform', Glow='Screen_Terminal')
-K('Sign_800x400_Legs', 0, 1000, 0, 180, 'Layout/Arcade', Sign='Neo_Live'); light(0, 860, 380, SODIUM, 22, 1400); K('Laundry_400', 0, 250, 620, 0, 'Dressing/Cables')
+K('Sign_800x400_Legs', 0, 1000, 0, 180, 'Layout/Arcade', Sign='Neo_Orbit'); light(0, 860, 380, SODIUM, 22, 1400); K('Laundry_400', 0, 250, 620, 0, 'Dressing/Cables')
 f = 'Stories'
 K('Shrine_160', 0, 1978, 0, 180, f); K('Candles', 80, 1900, 0, 20, f, solid=False); K('Bear_30', -90, 1920, 0, 190, f); light(0, 1870, 90, (1, .5, .18), 4, 520, 'Light/Candles'); D('Poster_Missing', 0, 1978, 260, 120, 180, '-y', f)
 D('Mark_Drag', 420, 60, 1, 700, 200, 'up', f, roll=4); D('Mark_Chalk', -350, 420, 1, 190, 190, 'up', f, roll=50)

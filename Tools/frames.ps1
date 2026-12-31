@@ -1,5 +1,7 @@
 # One door to every step of the map workflow. See WORKFLOW.md.
 #   Tools\frames compile            build the C++ code
+#   Tools\frames look               import new models and sounds from ArtSource
+#   Tools\frames kit                bring new kit pieces and signs into Unreal
 #   Tools\frames new   MyMap        start a new map script from Low Tide
 #   Tools\frames build MyMap        build the map from its script (the old map file is kept in Saved\MapBackups)
 #   Tools\frames check MyMap        measure routes, spawns and sight lines
@@ -8,7 +10,7 @@
 #   Tools\frames tour               every map on the Maps page in one session
 #   Tools\frames open  MyMap        play it yourself
 # Unreal is looked for in the usual places. Set UE_ROOT to its folder if it is somewhere else.
-param([Parameter(Mandatory)][ValidateSet('compile','new','build','check','play','tour','open')][string]$Do, [string]$Map, [switch]$East, [int]$Seconds = 35, [int]$Graphics = -1, [string]$Try = "", [int]$Width = 1920)
+param([Parameter(Mandatory)][ValidateSet('compile','look','kit','new','build','check','play','tour','open')][string]$Do, [string]$Map, [switch]$East, [int]$Seconds = 35, [int]$Graphics = -1, [string]$Try = "", [int]$Width = 1920)
 $Game = Split-Path $PSScriptRoot; $Project = "$Game\Frames.uproject"; $Kit = "$Game\ArtSource\ArenaKit"; $Logs = "$Game\Saved\Workflow"
 New-Item -ItemType Directory -Force $Logs | Out-Null
 function Stop-Here($Text) { Write-Host $Text -ForegroundColor Red; exit 1 }
@@ -80,6 +82,8 @@ switch ($Do) {
         if (Test-Path $File) { New-Item -ItemType Directory -Force "$Game\Saved\MapBackups" | Out-Null; $copy = "$Game\Saved\MapBackups\$Level $(Get-Date -Format 'yyyy-MM-dd HH-mm-ss').umap"; Copy-Item $File $copy; "The map as it was: $copy" }
         Invoke-InUnreal $Script 300
     }
+    'look' { $Level = 'all'; Invoke-InUnreal "$PSScriptRoot\build_look.py" 900 }
+    'kit' { $Level = 'all'; Invoke-InUnreal "$PSScriptRoot\add_kit.py" 1200 }
     'check' { Invoke-InUnreal "$PSScriptRoot\check_map.py" 300 }
     'play' {
         Invoke-WithoutSaving { Start-Match $Level "bl.Side=$([int]$East.IsPresent),bl.Graphics=$Graphics,bl.Try=$Try" '' 240 }

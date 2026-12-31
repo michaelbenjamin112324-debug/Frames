@@ -1,0 +1,33 @@
+# Frames
+
+A single player movement shooter in Unreal Engine 5.9, C++, by BuiltbyMikeB. Six maps in a cyberpunk slum, three frames
+(Vanguard, Rusher, Marksman; the code calls them classes), free loadouts, bots. Read README.md for the game and WORKFLOW.md for maps.
+
+## Work on it
+
+- `TEST ON THIS PC.bat` runs every step in `Tools/test_plan.txt` and writes `Saved/Workflow/report.txt`. Read the report, fix, run again.
+- One step: `Tools\frames compile | look | kit | build <Map> | check <Map> | play <Map> [-Graphics 0..2] [-Width 2560] [-Try "r.X=1"] | tour`.
+- Gun numbers: `Source/Frames/BLWeaponData.h`, then `g++ -std=c++20 Tests/balance_test.cpp -o balance && ./balance`.
+- Movement numbers: `Source/Frames/BLMovementComponent.h`. Models: `ArtSource/Blender/make_models.py`, then `ArtSource/split_models.py`.
+- Maps are scripts in `ArtSource/ArenaKit`. Building one wipes changes made by hand in the editor.
+
+## Rules of this project
+
+- Budget: 120 fps at 1080p on an RTX 3060 with Graphics on "120 fps". Measure with `Tools\frames play`, never guess. A change that costs more than 0.3 ms needs a reason.
+- No real lights for the far city: paint its light on. Draw calls and shadowed lights come first when it gets slow.
+- Everything in the game is original or openly licensed. Other games may inspire; no copied characters, logos, names, music or files.
+- Mike works alone and wants things done: go ahead without asking file by file. Ask before deleting his work, publishing, or spending money.
+- Large files (`.uasset`, `.umap`, `.png`, `.fbx`, `.glb`, `.wav`) go through Git LFS.
+- Where the studio's documents say otherwise, this file wins.
+
+## The studio
+
+`.claude/` holds Claude Code Game Studios (MIT, github.com/Donchitos/Claude-Code-Game-Studios): agents, skills and checks, set up in
+`project.yaml`. Useful here: `/perf-profile`, `/code-review`, `/playtest-report`, `/balance-check`, `/bug-triage`, and the agents
+unreal-specialist, performance-analyst, technical-artist and level-designer. Unreal's newer changes: `Docs/engine-reference/unreal`.
+
+## How code is written
+
+From Ponytail (MIT, github.com/DietrichGebert/ponytail), always on; the full text is the skill `ponytail`:
+understand the whole problem first, then take the smallest change that solves all of it. Reuse what is here, then the engine, then new
+code. No options nobody asked for. Fix causes, not callers. New logic leaves one small test. Say what was skipped or not checked.

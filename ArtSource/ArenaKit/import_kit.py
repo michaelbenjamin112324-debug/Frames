@@ -17,7 +17,7 @@ def task(path, dest, name, options=None):
     return t
 
 def group(n):
-    for key, folder in (('StreetLamp', 'Props'), ('Barricade', 'Cover'), ('ShackRow', 'Cover'), ('CarWreck', 'Cover'), ('Skyline', 'Backdrop'), ('Shrub', 'Foliage'), ('Grass', 'Foliage'), ('Tree', 'Foliage'), ('Ivy', 'Foliage'), ('Sign', 'Signage'), ('Screen', 'Signage'), ('Banner', 'Signage'),
+    for key, folder in (('StreetLamp', 'Props'), ('Barricade', 'Cover'), ('ShackRow', 'Cover'), ('CarWreck', 'Cover'), ('Skyline', 'Backdrop'), ('Mega', 'Backdrop'), ('Billboard', 'Backdrop'), ('Rail_1600', 'Backdrop'), ('RailPylon', 'Backdrop'), ('Train_1800', 'Backdrop'), ('Flyer', 'Backdrop'), ('Shrub', 'Foliage'), ('Grass', 'Foliage'), ('Tree', 'Foliage'), ('Ivy', 'Foliage'), ('Sign', 'Signage'), ('Screen', 'Signage'), ('Banner', 'Signage'),
                         ('Floor_', 'Floors'), ('Catwalk', 'Floors'), ('Block', 'Floors'), ('Ramp', 'Ramps'), ('Stairs', 'Ramps'), ('CoverWall', 'Cover'), ('Barrier', 'Cover'), ('Case', 'Cover'), ('Container', 'Cover'), ('Inflatable', 'Cover'), ('Planter', 'Cover'), ('CRT', 'Cover'), ('Server', 'Cover'),
                         ('Wall', 'Walls'), ('Pillar', 'Walls'), ('Parapet', 'Walls'), ('Railing', 'Walls'), ('BoardLegs', 'Walls')):
         if key in n: return folder

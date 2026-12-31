@@ -26,3 +26,11 @@ ArtSource/ArenaKit/Screenshots/
 .env
 *.pem
 *.key
+
+# Claude Code's own notes
+.claude/settings.local.json
+.claude/agent-memory/
+.claude/worktrees/
+production/session-state/
+production/session-logs/
+project.local.yaml

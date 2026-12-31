@@ -9,7 +9,7 @@ from street import *
 begin('L_DryDock', 83)
 shell(3600, 2400, lambda x, y: 'Asphalt_Wet' if abs(y) < 1200 else 'Concrete_Dark',
       ['Concrete', 'Plaster_Slate_Filthy', 'Plaster_Blue_Filthy', 'Plaster_Bone_Filthy', 'Concrete_Dark'], ['Wall_Graf_Water', 'Wall_Graf_Khz', 'Concrete_Graf_Tags', 'Concrete_Graf_NoSignal', 'Wall_Graf_Run'],
-      ((-1900, -1, 'Neo_Live', CYAN), (1700, -1, 'Neo_Fine', (1, .2, .45)), (-1700, 1, 'Neo_Fine', (1, .2, .45)), (1900, 1, 'Neo_Live', CYAN)))
+      ((-1900, -1, 'Neo_Halo', MAGENTA), (1700, -1, 'Neo_Fine', (1, .2, .45)), (-1700, 1, 'Neo_Kite', SODIUM), (1900, 1, 'Neo_Orbit', PURPLE)))
 
 def half(S):  # written for the west team; the north lane is an open quay on its side and a workshop on the far side
     hull, own = 'Metal_Rust' if S.west else 'Metal_Blue', 'Metal_' + S.c
@@ -39,7 +39,7 @@ def half(S):  # written for the west team; the north lane is an open quay on its
     S.K('CarWreck_440x190x140', -1950, 1000, 0, 70, f); S.K('Barricade_300x100x130', -2150, -820, 0, 90, f, Surface='Metal_Tin', Accent=own)
     S.K('Barrier_200x110', -230, 780, 0, 90, f)
     # ---- boards between the slips and the quay: a wall run on either side of each
-    for x, m in ((-1900, 'Board_Chevron'), (-500, 'Neo_Live')): S.K('BoardLegs_800x100', x, -1240, 0, 0, 'Layout/Boards'); S.K('WallRun_800x400', x, -1240, 100, 0, 'Layout/Boards', Sign=m, Accent='Metal_Orange')
+    for x, m in ((-1900, 'Board_Chevron'), (-500, 'Neo_Orbit' if S.west else 'Neo_Kite')): S.K('BoardLegs_800x100', x, -1240, 0, 0, 'Layout/Boards'); S.K('WallRun_800x400', x, -1240, 100, 0, 'Layout/Boards', Sign=m, Accent='Metal_Orange')
     # ---- north lane, west half: the Quay, 2 m up, with a street below its edge
     f = 'Layout/Quay'
     S.K('Ramp_400x400x200', -2400, -2200, 0, 0, f)

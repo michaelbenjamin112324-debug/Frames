@@ -95,8 +95,8 @@ def _import_all(force):
 
 
 # What changed since an older build, so it is made again once. The number is kept in Saved/frames_look.txt.
-STAMP = 13
-CHANGED = ["Shot0", "Shot1", "Shot2", "Shot3", "Shot4", "Shot5", "Shot6", "ShotQuiet", "Hit", "HitHead", "Kill", "Wall"]
+STAMP = 14
+CHANGED = ("SM_Body_", "SM_Vanguard_", "SM_Rusher_", "SM_Marksman_")  # every name that begins like this
 
 
 def _stamp_file():
@@ -111,7 +111,7 @@ def _drop_outdated():
         old = 0
     if old >= STAMP:
         return
-    for name in ["S_" + item for item in CHANGED] + ["M_Surface", "M_Paint", "M_Emblem", "M_EmblemUI"]:
+    for name in [item[0] for item in _wanted() if item[0].startswith(CHANGED)]:
         path = "{}/{}".format(LOOK, name)
         if EAL.does_asset_exist(path):
             EAL.delete_asset(path)

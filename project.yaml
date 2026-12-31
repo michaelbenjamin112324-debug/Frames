@@ -1,0 +1,19 @@
+# Settings of Claude Code Game Studios for Frames. The schema is in .claude/docs/effects-map.md
+schema_version: 1
+framework:
+  version: 1.3.0
+engine:
+  name: Unreal
+  version: "5.9"
+  language: C++
+platform:
+  targets: [pc]
+performance:
+  target_framerate: 120
+  frame_budget_ms: 8.3
+  enforce: warn
+updates:
+  check: false
+modes:
+  rigor: minimal
+  automation: autonomous

@@ -9,7 +9,7 @@ Making maps, testing them and putting the project on GitHub: [WORKFLOW.md](WORKF
 2. Double-click BUILD AND OPEN.bat. It compiles the code, then opens the project. It needs Visual Studio 2022 with the
    workload "Game development with C++". It is set up for Unreal 5.9 and falls back to 5.8.
 3. In the editor, wait until the Output Log says "Frames look: ready". Do not press Play before that.
-4. Press Play in the editor. The main menu must say "Build 13" at the bottom. Then press Play and pick a class.
+4. Press Play in the editor. The main menu must say "Build 14" at the bottom. Then press Play and pick a frame.
 
 If the build fails, the window stays open and the first errors are in build_errors.txt next to the .bat file.
 After changing any C++ file, close Unreal and run the .bat file again.
@@ -22,6 +22,7 @@ After changing any C++ file, close Unreal and run the .bat file again.
 | Jump, double jump, wall jump | Space | A |
 | Slide / crouch | Ctrl or C | B |
 | Grapple (hold) | Q | Left shoulder |
+| Look over a ledge | hold W and Space at a wall you cannot see over | hold forward and A |
 | Fire / aim / reload | Left mouse / right mouse / R | RT / LT / X |
 | Switch weapon | 1, 2 or mouse wheel | Y |
 | Equipment 1 / 2 | G / F, or the side mouse buttons | RB / right stick click |
@@ -39,6 +40,14 @@ Slide hops: slide, tap Space, land with the slide key still held, tap Space agai
 
 Air strafing: in the air, let go of W, hold A or D and turn the view the same way. The arc picks up speed. A fresh
 direction right after a jump bends the flight.
+
+Ledge peek: hold W and Space at a wall of 1.6 m or more. You hang at the edge with your gun over it. A and D go along
+the edge, letting go of Space climbs over, letting go of W or pressing slide drops.
+
+Ledge launch: tap Space while you climb over, or just after, with W held. You fly off the top at 49 km/h or more.
+
+Frame grapple: stand still and grapple the ground up to 14 m away, or do it after a double jump. The rope snaps you
+forward. Jump as you touch down to keep the speed.
 
 Equipment: throwing knives kill in one hit and can be picked up again. Hold the grenade key to cook it, let go to throw.
 A claymore goes off when an enemy walks in front of it.
@@ -92,25 +101,33 @@ All these numbers, and the field of view, are at the top of BLCharacter.cpp.
 | BLScenery | Sky dome, ship, cranes, spire, wall fittings, loose canisters and cases |
 | BLSounds | Sound effects and the layered music. Volumes are at the top of the .cpp |
 
-## Classes and balance
-Play opens the class screen. One class per match, chosen there, with every attachment for both of its guns on show.
+## Frames and balance
+Play opens the frame screen. A frame is how you look and what you start with. Any frame carries any two guns, any
+attachments that fit, one trait and two pieces of equipment. The code calls frames classes.
 
-| Class | Weapon 1 | Weapon 2 |
+| Frame | Starts with | Trait |
 |---|---|---|
-| Vanguard | Assault rifle | Mini shotgun |
-| Rusher | SMG | Sniper rifle |
-| Marksman | DMR or sniper rifle | Compact SMG or heavy pistol |
+| Vanguard | Assault rifle, mini shotgun | Second wind: a gun kill makes the next reload 40% faster |
+| Rusher | SMG, sniper rifle | Runner: a gun kill gives 10% more speed for 5 seconds |
+| Marksman | DMR, compact SMG | Steady hand: each headshot in a row kicks less |
+
+The other traits: Slide loader, Clean shot, Quick hands. All work with every gun.
 
 | File | What it does |
 |---|---|
 | BLWeaponData.h | Every gun and attachment number |
-| BLLoadouts | Saves the classes |
-| BLClassMenu | The class screen |
+| BLLoadouts | Saves the frames |
+| BLClassMenu | The frame screen |
 | Tests/balance_test.cpp | Checks kill times for all 1440 builds |
 
 The rules: attachments never change damage or fire rate, each has a downside, and every gun has a range where it is
 fastest. After changing a number, run the test:
 `g++ -std=c++20 Tests/balance_test.cpp -o balance && ./balance`
+
+## Frame rate
+Settings > Graphics has three levels: 120 fps, Balanced and Best. The first two change the resolution by themselves to
+stay inside the frame time (not inside the editor). The settings are in ABLPlayerController::ApplyGraphics.
+`TEST ON THIS PC.bat` measures them on your card and writes Saved/Workflow/report.txt.
 
 ## Graphics
 | What | Where |
@@ -139,6 +156,11 @@ Gun and scope models: Sci-Fi Modular Gun Pack by Quaternius (quaternius.com), CC
 HUD fonts: Barlow, SIL Open Font License, in Content/Fonts/OFL.txt. Keep that file with the game.
 
 Soldiers, hands, scenery, sounds and music were made for this project.
+
+The city's signs use Noto Sans CJK (SIL Open Font License) as pictures only.
+
+Claude Code Game Studios by Donchitos and Ponytail by Dietrich Gebert (both MIT) are in .claude, for working on the project.
+They are not part of the game.
 
 ## Not in yet
 Multiplayer, volume sliders, real textures on the soldiers.

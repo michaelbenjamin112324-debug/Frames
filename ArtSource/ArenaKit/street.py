@@ -1,5 +1,5 @@
 """What the slum maps share: placing kit pieces, the outer walls, the city behind them, night, rain and starts.
-Used by build_map_low_tide.py, build_map_last_rites.py and build_map_high_rent.py. X east, Y south, Z up, cm, grid 400.
+Used by every build_map_*.py. X east, Y south, Z up, cm, grid 400.
 Pieces that hang on a wall or have a front look towards +Y at yaw 0. Ramps climb towards +X at yaw 0."""
 import math, random
 import unreal
@@ -148,6 +148,7 @@ def shell(hx, hy, ground, pal, graf, signs):
     for i, (m, x, y, z, r) in enumerate((('A', 1500, -9500, -5200, 10), ('B', -4200, -11500, -4600, -14), ('C', 6200, -12500, -7000, 24), ('B', 11500, -5200, -4300, 70), ('A', 13000, 1800, -4600, 40), ('C', 10500, 8200, -7200, 5), ('B', 3000, 11500, -4900, 8), ('A', -2600, 9800, -5600, -20), ('C', -8800, 9500, -7600, 33), ('A', -12500, 2800, -4700, 12), ('B', -11800, -3800, -4900, 80), ('C', -9500, -10500, -6600, 50), ('A', -700, -16000, -3600, 0), ('B', 8500, -17500, -3200, 30), ('C', 17500, -9000, -5000, 15), ('A', 7000, 16500, -4000, 45))):
         K('Skyline_' + m, x, y, z, r, 'Backdrop', solid=False, Facade='Facade' if i % 3 else 'Facade_Dark')
     g = spawn(unreal.StaticMeshActor, 0, 0, -3800, None, 'Backdrop', 'Street far below'); c = g.static_mesh_component; c.set_static_mesh(unreal.load_asset('/Engine/BasicShapes/Plane')); c.set_material(0, unreal.load_asset(MI['Rubber'])); g.set_actor_scale3d(V(900, 900, 1)); c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    city(hx, hy, hx + hy)
     # stops bodies, not bullets, sight, grapples or wall runs
     for x, y, z, sx, sy, sz in ((0, -hy - 60, 1500, hx / 50 + 4, 1.2, 22), (0, hy + 60, 1500, hx / 50 + 4, 1.2, 22), (-hx - 60, 0, 1500, 1.2, hy / 50 + 2, 22), (hx + 60, 0, 1500, 1.2, hy / 50 + 2, 22), (0, 0, 2650, hx / 50 + 4, hy / 50 + 2, 1)):
         a = spawn(unreal.StaticMeshActor, x, y, z, None, 'Gameplay/Fence', 'Fence'); c = a.static_mesh_component; c.set_static_mesh(unreal.load_asset('/Engine/BasicShapes/Cube')); a.set_actor_scale3d(V(sx, sy, sz)); a.set_actor_hidden_in_game(True); c.set_visibility(False); c.set_cast_shadow(False); c.set_collision_profile_name('InvisibleWallDynamic')
@@ -162,6 +163,24 @@ def shell(hx, hy, ground, pal, graf, signs):
             if rnd.random() < .5: D('Sten_Leak_Ink', xx + 100, s * (hy - 22), 230, 340, 340, '+y' if s < 0 else '-y')
             if rnd.random() < .45: D(rnd.choice(('Poster_Juno', 'Poster_Curfew', 'Poster_Eviction', 'Poster_Nullwave', 'Graf_Tags', 'Graf_Who')), xx - 160, s * (hy - 22), 195, 150, 225, '+y' if s < 0 else '-y')
     for i in range(14): D('Sten_Stain_Ink', rnd.uniform(-hx + 300, hx - 300), rnd.uniform(-hy + 200, hy - 200), 1, rnd.uniform(300, 700), rnd.uniform(300, 700), 'up', roll=rnd.uniform(0, 360), depth=12)
+
+def city(hx, hy, seed=9):
+    """The city beyond the houses: towers with billboards, a rail over the arena, traffic. Its light is painted on, so it costs no lamps."""
+    r = random.Random(seed); f = 'Backdrop/City'; far = lambda mesh, x, y, z, yaw, **k: K(mesh, x, y, z, yaw, f, solid=False, **k)
+    wide, tall = ['Neo_Orbit', 'Neo_Sleep', 'Neo_Kite', 'Neo_Halo', 'Neo_Noodle'], ['Neo_Mirror', 'Neo_Lung']; r.shuffle(wide); r.shuffle(tall); glow = ('Glow_Cyan', 'Glow_Coral', 'Glow_Purple', 'Glow_Mint', 'Glow_Orange')
+    for i in range(9):
+        a = math.radians(i * 40 + r.uniform(-9, 9) + 12); d = r.uniform(7600, 10500); x, y = d * math.cos(a), d * math.sin(a); face = math.degrees(math.atan2(-y, -x)) - 90
+        far('Mega_' + 'ABC'[i % 3], x, y, r.uniform(-4600, -3300), face, Glow=glow[i % 5], Facade='Facade' if i % 2 else 'Facade_Dark')
+        out = 1 - 900 / d  # the billboard hangs in front of its tower
+        if i % 4 == 3: far('Billboard_1000x2000', x * out, y * out, r.uniform(300, 900), face, s=1.5, Sign=tall[i // 4 % 2], Glow=glow[(i + 1) % 5])
+        else: far('Billboard_2000x1000', x * out, y * out, r.uniform(700, 2300), face, s=r.uniform(1.0, 1.45), Sign=wide[i % 5], Glow=glow[(i + 1) % 5])
+    for k in range(-6, 7): far('Rail_1600', 900, k * 1600, 1850, 90, Surface='Metal_Slate', Glow='Glow_Cyan')
+    for y in (-hy - 1700, hy + 1700, -hy - 6500, hy + 6500): far('RailPylon', 900, y, -625, 0, Surface='Concrete_Dark', Glow='Glow_Coral')
+    for k in range(3): far('Train_1800', 900, -hy - 2700 - 1850 * k, 2035, 90, Surface='Metal_Bone', Glow='Glow_Sodium', Accent='Metal_Coral')
+    for i in range(14): a = r.uniform(0, 6.283); d = r.uniform(3600, 8200); far('Flyer', d * math.cos(a), d * math.sin(a), r.uniform(1500, 3900), r.choice((0, 180, 90, 270)) + r.uniform(-8, 8), s=r.uniform(1.0, 1.5), Surface=r.choice(('Metal_Ink', 'Metal_Coral', 'Metal_Bone', 'Metal_Blue')), Glow='Glow_Cyan', Accent='Glow_Coral')
+    blades = ['Neo_Udon', 'Neo_Rooms', 'Neo_Parts', 'Neo_Tatt', 'Neo_Live', 'Neo_Clinic']
+    for i, x in enumerate(range(-hx + 700, hx - 400, 900)):
+        for q in (-1, 1): far('SignBlade_100x300', x + r.uniform(-120, 120), q * (hy + 275), r.uniform(470, 700), 90, s=1.7, Sign=blades[(i + (q > 0) * 3) % 6])
 
 def finish(west, holds, menu, haze=(.0085, .0085, .0125), turn='mirror', east=None):
     """Starts (six for the west, the east gets the same), posts for marksmen, menu camera, night, rain. Then it saves."""
