@@ -166,6 +166,9 @@ private:
 	void FireShot();
 	UCRRecoilPattern* MakeRecoilPattern(const BLWeapons::FGun& Gun);
 	void UpdateView(float DeltaSeconds);
+	/** Tests and films only, see BLAutoPlay.cpp. */
+	void AutoPlay(float DeltaSeconds);
+	struct FAuto { float Think = 0.f, Jump = 0.5f, Hook = 2.f, Hang = 0.f, Top = 0.f, Way5 = 0.f, Clock = 0.f; double Way = 0.0, Next = 0.0; bool bSees = false, bDown = false; TWeakObjectPtr<class ABLBot> Foe; } Auto;
 	/** Sounds and particles that follow from how he moves. */
 	void UpdateEffects(float DeltaSeconds);
 	FVector Feet() const;

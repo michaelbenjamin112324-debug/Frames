@@ -95,8 +95,10 @@ void ABLMapGameMode::PhotoMode()
 void ABLMapGameMode::Tour()
 {
 	FString Text = CVarTour.GetValueOnGameThread();
-	const bool bFilm = Text == TEXT("film"); // a camera path from Saved/Workflow/film.txt, one stop per picture, while the world crawls along
-	if (bFilm) { static FString Path; if (Path.IsEmpty()) { FFileHelper::LoadFileToString(Path, *(FPaths::ProjectSavedDir() / TEXT("Workflow/film.txt"))); } Text = Path; }
+	const bool bEyes = Text == TEXT("eyes"); // through the player's eyes, with bl.AutoPlay 1
+	const bool bFilm = bEyes || Text == TEXT("film"); // film: a camera path from Saved/Workflow/film.txt, one stop per picture, while the world crawls along
+	if (bEyes) { static FString All; if (All.IsEmpty()) { for (int32 Index = 0; Index < 420; ++Index) { All += FString::Printf(TEXT("%04d;"), Index); } } Text = All; }
+	else if (bFilm) { static FString Path; if (Path.IsEmpty()) { FFileHelper::LoadFileToString(Path, *(FPaths::ProjectSavedDir() / TEXT("Workflow/film.txt"))); } Text = Path; }
 	if (Text.IsEmpty() || CVarAutoStart.GetValueOnGameThread() == 0 || GetWorld()->GetTimeSeconds() < 9.0) { return; }
 	TArray<FString> Stops, Part;
 	Text.ParseIntoArray(Stops, TEXT(";"));

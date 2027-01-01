@@ -4,7 +4,6 @@ kit
 play LowTide
 play LowTide -Try sg.ShadowQuality=0
 play LowTide -Try r.Lumen.DiffuseIndirect.Allow=0
-play LowTide -Try r.AntiAliasingMethod=2
 play LowTide -Try r.Lumen.Reflections.Allow=0
 package
 play LowTide -Packaged

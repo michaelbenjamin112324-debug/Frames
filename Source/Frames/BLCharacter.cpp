@@ -564,6 +564,7 @@ void ABLCharacter::ShapeGun()
 void ABLCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	AutoPlay(DeltaSeconds);
 
 	const UBLProgress* Settings = UBLProgress::Get(this);
 	const bool bPlaying = !IsHidden();
