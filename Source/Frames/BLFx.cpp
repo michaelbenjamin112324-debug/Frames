@@ -82,7 +82,7 @@ void ABLFx::AddSmoke(const FVector& At, const FVector& Normal, const FLinearColo
 		P.At = At + Normal * 4.0;
 		P.Velocity = (Normal + FMath::VRand() * Wide).GetSafeNormal() * FMath::FRandRange(Fast * 0.25f, Fast);
 		P.Size.X = FMath::FRandRange(Small, Big);
-		P.Color = Color;
+		P.Color = FLinearColor(Color.R * 0.3f, Color.G * 0.3f, Color.B * 0.3f, Color.A); // smoke gives no light, and it is night
 		P.Life = FMath::FRandRange(Long * 0.45f, Long);
 		P.Drag = 3.f;
 		P.Spin = FMath::FRandRange(0.f, 6.28f);
@@ -236,7 +236,7 @@ void ABLFx::Tick(float DeltaSeconds)
 			else
 			{
 				const bool bPuff = P.Look == ELook::Puff;
-				const double Size = P.Size.X * (bPuff ? 0.35 + 0.65 * FMath::Sqrt(T) : 1.0 - T * T);
+				const double Size = P.Size.X * (bPuff ? 0.35 + 0.65 * FMath::Sqrt(T) : (1.0 - T * T) * FMath::Clamp(FVector::Dist(Eye, P.At) / 250.0, 0.35, 1.0)); // a flash right before his eyes may not hide the enemy
 				Color.A *= bPuff ? FMath::Min(1.0, T * 12.0) * (1.0 - T) : 1.0 - T;
 				const FVector Facing = (Eye - P.At).GetSafeNormal();
 				Place = FTransform(FQuat(Facing, P.Spin) * FRotationMatrix::MakeFromZ(Facing).ToQuat(), P.At, FVector(Size, Size, 1.0) / 100.0);

@@ -113,8 +113,8 @@ def _import_all(force):
 
 
 # What changed since an older build, so it is made again once. The number is kept in Saved/frames_look.txt.
-STAMP = 20
-CHANGED = ("SM_Body_", "SM_Vanguard_", "SM_Rusher_", "SM_Marksman_")  # every name that begins like this
+STAMP = 21
+CHANGED = ("M_Spark", "M_Armor")  # every name that begins like this
 GONE = ("S_Music_Pads", "S_Music_Pulse", "S_Music_Arp", "S_Music_Drums", "S_Music_Horn")  # the game has no music any more
 
 
@@ -397,7 +397,10 @@ def _build_particles():
                 entries.append(entry)
             spot.set_editor_property("inputs", entries)
             spot.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
-            spot.set_editor_property("code", "float R = saturate(1.0 - length(Uv - 0.5) * 2.0); return R * R * (3.0 - 2.0 * R) * Strength;")
+            shape = "R * R * (3.0 - 2.0 * R)"
+            if name == "M_Flare":  # a small hot middle with five soft rays, not a white disc
+                shape = "pow(R, 5.0) + 0.35 * pow(R, 2.0) * pow(abs(cos(atan2(Uv.y - 0.5, Uv.x - 0.5) * 2.5)), 9.0)"
+            spot.set_editor_property("code", "float R = saturate(1.0 - length(Uv - 0.5) * 2.0); return ({}) * Strength;".format(shape))
             _connect(_node(material, unreal.MaterialExpressionTextureCoordinate, -900, 600), "", spot, "Uv")
             _connect(channels[3], "", spot, "Strength")
             MEL.connect_material_property(spot, "", unreal.MaterialProperty.MP_OPACITY)

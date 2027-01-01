@@ -13,6 +13,6 @@ FBurnMath M;
 float Left = M.N(LocalPos * 0.19) * 0.7 + M.N(LocalPos * 0.47) * 0.3 - Gone * 1.12 + 0.06;
 OutMask = Gone > 0.0 ? step(0.0, Left) : 1.0;
 float Edge = Gone > 0.0 ? 1.0 - smoothstep(0.0, 0.09, Left) : 0.0;
-// A thin rim in the team colour keeps soldiers readable in shadow.
-float Rim = pow(1.0 - saturate(dot(normalize(Normal), normalize(Eye))), 2.6) * RimPower;
+// A thin rim in the team colour keeps soldiers readable in shadow. Up close the armour speaks for itself.
+float Rim = pow(1.0 - saturate(dot(normalize(Normal), normalize(Eye))), 2.6) * RimPower * lerp(0.25, 1.0, saturate((Parameters.ScreenPosition.w - 300.0) / 1200.0));
 return Hot * (Edge + Rim) + Color * Self;

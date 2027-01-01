@@ -1,5 +1,6 @@
 # What TEST ON THIS PC.bat does, one step per line
 compile
+film DryDock -Eyes
 kit
 play LowTide
 play LowTide -Try sg.ShadowQuality=0
