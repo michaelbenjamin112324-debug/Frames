@@ -108,7 +108,7 @@ void ABLStage::ShapeGun()
 		Part->SetStaticMesh(Model);
 		Part->SetRelativeScale3D(FVector(Scale));
 		Part->SetRelativeLocation(Where(Box, Scale));
-		BLLook::PaintModel(Part, Color);
+		BLLook::PaintMan(Part, *Model->GetName().RightChop(3), FBLUniform::ForGun(Color)); // without the SM_
 	};
 	Set(Gun, Mesh, Fit.Length, Accent, [&Fit](const FBox& Box, double Scale) { return FVector(Fit.Back - Box.Min.X * Scale, -Box.GetCenter().Y * Scale, Fit.Bottom - Box.Min.Z * Scale); });
 
@@ -124,13 +124,16 @@ void ABLStage::ShapeGun()
 	double End = Fit.MuzzleX;
 	const bool bLong = Setup.Parts[BLWeapons::Barrel] == 1;
 	Block(0, bLong, FVector(End + 5.0, 0, Fit.MuzzleZ), FVector(11, 2.1, 2.1));
+	if (bLong) { BLLook::Attach(Extras[0], TEXT("LongBarrel"), FVector(End, 0, Fit.MuzzleZ), Accent); }
 	if (bLong) { End += 10.0; }
 	const int32 Device = Setup.Parts[BLWeapons::Muzzle];
 	const FVector Size = Device == 1 ? FVector(7, 3.6, 3.6) : Device == 2 ? FVector(17, 3.9, 3.9) : FVector(8, 4.8, 3.0);
 	Block(1, Device != 0, FVector(End + Size.X / 2 - 0.5, 0, Fit.MuzzleZ), Size);
+	if (Device != 0) { BLLook::Attach(Extras[1], GMuzzles[Device], FVector(End, 0, Fit.MuzzleZ), Accent); }
 	if (Device != 0) { End += Size.X; }
 	const int32 Grip = Setup.Parts[BLWeapons::Grip];
 	Block(2, Grip != 0, FVector(Fit.GripX, 0, Fit.Under - (Grip == 2 ? 1.6 : 4.0)), Grip == 2 ? FVector(9.0, 3.4, 4.0) : FVector(3.6, 3.2, 9.0), Grip == 2 ? -24.f : 0.f);
+	if (Grip != 0) { BLLook::Attach(Extras[2], GGrips[Grip], FVector(Fit.GripX, 0, Fit.Under), Accent); }
 	Block(3, Fit.MagazineX != 0.0 && Setup.Parts[BLWeapons::Magazine] == 1, FVector(Fit.MagazineX, 0, Fit.MagazineBottom - 2.5), FVector(6.2, 3.0, 6.5));
 
 	const int32 Sight = Setup.Parts[BLWeapons::Optic];
@@ -138,7 +141,7 @@ void ABLStage::ShapeGun()
 	Scope->SetVisibility(Glass != nullptr);
 	if (Glass)
 	{
-		Set(Scope, Glass, Sight == 1 ? 15.0 : 21.0, Accent, [&Fit](const FBox& Box, double Scale) { return FVector(Fit.OpticX - Box.GetCenter().X * Scale, -Box.GetCenter().Y * Scale, Fit.Top - 0.4 - Box.Min.Z * Scale); });
+		Set(Scope, Glass, Sight == 1 ? 10.7 : 21.6, Accent, [&Fit](const FBox& Box, double Scale) { return FVector(Fit.OpticX - Box.GetCenter().X * Scale, -Box.GetCenter().Y * Scale, Fit.Top - 0.4 - Box.Min.Z * Scale); });
 	}
 	GunSpan = End + 38.0;
 }

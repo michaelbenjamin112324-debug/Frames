@@ -84,24 +84,13 @@ void BLLook::Glow(UStaticMeshComponent* Part, const FLinearColor& Color, float S
 	Mat->SetScalarParameterValue(TEXT("Strength"), Strength);
 }
 
-void BLLook::PaintModel(UStaticMeshComponent* Part, const FLinearColor& Main)
+FBLUniform FBLUniform::ForGun(const FLinearColor& Accent)
 {
-	UMaterialInterface* Material = LoadLook<UMaterialInterface>(TEXT("M_Gun"));
-	if (!Material)
-	{
-		return; // keeps the materials that came with the model
-	}
-	const TArray<FName> Slots = Part->GetMaterialSlotNames();
-	for (int32 Index = 0; Index < Slots.Num(); ++Index)
-	{
-		const FString Slot = Slots[Index].ToString();
-		UMaterialInstanceDynamic* Mat = Part->CreateDynamicMaterialInstance(Index, Material);
-		if (!Mat) { continue; }
-		const bool bMain = Slot.Contains(TEXT("Main")), bLight = Slot.Contains(TEXT("White")), bMid = Slot.Contains(TEXT("Grey")), bGlass = Slot.Contains(TEXT("Glass"));
-		Mat->SetVectorParameterValue(TEXT("Color"), bMain ? Main * 0.75f : bLight ? FLinearColor(0.26f, 0.26f, 0.245f) : bMid ? FLinearColor(0.085f, 0.09f, 0.10f) : bGlass ? FLinearColor(0.02f, 0.06f, 0.09f) : FLinearColor(0.02f, 0.021f, 0.024f));
-		Mat->SetScalarParameterValue(TEXT("Metal"), bMain ? 0.1f : bLight ? 0.25f : 0.65f);
-		Mat->SetScalarParameterValue(TEXT("Rough"), bGlass ? 0.08f : bLight ? 0.55f : 0.42f);
-	}
+	FBLUniform Out;
+	Out.Paint = Accent * 0.5f;
+	Out.Glow = Accent * 2.5f;
+	Out.Rim = 0.f;
+	return Out;
 }
 
 // ---------------------------------------------------------------- soldiers, hands, scenery
@@ -172,6 +161,17 @@ bool BLLook::Place(UStaticMeshComponent* Part, const TCHAR* Name, const float (&
 	const double Scale = Want.GetMax() / FMath::Max(0.001, Got.GetMax());
 	Part->SetRelativeScale3D(FVector(Scale));
 	Part->SetRelativeLocation(FVector(Low[0], Low[1], Low[2]) + Want * 0.5 - Box.GetCenter() * Scale);
+	return true;
+}
+
+bool BLLook::Attach(UStaticMeshComponent* Part, const TCHAR* Name, const FVector& Location, const FLinearColor& Accent)
+{
+	UStaticMesh* Mesh = FindMesh(FString::Printf(TEXT("SM_%s"), Name));
+	if (!Part || !Mesh) { return false; }
+	Part->SetStaticMesh(Mesh);
+	Part->SetRelativeLocationAndRotation(Location, FRotator::ZeroRotator);
+	Part->SetRelativeScale3D(FVector(1.0));
+	PaintMan(Part, Name, FBLUniform::ForGun(Accent));
 	return true;
 }
 

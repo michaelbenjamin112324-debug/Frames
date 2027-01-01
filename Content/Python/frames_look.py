@@ -121,8 +121,8 @@ def _import_all(force):
 
 
 # What changed since an older build, so it is made again once. The number is kept in Saved/frames_look.txt.
-STAMP = 22
-CHANGED = ()  # every name that begins like this
+STAMP = 23
+CHANGED = tuple("SM_" + name for name in ("AR", "Shotgun", "SMG", "Sniper", "DMR", "Compact", "Pistol", "Scope2x", "Scope4x", "Hand"))  # every name that begins like this
 GONE = ("S_Music_Pads", "S_Music_Pulse", "S_Music_Arp", "S_Music_Drums", "S_Music_Horn")  # the game has no music any more
 
 
@@ -369,17 +369,20 @@ def _build_armor():
 
 
 MEN = ("Plated", "Runner", "Coat")  # made by ArtSource/Blender/make_humans.py
+GUNS = ("AR", "Shotgun", "SMG", "Sniper", "DMR", "Compact", "Pistol", "Scope2x", "Scope4x", "HandR", "HandL",
+        "Suppressor", "Compensator", "Brake", "LongBarrel", "ForeGripV", "ForeGripA", "Laser")  # and by make_guns.py
 
 
 def _import_men_pictures(force):
+    """Three pictures each: colour and light, rough/metal/paint, bumps."""
     tools = unreal.AssetToolsHelpers.get_asset_tools()
-    for name in MEN:
+    for name in MEN + GUNS:
         for channel in "CMN":
             path = "{}/T_{}_{}".format(LOOK, name, channel)
             if EAL.does_asset_exist(path) and not force:
                 continue
             task = unreal.AssetImportTask()
-            for key, value in (("filename", _source("Humans/T_{}_{}.png".format(name, channel))), ("destination_path", LOOK), ("automated", True), ("replace_existing", True), ("save", False)):
+            for key, value in (("filename", _source("{}/T_{}_{}.png".format("Humans" if name in MEN else "Guns", name, channel))), ("destination_path", LOOK), ("automated", True), ("replace_existing", True), ("save", False)):
                 task.set_editor_property(key, value)
             tools.import_asset_tasks([task])
             texture = unreal.load_asset(path)
@@ -573,7 +576,7 @@ def _build_emblem():
 
 def _repair():
     """Unreal draws imported models with Nanite. A material has to allow that, or it is replaced by plain grey."""
-    for name in ("M_Armor", "M_Gun", "M_Glow", "M_Surface"):
+    for name in ("M_Armor", "M_Gun", "M_Man", "M_Glow", "M_Surface"):
         path = "{}/{}".format(LOOK, name)
         material = unreal.load_asset(path) if EAL.does_asset_exist(path) else None
         if material and not material.get_editor_property("used_with_nanite"):
@@ -592,7 +595,7 @@ def build(force=False):
         return EAL.does_asset_exist("{}/{}".format(LOOK, name))
 
     _drop_outdated()
-    names = [name for name, _maker in MATERIALS] + ["M_Puff", "M_Flare", "M_Paint", "M_Emblem", "M_EmblemUI", "M_Man"] + ["SK_" + name for name in MEN] + [item[0] for item in _wanted()]
+    names = [name for name, _maker in MATERIALS] + ["M_Puff", "M_Flare", "M_Paint", "M_Emblem", "M_EmblemUI", "M_Man"] + ["SK_" + name for name in MEN] + ["T_{}_C".format(name) for name in MEN + GUNS] + [item[0] for item in _wanted()]
     if all(there(name) for name in names) and not force:
         _repair()
         return

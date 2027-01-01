@@ -1,13 +1,17 @@
 # Frames
-Code, arena, soldiers, music, sound effects, graffiti and emblems were made for this game by Michael Benjamin with Claude, an AI made by Anthropic.
+Code, arena, soldiers, guns, sound effects, graffiti and emblems were made for this game by Michael Benjamin with Claude, an AI made by Anthropic.
 Frames uses the Unreal Engine. Unreal is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere. Unreal Engine, Copyright 1998 - 2026, Epic Games, Inc. All rights reserved.
-# Sci-Fi Modular Gun Pack
-Sci-Fi Modular Gun Pack by Quaternius, CC0 1.0 (public domain, credit not required).
-https://quaternius.com/packs/scifimodularguns.html
-https://creativecommons.org/publicdomain/zero/1.0/
-Downloaded from the mirror github.com/trebeljahr/quaternius-showcase, commit e47a86cdc6a7c57ea8c8e515602953da2e24c50e.
-Changed: resized, moved, renamed (see prepare_guns.py). AR_4 = AR, Pistol_3 = Shotgun, SMG_2 = SMG, Sniper_2 = Sniper,
-Sniper_1 = DMR, SMG_1 = Compact, Pistol_1 = Pistol, Scope_1 = Scope2x, Scope_2 = Scope4x.
+# Jolt Physics
+Copyright 2021 Jorrit Rouwe
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+# MakeHuman
+The soldiers and hands start from MakeHuman's base mesh, targets, rig and weights, CC0 1.0 (public domain).
+Copyright 2020-2021 Data Collection AB, Joel Palmius, Jonas Hauquier. http://www.makehumancommunity.org
 # Crystal Recoil (plugin)
 MIT License
 

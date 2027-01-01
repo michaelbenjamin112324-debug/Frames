@@ -509,7 +509,7 @@ void ABLCharacter::ShapeGun()
 		const double Scale = Fit.Length / FMath::Max(0.01, Box.GetSize().X);
 		GunModel->SetRelativeScale3D(FVector(Scale));
 		GunModel->SetRelativeLocation(FVector(Fit.Back - Box.Min.X * Scale, -Box.GetCenter().Y * Scale, Fit.Bottom - Box.Min.Z * Scale));
-		BLLook::PaintModel(GunModel, Current.Accent);
+		BLLook::PaintMan(GunModel, Weapon.Gun.Model, FBLUniform::ForGun(Current.Accent));
 	}
 	const bool bBlocks = Model == nullptr;
 	const double Rear = FMath::Max(Fit.Back, -20.0), Middle = FMath::Min(Fit.MuzzleX - 10.0, 18.0), Front = Fit.MuzzleX - 6.0;
@@ -531,9 +531,11 @@ void ABLCharacter::ShapeGun()
 	const bool bLong = Setup.Parts[BLWeapons::Barrel] == 1;
 	double End = Fit.MuzzleX;
 	SetGunPart(TEXT("LongBarrel"), FVector(End + 5.0, 0, Fit.MuzzleZ), FVector(11, 2.1, 2.1), bLong);
+	if (bLong) { BLLook::Attach(FindGunPart(TEXT("LongBarrel")), TEXT("LongBarrel"), FVector(End, 0, Fit.MuzzleZ), Current.Accent); }
 	if (bLong) { End += 10.0; }
 	const FVector Size = Device == 1 ? FVector(7, 3.6, 3.6) : Device == 2 ? FVector(17, 3.9, 3.9) : FVector(8, 4.8, 3.0);
 	SetGunPart(TEXT("Muzzle"), FVector(End + Size.X / 2 - 0.5, 0, Fit.MuzzleZ), Size, Device != 0);
+	if (Device != 0) { BLLook::Attach(FindGunPart(TEXT("Muzzle")), GMuzzles[Device], FVector(End, 0, Fit.MuzzleZ), Current.Accent); }
 	if (Device != 0) { End += Size.X; }
 	MuzzleFlash->SetRelativeLocation(FVector(End + 3.0, 0, Fit.MuzzleZ));
 
@@ -544,6 +546,7 @@ void ABLCharacter::ShapeGun()
 	SetGunPart(TEXT("StockCheek"), FVector(Fit.Back + (Stock == 2 ? 4.0 : -2.0), 0, Fit.MuzzleZ + (Stock == 2 ? 3.4 : 1.4)), Stock == 2 ? FVector(11, 4, 1.8) : FVector(8, 1.6, 1.6), Stock != 0);
 	const double LaserX = (Fit.GripX + Fit.MuzzleX) / 2 + 2.0;
 	SetGunPart(TEXT("LaserBody"), FVector(LaserX, 3.1, Fit.MuzzleZ), FVector(6.5, 2.3, 2.6), bLaser);
+	if (bLaser) { BLLook::Attach(FindGunPart(TEXT("LaserBody")), TEXT("Laser"), FVector(LaserX, 3.1, Fit.MuzzleZ), Current.Accent); }
 	SetGunPart(TEXT("LaserBeam"), FVector(LaserX + 163.0, 3.1, Fit.MuzzleZ), FVector(320, 0.12, 0.12), bLaser);
 	if (UStaticMeshComponent* Part = FindGunPart(TEXT("LaserBeam"))) { BLLook::Glow(Part, FLinearColor(1.f, 0.06f, 0.02f), 4.f); }
 	const bool bMagazine = Fit.MagazineX != 0.0;
@@ -555,6 +558,7 @@ void ABLCharacter::ShapeGun()
 	const int32 Grip = Setup.Parts[BLWeapons::Grip];
 	SetGunPart(TEXT("Foregrip"), FVector(Fit.GripX, 0, Fit.Under - (Grip == 2 ? 1.6 : 4.0)), Grip == 2 ? FVector(9.0, 3.4, 4.0) : FVector(3.6, 3.2, 9.0), Grip != 0);
 	if (UStaticMeshComponent* Part = FindGunPart(TEXT("Foregrip"))) { Part->SetRelativeRotation(FRotator(Grip == 2 ? -24.f : 0.f, 0.f, 0.f)); }
+	if (Grip != 0) { BLLook::Attach(FindGunPart(TEXT("Foregrip")), GGrips[Grip], FVector(Fit.GripX, 0, Fit.Under), Current.Accent); }
 	const FVector Hand(Fit.GripX, -1.2, Fit.Under - (Grip == 1 ? 5.0 : 1.5));
 	if (UStaticMeshComponent* Part = FindGunPart(TEXT("HandL"))) { Part->SetRelativeLocation(Hand); }
 	if (UStaticMeshComponent* Part = FindGunPart(TEXT("ArmL"))) { Part->SetRelativeLocation(Hand + FVector(-21, -12, -10)); }
@@ -564,12 +568,13 @@ void ABLCharacter::ShapeGun()
 	FBLUniform Uniform = FBLUniform::ForFrame(Worn ? Worn->Get().Look : 0, Worn ? Worn->Get().Color : 0);
 	Uniform.Paint = Current.Accent * 0.42f;
 	Uniform.Glow = Current.Accent * 1.1f;
+	Uniform.Rim = 0.f;
 	bool bGloves = true;
 	const auto Wear = [&](UStaticMeshComponent* Glove, const TCHAR* Name, const FVector& Place)
 	{
 		if (!BLLook::PlaceModel(Glove, Name)) { bGloves = false; return; }
 		Glove->SetRelativeLocation(Glove->GetRelativeLocation() + Place);
-		BLLook::PaintArmor(Glove, Uniform);
+		BLLook::PaintMan(Glove, Name + 3, Uniform); // without the SM_
 	};
 	Wear(GloveR, TEXT("SM_HandR"), FVector(-12.0, 0.0, -6.6));
 	Wear(GloveL, TEXT("SM_HandL"), FVector(Fit.GripX, 0.0, Fit.Under - (Grip == 1 ? 5.5 : Grip == 2 ? 2.4 : 0.6)));
@@ -585,10 +590,10 @@ void ABLCharacter::ShapeGun()
 	if (Scope)
 	{
 		const FBox Box = Scope->GetBoundingBox();
-		const double Scale = (Sight == 1 ? 15.0 : 21.0) / FMath::Max(0.01, Box.GetSize().X);
+		const double Scale = (Sight == 1 ? 10.7 : 21.6) / FMath::Max(0.01, Box.GetSize().X);
 		ScopeModel->SetRelativeScale3D(FVector(Scale));
 		ScopeModel->SetRelativeLocation(FVector(Fit.OpticX - Box.GetCenter().X * Scale, -Box.GetCenter().Y * Scale, Fit.Top - 0.4 - Box.Min.Z * Scale));
-		BLLook::PaintModel(ScopeModel, Current.Accent);
+		BLLook::PaintMan(ScopeModel, Sight == 1 ? TEXT("Scope2x") : TEXT("Scope4x"), FBLUniform::ForGun(Current.Accent));
 	}
 	const bool bFrame = Scope == nullptr;
 	const double Deep = Sight == 0 ? 6.0 : Sight == 1 ? 12.0 : 18.0, Z = Fit.Top + SightHeight;

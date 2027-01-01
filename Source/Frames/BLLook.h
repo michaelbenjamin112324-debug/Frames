@@ -62,6 +62,8 @@ struct FBLUniform
 	static FBLUniform Friend();
 	/** Shell and trim come with the look, paint and glow with the colour. */
 	static FBLUniform ForFrame(int32 Look, int32 Color);
+	/** A stripe of the colour on a dark gun. */
+	static FBLUniform ForGun(const FLinearColor& Accent);
 };
 
 /**
@@ -75,8 +77,6 @@ namespace BLLook
 	/** Call after the part has its final scale: bevels and texture size follow it. */
 	void Paint(UStaticMeshComponent* Part, const FLinearColor& Color, EBLSurface Surface, float Wear = 0.6f);
 	void Glow(UStaticMeshComponent* Part, const FLinearColor& Color, float Strength = 6.f);
-	/** Imported guns: the slot called Main takes the class colour, the others become dark metal and grey. */
-	void PaintModel(UStaticMeshComponent* Part, const FLinearColor& Main);
 
 	/** The colour, grain, bloom and exposure of the whole game. Every map gets it when it starts, so it is tuned in this one place. */
 	void Grade(FPostProcessSettings& Look);
@@ -87,7 +87,7 @@ namespace BLLook
 	UTexture2D* FindTexture(const FString& Name);
 	class USkeletalMesh* FindMan(const TCHAR* Name);
 
-	/** A soldier's own pictures in the colours of his team. */
+	/** Soldiers, guns and hands: their own pictures T_<Name>_C, _M and _N in the colours of the team. */
 	UMaterialInstanceDynamic* PaintMan(class UMeshComponent* Man, const TCHAR* Name, const FBLUniform& Uniform);
 	/** Hands and scenery: slots are Armor, Shell, Trim, Visor, Fabric, Dark, Cloth, Metal, Glow, Stone. Returns the materials it made.
 	 *  Shared: parts painted with the same map use one material per slot name. That is a tenth of the materials for a soldier. */
@@ -95,6 +95,8 @@ namespace BLLook
 	/** Gives Part its mesh and puts it exactly where the table says, relative to its parent. False when the mesh is missing. */
 	bool Place(UStaticMeshComponent* Part, const TCHAR* Name, const float (&Low)[3], const float (&Size)[3]);
 	bool PlaceModel(UStaticMeshComponent* Part, const TCHAR* Name);
+	/** Something screwed to a gun: a model in real size, its own origin at Location. False when it has not been imported. */
+	bool Attach(UStaticMeshComponent* Part, const TCHAR* Name, const FVector& Location, const FLinearColor& Accent);
 	const FBLModelFit* FindFit(const TCHAR* Name);
 
 	TArrayView<const FBLBodyPart> BodyParts();

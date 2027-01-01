@@ -1,6 +1,6 @@
 # Frames: UE5 movement shooter prototype
 
-![The three frames on Low Tide](Docs/menu.jpg)
+![The looks on Low Tide](Docs/menu.jpg)
 
 ![A match on Dead Air](Docs/match.jpg)
 
@@ -17,7 +17,7 @@ Only want to play? Double-click `PLAY THE GAME.bat`: it packs the finished game 
 2. Double-click BUILD AND OPEN.bat. It compiles the code, then opens the project. It needs Visual Studio 2022 with the
    workload "Game development with C++". It is set up for Unreal 5.9 and falls back to 5.8.
 3. In the editor, wait until the Output Log says "Frames look: ready". Do not press Play before that.
-4. Press Play in the editor. The main menu must say "Build 18" at the bottom. Then press Play and pick a frame.
+4. Press Play in the editor. The main menu must say "Build 18" at the bottom. Then press Play and build your frame.
 
 If the build fails, the window stays open and the first errors are in build_errors.txt next to the .bat file.
 After changing any C++ file, close Unreal and run the .bat file again.
@@ -56,6 +56,9 @@ Ledge launch: tap Space while you climb over, or just after, with W held. You fl
 
 Frame grapple: stand still and grapple the ground up to 14 m away, or do it after a double jump. The rope snaps you
 forward. Jump as you touch down to keep the speed.
+
+Against people: slide into an enemy at 27 km/h or more and he goes down (+25). Aim the grapple at somebody within 19 m and he comes
+flying to you instead, once every 5 seconds. Blasts throw soldiers, bodies and canisters. Whoever lives through it gets up again.
 
 Equipment: throwing knives kill in one hit and can be picked up again. Hold the grenade key to cook it, let go to throw.
 A claymore goes off when an enemy walks in front of it.
@@ -104,7 +107,8 @@ All these numbers, and the field of view, are at the top of BLCharacter.cpp.
 | BLGameMode | Builds the arena and the bots' walk grid |
 | BLHUD | Everything on screen in a match |
 | BLBody | The soldier: 14 joints, moved by code. The walk is in UBLBody::Pose, feet on slopes and steps in Plant, flinching in Hit |
-| BLRagdoll | A falling soldier: jointed physics boxes that carry the armour. Holds the last pose, then gives way |
+| BLRagdoll, BLFall.h | A falling soldier. He braces in the air, goes limp on the ground, and stands up again when he is still alive |
+| BLJolt, Source/FramesPhysics | Jolt Physics (MIT) moves bodies, canisters and cases, and everyone who walks pushes them. Limb sizes and joints: BLManShape.h. Tests/physics_test.cpp checks it without Unreal |
 | BLFx | All particles |
 | BLScenery | Sky dome, ship, cranes, spire, wall fittings, loose canisters and cases |
 | BLSounds | Sound effects. There is no music |
@@ -112,21 +116,21 @@ All these numbers, and the field of view, are at the top of BLCharacter.cpp.
 | BLLook::Grade | The colour, grain, bloom and contrast of the picture, once for all maps |
 
 ## Frames and balance
-Play opens the frame screen. A frame is how you look and what you start with. Any frame carries any two guns, any
-attachments that fit, one trait and two pieces of equipment. The code calls frames classes.
+Play opens the frame screen. There is one frame and it is yours: any two guns, any attachments that fit, any one trait, two
+pieces of equipment, and a look (Plated, Runner or Long coat) in one of six colours. Looks change nothing but the look.
 
-| Frame | Starts with | Trait |
-|---|---|---|
-| Vanguard | Assault rifle, mini shotgun | Second wind: a gun kill makes the next reload 40% faster |
-| Rusher | SMG, sniper rifle | Runner: a gun kill gives 10% more speed for 5 seconds |
-| Marksman | DMR, compact SMG | Steady hand: each headshot in a row kicks less |
-
-The other traits: Slide loader, Clean shot, Quick hands. All work with every gun.
+| Trait | What it does |
+|---|---|
+| Second wind | A gun kill makes the next reload 40% faster |
+| Runner | A gun kill gives 10% more speed for 5 seconds |
+| Steady hand | Each headshot in a row kicks less |
+| Slide loader | Rounds slip into the magazine while you slide |
+| Clean shot, Quick hands | See the frame screen |
 
 | File | What it does |
 |---|---|
 | BLWeaponData.h | Every gun and attachment number |
-| BLLoadouts | Saves the frames |
+| BLLoadouts | Saves your frame |
 | BLClassMenu | The frame screen |
 | Tests/balance_test.cpp | Checks kill times for all 1440 builds |
 
@@ -147,11 +151,13 @@ stay inside the frame time (not inside the editor). The settings are in ABLPlaye
 | Textures | ArtSource/T_*.png. Replace one, keep the name, delete Content/Look and reopen the project |
 | Sky and planet | ArtSource/sky.hlsl |
 | Speed streaks and red edge | ArtSource/rush.hlsl |
-| Armour, burning away | ArtSource/armor.hlsl. Team and class colours: FBLUniform in BLLook |
-| Soldiers, hands, scenery | ArtSource/Blender/make_models.py (Blender), then ArtSource/split_models.py |
+| Soldiers and guns, burning away | ArtSource/man.hlsl, ArtSource/armor.hlsl. Team and class colours: FBLUniform in BLLook |
+| Soldiers | ArtSource/Blender/make_humans.py on the body from human_body.py. Panel lines, faces and tattoos: human_sheets.py |
+| Scenery | ArtSource/Blender/make_models.py (Blender), then ArtSource/split_models.py |
+| Murals | ArtSource/ArenaKit/make_graffiti.py |
 | Sounds | ArtSource/Sound/*.wav. Replace one, keep the name, delete Content/Look and reopen |
 | Sun, haze, colour grading | ABLGameMode::BuildArena |
-| Gun models | ArtSource/Guns, made by ArtSource/prepare_guns.py from the Quaternius pack. To use another model, import it over Content/Look/SM_<name>, barrel along +X |
+| Guns, attachments, hands | ArtSource/Blender/make_guns.py (Blender). It models, paints and bakes them, and measures where attachments go |
 | Speed against quality | Top of BLPlayerController.cpp |
 
 If everything is plainly coloured, the setup script did not run. Open Tools > Execute Python Script and pick
@@ -161,11 +167,13 @@ Content/Python/init_unreal.py, then look for "Frames look" in the Output Log.
 Recoil uses the runtime part of CrystalRecoil by CrystalVapor (github.com/Solessfir/CrystalRecoil, MIT).
 Keep Plugins/CrystalRecoil/LICENSE with the game, and name it in the credits.
 
-Gun and scope models: Sci-Fi Modular Gun Pack by Quaternius (quaternius.com), CC0. Credit is not required, but kind.
+Physics of bodies and loose things: Jolt Physics by Jorrit Rouwe (github.com/jrouwe/JoltPhysics, MIT), in Source/FramesPhysics/Jolt with its licence.
+
+The soldiers' bodies start from MakeHuman's base mesh, rig and weights (makehumancommunity.org, CC0). Clothes, machine parts, guns and paint are our own.
 
 HUD fonts: Barlow, SIL Open Font License, in Content/Fonts/OFL.txt. Keep that file with the game.
 
-Soldiers, hands, scenery and sounds were made for this project.
+Everything else was made for this project.
 
 The city's signs use Noto Sans CJK (SIL Open Font License) as pictures only.
 

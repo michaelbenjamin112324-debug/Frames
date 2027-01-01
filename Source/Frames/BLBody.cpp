@@ -1,8 +1,11 @@
 #include "BLBody.h"
 #include "BLFall.h"
+#include "BLGunFit.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Algo/IndexOf.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "ReferenceSkeleton.h"
@@ -64,6 +67,22 @@ bool UBLBody::Build(const FBLUniform& InUniform, int32 InKit)
 	}
 	static bool bSaid = false;
 	if (!bSaid) { bSaid = true; UE_LOG(LogTemp, Display, TEXT("BOTLOG soldier %s: %d bones, %.2f cm off, %d simpler copies"), GMen[Kit], Skeleton.GetNum(), Off, Man->GetNumLODs() - 1); }
+	// His gun, a little smaller than the player's: he is, too. Its grip sits in the right hand as modelled
+	const int32 Carried = Kit == 0 ? 0 : Kit == 1 ? 2 : 4; // assault rifle, SMG, marksman rifle
+	const FBLGunFit& Fit = GGunFits[Carried];
+	if (UStaticMesh* Model = BLLook::FindMesh(FString::Printf(TEXT("SM_%s"), BLWeapons::Guns[Carried].Model)))
+	{
+		const FBox Box = Model->GetBoundingBox();
+		const double Scale = 0.88 * Fit.Length / FMath::Max(0.01, Box.GetSize().X);
+		Gun = NewObject<UStaticMeshComponent>(Owner);
+		Gun->SetMobility(EComponentMobility::Movable);
+		BLLook::OnlyForShow(Gun, true);
+		Gun->SetupAttachment(Joint(EBLBone::Gun));
+		Gun->SetStaticMesh(Model);
+		Gun->SetRelativeScale3D(FVector(Scale));
+		Gun->SetRelativeLocation(FVector(19.0, 0.5, 0.0) + FVector(0.88 * Fit.Back - Box.Min.X * Scale, -Box.GetCenter().Y * Scale, 0.88 * Fit.Bottom - Box.Min.Z * Scale));
+		Gun->RegisterComponent();
+	}
 	Wear(Uniform);
 	Show();
 	return true;
@@ -90,6 +109,12 @@ void UBLBody::Wear(const FBLUniform& InUniform)
 	Uniform = InUniform;
 	Paints.Reset();
 	if (UMaterialInstanceDynamic* Mat = Man ? BLLook::PaintMan(Man, GMen[Kit], Uniform) : nullptr) { Paints.Add(Mat); }
+	if (Gun)
+	{
+		FBLUniform Dark = Uniform;
+		Dark.Glow = Uniform.Glow * 0.5f;
+		if (UMaterialInstanceDynamic* Mat = BLLook::PaintMan(Gun, *Gun->GetStaticMesh()->GetName().RightChop(3), Dark)) { Paints.Add(Mat); }
+	}
 }
 
 /** Angles as in the browser version: X rolls to the right, Y turns, Z tips the front upwards. */

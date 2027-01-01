@@ -62,6 +62,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Joints;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;
 	UPROPERTY() TObjectPtr<UPoseableMeshComponent> Man;
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> Gun;
 	TArray<FTransform> Rest;  // from each of the mesh's bones to our joint, as modelled
 	TArray<int32> Bones;      // our joint for each of the mesh's bones, or none
 	FBLUniform Uniform;

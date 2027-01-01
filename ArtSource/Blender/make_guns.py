@@ -108,8 +108,17 @@ def Scope2x():
 def Scope4x():
     for a, b, r, r1 in ((-10.5, -6.2, 2.1, 2.1), (-6.2, -4.6, 2.1, 1.45), (-4.6, 4.2, 1.45, 1.45), (4.2, 6.4, 1.45, 2.5), (6.4, 11, 2.5, 2.5)): tube('Gunmetal', (a, 0, 4.0), (b, 0, 4.0), r, r1, n=26, bevel=.08)
     tube('Glass', (10.9, 0, 4.0), (11.06, 0, 4.0), 2.1, n=26); tube('Glass', (-10.56, 0, 4.0), (-10.4, 0, 4.0), 1.7, n=26); tube('Gunmetal', (0, 0, 4), (0, 0, 7.0), 1.15, n=20); tube('Gunmetal', (0, -2.9, 4), (0, 0, 4), 1.1, n=20); [(box('Gunmetal', (x, 0, 1.2), (1.9, 2.6, 2.6), bevel=.2), tube('Gunmetal', (x - .95, 0, 4), (x + .95, 0, 4), 1.85, n=22)) for x in (-3, 3)]; tube('Paint', (6.6, 0, 4.0), (7.2, 0, 4.0), 2.56, n=26, bevel=.02); return {}
-GUNS = dict(AR=AR, Shotgun=Shotgun, SMG=SMG, Sniper=Sniper, DMR=DMR, Compact=Compact, Pistol=Pistol, Scope2x=Scope2x, Scope4x=Scope4x)
-WORDS = dict(AR=('KR-5', 'CAL 5.8 / SELECT'), Shotgun=('BRK-12', 'GAUGE 12 / PUMP'), SMG=('VEX 9', 'CAL 9 / AUTO'), Sniper=('LONGSHIFT', 'CAL .338 / BOLT'), DMR=('SABLE 7', 'CAL 7.6 / SEMI'), Compact=('MITE', 'CAL 9 / AUTO'), Pistol=('P-04', 'CAL 9 / SEMI'), Scope2x=('', ''), Scope4x=('', ''))
+# What is screwed on. Muzzle parts start at 0 and point along +X, grips hang from 0, the laser sits round 0
+def Suppressor(): tube('Gunmetal', (-.5, 0, 0), (1.2, 0, 0), 1.5, n=24, bevel=.1); tube('Shell', (1.0, 0, 0), (16.4, 0, 0), 2.0, n=28, bevel=.25); [tube('Gunmetal', (3 + i * 4.2, 0, 0), (3.5 + i * 4.2, 0, 0), 2.08, n=28, bevel=.05) for i in range(3)]; tube('Hole', (16.35, 0, 0), (16.45, 0, 0), .7, n=16, bevel=0); tube('Paint', (14.6, 0, 0), (15.2, 0, 0), 2.05, n=28, bevel=.02); return {}
+def Compensator(): brake(0, 0, 6.5, 1.5, 3); return {}
+def Brake(): tube('Gunmetal', (-.5, 0, 0), (1.4, 0, 0), 1.3, n=20); box('Gunmetal', (4.4, 0, 0), (6.6, 4.6, 2.7), bevel=.4); [box('Hole', (2.9 + i * 2.6, s * 2.28, 0), (1.5, .1, 1.7), bevel=.02) for i in range(2) for s in (-1, 1)]; tube('Hole', (7.68, 0, 0), (7.74, 0, 0), .6, n=16, bevel=0); return {}
+def LongBarrel(): tube('Gunmetal', (-.5, 0, 0), (10.4, 0, 0), 1.0, n=20); tube('Steel', (9.4, 0, 0), (10.2, 0, 0), 1.06, n=20); [tube('Gunmetal', (2 + i * 2.2, 0, 0), (2.9 + i * 2.2, 0, 0), 1.18, n=20) for i in range(3)]; return {}
+def ForeGripV(): box('Gunmetal', (0, 0, -.35), (4.4, 2.6, .9), bevel=.12); prof('Polymer', [(1.7, -.6), (1.35, -3), (1.5, -7.8), (1.0, -8.8), (-1.2, -8.8), (-1.6, -7.8), (-1.35, -3), (-1.7, -.6)], 2.7, .5); [box('Rubber', (0, 0, -2.6 - i * 1.15), (3.1, 2.85, .5), bevel=.15) for i in range(5)]; return {}
+def ForeGripA(): box('Gunmetal', (0, 0, -.35), (8.4, 2.6, .9), bevel=.12); prof('Polymer', [(4.6, -.6), (3.4, -1.3), (-1.4, -4.6), (-3.4, -4.4), (-3.9, -3.2), (-3.4, -.6)], 2.6, .45); [box('Rubber', (1.9 - i * 1.25, 0, -2.25 - i * .84), (.5, 2.75, .9), (0, 34, 0), bevel=.1) for i in range(4)]; return {}
+def Laser(): box('Shell', (0, 0, 0), (6.4, 2.3, 2.5), bevel=.3); tube('Gunmetal', (3.0, 0, .2), (3.6, 0, .2), .85, n=18); tube('Glow', (3.55, 0, .2), (3.66, 0, .2), .4, n=14, bevel=0); box('Rubber', (-1.4, .9, .9), (2.4, .8, .8), bevel=.15); box('Paint', (.6, 1.17, 0), (2.2, .06, .6), bevel=.01); return {}
+ATTACHMENTS = dict(Suppressor=Suppressor, Compensator=Compensator, Brake=Brake, LongBarrel=LongBarrel, ForeGripV=ForeGripV, ForeGripA=ForeGripA, Laser=Laser)
+GUNS = dict(**ATTACHMENTS, AR=AR, Shotgun=Shotgun, SMG=SMG, Sniper=Sniper, DMR=DMR, Compact=Compact, Pistol=Pistol, Scope2x=Scope2x, Scope4x=Scope4x)
+WORDS = dict({n: ('', '') for n in ATTACHMENTS}, AR=('KR-5', 'CAL 5.8 / SELECT'), Shotgun=('BRK-12', 'GAUGE 12 / PUMP'), SMG=('VEX 9', 'CAL 9 / AUTO'), Sniper=('LONGSHIFT', 'CAL .338 / BOLT'), DMR=('SABLE 7', 'CAL 7.6 / SEMI'), Compact=('MITE', 'CAL 9 / AUTO'), Pistol=('P-04', 'CAL 9 / SEMI'), Scope2x=('', ''), Scope4x=('', ''))
 
 def plate_sheet(name):
     s = sheets.Sheet(); big, small = WORDS[name]; ink = (132, 134, 138, 255); s.text(.34, .32, big, 120, ink); s.text(.34, .40, small, 40, ink); s.text(.80, .30, 'FRAME WORKS', 40, ink); s.text(.80, .35, 'NO. ' + str(4000 + sum(map(ord, name)) * 7), 36, ink)
@@ -137,13 +146,22 @@ def export(o, name):
     for l in [l.name for l in o.data.uv_layers if l.name != 'UVMap']: o.data.uv_layers.remove(o.data.uv_layers[l])
     o.vertex_groups.clear(); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; lo = [min(v.co[i] for v in o.data.vertices) * 100 for i in range(3)]; hi = [max(v.co[i] for v in o.data.vertices) * 100 for i in range(3)]
     m = o.data.materials[0]; old = list(o.data.materials); bare = bpy.data.materials.get('Plain') or bpy.data.materials.new('Plain'); o.data.materials[0] = bare; bpy.ops.export_scene.gltf(filepath=f'{OUT}/SM_{name}.glb', export_format='GLB', use_selection=True, export_yup=True, export_animations=False, export_materials='EXPORT'); o.data.materials[0] = m; return lo, hi
+def table(fits, frames):
+    """Writes where everything sits into the game's own tables."""
+    order = ('AR', 'Shotgun', 'SMG', 'Sniper', 'DMR', 'Compact', 'Pistol'); row = lambda f: '{ %.1f, %.1f, %.1f,  %.1f, %.1f,  %.1f, %.1f,  %.1f, %.1f,  %.1f, %.1f }' % (f['Low'][0], f['Low'][2], f['High'][0] - f['Low'][0], f['MuzzleX'], f['MuzzleZ'], f['OpticX'], f['Top'], f['GripX'], f['Under'], f['MagazineX'], f['MagazineBottom'])
+    open(frames + '/BLGunModels.inl', 'w').write('// Made by ArtSource/Blender/make_guns.py, in centimetres and in the order of BLWeapons::Guns.\n// back, bottom, length | muzzle X Z | optic X, top Z | foregrip X, underside Z | magazine X, bottom Z (0 = none)\nstatic const FBLGunFit GGunFits[] =\n{\n' + ''.join('\t%s, // %s\n' % (row(fits[n]), n) for n in order) + '};\n')
+    path = frames + '/BLModels.inl'; text = open(path).read(); import re
+    for n in ('HandL', 'HandR'):  # Blender's left is Unreal's minus
+        f = fits[n]; lo = (f['Low'][0], -f['High'][1], f['Low'][2]); size = [b - a for a, b in zip(f['Low'], f['High'])]; text = re.sub(r'\{ TEXT\("SM_%s"\).*' % n, '{ TEXT("SM_%s"), { %.2ff, %.2ff, %.2ff }, { %.2ff, %.2ff, %.2ff } },' % (n, *lo, *size), text)
+    open(path, 'w').write(text)
+
 if __name__ == '__main__':
     look = '--look-only' in ARGS; names = [a for a in ARGS[1:] if not a.startswith('--')] or list(GUNS) + ['HandR', 'HandL']; path = OUT + '/gun_fits.json'; fits = json.load(open(path)) if os.path.exists(path) else {}; own = hands if any(n.startswith('Hand') for n in names) else None
     for n in names:
         bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); parts.clear(); extra = {}
         if n in GUNS: plate_sheet(n); materials(); extra = GUNS[n]()
         else: make, mid = own()[n]; make()
-        H.SIZE = 2048 if n not in ('Scope2x', 'Scope4x', 'Pistol') else 1024; o = H.finish('SM_' + n, ('Receiver', 'Lower'))
+        H.SIZE = 512 if n in ATTACHMENTS else 2048 if n not in ('Scope2x', 'Scope4x', 'Pistol') else 1024; o = H.finish('SM_' + n, ('Receiver', 'Lower'))
         if n not in GUNS: o.data.transform(H.M.Translation(-V(mid))); o.data.transform(H.M.Scale(1.12, 4))
         if not look: H.bake(o, n); H.plain(o, n, 0)
         lo, hi = export(o, n) if not look else ([0] * 3, [1] * 3); fits[n] = dict(extra, Low=lo, High=hi); json.dump(fits, open(path, 'w'), indent=1)

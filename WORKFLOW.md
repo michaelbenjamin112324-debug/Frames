@@ -206,7 +206,7 @@ One map or one fix per commit. Unreal files cannot be merged: if two people chan
 - **Your Windows folder name** is stored inside many texture files (`C:/Users/<name>/...`). Unreal writes it there on import. It is no password, but everyone could read it.
 - **The Android token.** Unreal's AndroidFileServer plugin writes a `SecurityToken` into `Config/DefaultEngine.ini` at every start. It is switched off in `Frames.uproject` for that reason. If you ever switch it on, do not commit that section.
 - **A licence.** Without a LICENSE file others may look at your work but not use it. Decide what you want before you add one.
-- **Other people's work** in here may be shared as long as its licence files stay: the Quaternius guns (CC0), CrystalRecoil (MIT) and the fonts (OFL, Apache). `Content/Licences/Licences.txt` lists them.
+- **Other people's work** in here may be shared as long as its licence files stay: Jolt Physics (MIT), MakeHuman's body (CC0), CrystalRecoil (MIT) and the fonts (OFL, Apache). `Content/Licences/Licences.txt` lists them.
 
 ### Space
 
