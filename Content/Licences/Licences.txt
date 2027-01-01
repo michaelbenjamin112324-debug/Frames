@@ -9,8 +9,10 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+# Manny, Quinn and their animations
+The soldiers' bodies, skeleton and movements start from Epic's Manny and Quinn and Epic's rifle animations, part of Unreal Engine, used under the Unreal Engine End User License Agreement. Copyright Epic Games, Inc.
 # MakeHuman
-The soldiers and hands start from MakeHuman's base mesh, targets, rig and weights, CC0 1.0 (public domain).
+The soldiers' heads start from MakeHuman's base mesh, targets, rig and weights, CC0 1.0 (public domain).
 Copyright 2020-2021 Data Collection AB, Joel Palmius, Jonas Hauquier. http://www.makehumancommunity.org
 # Crystal Recoil (plugin)
 MIT License

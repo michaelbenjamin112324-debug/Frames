@@ -1,21 +1,12 @@
 # What TEST ON THIS PC.bat does, one step per line
 compile
-kit
 look
 cloth
-film HighWire -Menu
-film HighWire
-film HighWire -Falls
-film HighWire -Eyes
-build LowTide
-check LowTide
-build LastRites
-check LastRites
-build HighRent
-check HighRent
-build DryDock
-check DryDock
-build LastTrain
-check LastTrain
-build DeadAir
-check DeadAir
+play HighWire -Seconds 60
+play LastTrain
+play DryDock
+play LowTide
+play LastRites
+play HighRent
+play DeadAir
+package

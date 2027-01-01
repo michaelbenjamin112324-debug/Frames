@@ -170,7 +170,7 @@ Keep Plugins/CrystalRecoil/LICENSE with the game, and name it in the credits.
 
 Physics of bodies and loose things: Jolt Physics by Jorrit Rouwe (github.com/jrouwe/JoltPhysics, MIT), in Source/FramesPhysics/Jolt with its licence.
 
-The soldiers' bodies start from MakeHuman's base mesh, rig and weights (makehumancommunity.org, CC0). Clothes, machine parts, guns and paint are our own.
+The soldiers stand on Epic's Manny and Quinn and move by Epic's rifle animations; both come with Unreal and stay out of this repository. Their heads start from MakeHuman (makehumancommunity.org, CC0). Clothes, machine parts, guns and paint are our own.
 
 HUD fonts: Barlow, SIL Open Font License, in Content/Fonts/OFL.txt. Keep that file with the game.
 

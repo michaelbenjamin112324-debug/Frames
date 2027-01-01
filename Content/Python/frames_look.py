@@ -103,7 +103,7 @@ def _files(folder, ending):
 def _wanted():
     """Asset name, source file, type"""
     models = [(name, "Guns/" + name + ".glb", unreal.StaticMesh) for name in _files("Guns", ".glb")]
-    models += [(name, "Models/" + name + ".glb", unreal.StaticMesh) for name in _files("Models", ".glb")]
+    models += [(name, "Models/" + name + ".glb", unreal.StaticMesh) for name in _files("Models", ".glb") if name not in _files("Guns", ".glb")]  # the newer hands come with the guns
     models += [(name, "Paint/" + name + ".png", unreal.Texture2D) for name in _files("Paint", ".png")]
     return models + [("S_" + name, "Sound/" + name + ".wav", unreal.SoundWave) for name in _files("Sound", ".wav")]
 
@@ -121,8 +121,8 @@ def _import_all(force):
 
 
 # What changed since an older build, so it is made again once. The number is kept in Saved/frames_look.txt.
-STAMP = 27
-CHANGED = ("SM_Hand", "T_Hand")  # every name that begins like this
+STAMP = 29
+CHANGED = ("SM_Hand",)  # every name that begins like this
 GONE = ("S_Music_Pads", "S_Music_Pulse", "S_Music_Arp", "S_Music_Drums", "S_Music_Horn")  # the game has no music any more
 
 

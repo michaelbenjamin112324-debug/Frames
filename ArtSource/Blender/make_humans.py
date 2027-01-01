@@ -196,8 +196,9 @@ class Man:
         bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4]); me = bpy.data.meshes.new('c'); bm.to_mesh(me); bm.free(); o = made(me, m, uv=uv)
         for b in BONES: o.vertex_groups.new(name=b)
         if self.skin is not None:
-            for b in self.names: o.vertex_groups.new(name=b)
+            for b in self.names: o.vertex_groups.new(name=b + '+')   # both lists have a head
             for b in BONES: o.vertex_groups.remove(o.vertex_groups[b])
+            for g in o.vertex_groups: g.name = g.name.rstrip('+')
         if decimate < 1: k = o.modifiers.new('d', 'DECIMATE'); k.ratio = decimate; bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='d')
         return o
 
