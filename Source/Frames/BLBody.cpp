@@ -128,6 +128,8 @@ bool UBLBody::Build(const FBLUniform& InUniform, int32 InKit)
 			Following->SetSkeletalMeshAsset(Stiff);
 			Skirt = Following;
 		}
+		static bool bCoatSaid = false;
+		if (!bCoatSaid) { bCoatSaid = true; UE_LOG(LogTemp, Display, TEXT("BOTLOG coat: %s"), Cloth ? TEXT("cloth") : Stiff ? TEXT("stiff, run Tools\\frames cloth") : TEXT("none")); }
 		if (Skirt)
 		{
 			Skirt->SetMobility(EComponentMobility::Movable);

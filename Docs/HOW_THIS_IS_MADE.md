@@ -16,7 +16,7 @@ Measured on that PC on 2027-01-01 (build 19, bots and player playing by themselv
 
 | Map | Frames per second | Size of the picture before it is scaled up |
 |---|---|---|
-| High Wire | 126 to 127 (finished game: 127) | 69 to 74 % |
+| High Wire | 126 to 127 | 69 to 74 % |
 | Last Train | 127 to 128 | 68 to 75 % |
 | Dry Dock | 126 to 127 | 68 to 73 % |
 | Low Tide | 126 to 127 | 69 to 76 % |
