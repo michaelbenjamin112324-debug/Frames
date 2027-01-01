@@ -81,6 +81,23 @@ struct FBLPhysics::FInside : FStarter
 	std::vector<BodyID> Bodies;                               // by our numbers; invalid when gone
 	struct FMan { int Count = 0; std::vector<Ref<SwingTwistConstraint>> Joints; std::vector<Quat> Axes; };
 	std::map<int, FMan> Men;
+	/** A shin that starts inside a thin floor gets pushed out below it, and the floor then holds the whole man by his leg. Such a limb goes back to its joint. */
+	void Mend()
+	{
+		BodyInterface& Here = World.GetBodyInterfaceNoLock();
+		for (auto& One : Men)
+		{
+			for (const Ref<SwingTwistConstraint>& Joint : One.second.Joints) // parents come first
+			{
+				if (!Joint) { continue; }
+				const Body &Above = *Joint->GetBody1(), &Limb = *Joint->GetBody2();
+				const Vec3 Gap = Vec3(Above.GetCenterOfMassTransform() * Joint->GetLocalSpacePosition1() - Limb.GetCenterOfMassTransform() * Joint->GetLocalSpacePosition2());
+				if (Gap.LengthSq() < 0.08f * 0.08f) { continue; }
+				Here.SetPosition(Limb.GetID(), Limb.GetPosition() + Gap, EActivation::Activate);
+				Here.SetLinearAndAngularVelocity(Limb.GetID(), Above.GetLinearVelocity(), Above.GetAngularVelocity());
+			}
+		}
+	}
 	uint32 NextGroup = 1;
 
 	BodyInterface& Do() { return World.GetBodyInterfaceNoLock(); }
@@ -360,6 +377,7 @@ void FBLPhysics::Step(float Seconds)
 	if (Seconds <= 0.f) { return; }
 	Seconds = std::min(Seconds, 0.066f);
 	In->World.Update(Seconds, Seconds > 0.0125f ? static_cast<int>(std::ceil(Seconds / 0.0125f)) : 1, &In->Scratch, &In->Jobs);
+	In->Mend();
 }
 
 int FBLPhysics::Awake() const { return static_cast<int>(In->World.GetNumActiveBodies(EBodyType::RigidBody)); }

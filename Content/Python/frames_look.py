@@ -121,8 +121,8 @@ def _import_all(force):
 
 
 # What changed since an older build, so it is made again once. The number is kept in Saved/frames_look.txt.
-STAMP = 25
-CHANGED = ("M_Man", "SK_", "T_Plated", "T_Runner", "T_Coat")  # every name that begins like this
+STAMP = 27
+CHANGED = ("SM_Hand", "T_Hand")  # every name that begins like this
 GONE = ("S_Music_Pads", "S_Music_Pulse", "S_Music_Arp", "S_Music_Drums", "S_Music_Horn")  # the game has no music any more
 
 

@@ -40,6 +40,7 @@ static FCarry Carrier(int32 Bone)
 /** The bone that sits on each joint, in the order of EBLBone; the gun has none. */
 static const int32 GSits[] = { BLWalk::Pelvis, BLWalk::Spine4, BLWalk::Head, BLWalk::UpperR, BLWalk::LowerR, BLWalk::UpperL, BLWalk::LowerL, BLWalk::ThighR, BLWalk::CalfR, BLWalk::FootR, BLWalk::ThighL, BLWalk::CalfL, BLWalk::FootL, INDEX_NONE };
 static_assert(UE_ARRAY_COUNT(GSits) == static_cast<int32>(EBLBone::Num));
+static const FVector GHold(-12.0, 0.0, -6.6); // the grip, seen from the gun's own origin
 static int32 Carried(int32 Kit) { return Kit == 0 ? 0 : Kit == 1 ? 2 : 4; } // assault rifle, SMG, marksman rifle
 
 int32 UBLBody::ParentOf(int32 Bone)
@@ -142,7 +143,7 @@ bool UBLBody::Build(const FBLUniform& InUniform, int32 InKit)
 	}
 	static bool bSaid = false;
 	if (!bSaid) { bSaid = true; UE_LOG(LogTemp, Display, TEXT("BOTLOG soldier %s: %d bones, %d simpler copies"), GMen[Kit], Skeleton.GetNum(), Man->GetNumLODs() - 1); }
-	// His gun. Its grip sits in the right palm
+	// His gun. Its grip (GHold, as in the player's hand) sits in the right palm
 	const FBLGunFit& Fit = GGunFits[Carried(Kit)];
 	if (UStaticMesh* Model = BLLook::FindMesh(FString::Printf(TEXT("SM_%s"), BLWeapons::Guns[Carried(Kit)].Model)))
 	{
@@ -154,7 +155,7 @@ bool UBLBody::Build(const FBLUniform& InUniform, int32 InKit)
 		Gun->SetupAttachment(Joint(EBLBone::Gun));
 		Gun->SetStaticMesh(Model);
 		Gun->SetRelativeScale3D(FVector(Scale));
-		Gun->SetRelativeLocation(FVector(Fit.Back - Box.Min.X * Scale, -Box.GetCenter().Y * Scale, Fit.Bottom - Box.Min.Z * Scale));
+		Gun->SetRelativeLocation(-GHold + FVector(Fit.Back - Box.Min.X * Scale, -Box.GetCenter().Y * Scale, Fit.Bottom - Box.Min.Z * Scale));
 		Gun->RegisterComponent();
 	}
 	Wear(Uniform);
@@ -205,7 +206,7 @@ void UBLBody::Reach(TStaticArray<FTransform, BLWalk::NumBones>& All, const FTran
 	using namespace BLWalk;
 	const FBLGunFit& Fit = GGunFits[Carried(Kit)];
 	const FQuat Hand = All[HandL].GetRotation();
-	const FVector Goal = Grip.TransformPositionNoScale(FVector(Fit.GripX, 0.0, Fit.Under - 1.0)) - Hand.RotateVector(Palm[1] - Home[HandL]);
+	const FVector Goal = Grip.TransformPositionNoScale(FVector(Fit.GripX, 0.0, Fit.Under - 1.0) - GHold) - Hand.RotateVector(Palm[1] - Home[HandL]);
 	const FVector Shoulder = All[UpperL].GetLocation(), Elbow = All[LowerL].GetLocation(), Was = All[HandL].GetLocation();
 	const double Upper = FVector::Dist(Shoulder, Elbow), Lower = FVector::Dist(Elbow, Was);
 	const FVector Way = (Goal - Shoulder).GetSafeNormal();
@@ -244,8 +245,8 @@ void UBLBody::Pose(const FBLStance& S)
 		const double Share = Bone == Spine2 ? 0.25 : Bone == Spine3 ? 0.5 : Bone == Spine4 ? 0.75 : Bone >= Spine5 && Bone < ThighL ? 1.0 : 0.0; // the back bends, arms and head go along
 		if (Share > 0.0)
 		{
-			const double Head01 = Bone >= Neck1 && Bone <= Head ? 0.25 : 1.0; // his eyes stay on you
-			Turn = FQuat(FVector::RightVector, Share * (Lean * Head01 - S.Aim)) * FQuat(FVector::ForwardVector, -Share * Jolt.Y * Head01) * Turn;
+			const double Head01 = Bone >= Neck1 && Bone <= Head ? 0.3 : 1.0; // his eyes stay on you
+			Turn = FQuat(FVector::RightVector, Share * (Lean - S.Aim) * Head01) * FQuat(FVector::ForwardVector, -Share * Jolt.Y * Head01) * Turn;
 		}
 		const int32 Parent = BLWalk::ParentOf(Bone);
 		const FVector At = Parent == INDEX_NONE ? Home[Pelvis] + FVector(Now.Hips) * (Home[Pelvis].Z / 95.9) : All[Parent].GetLocation() + All[Parent].GetRotation().RotateVector(Home[Bone] - Home[Parent]);

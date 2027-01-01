@@ -2,7 +2,7 @@
 Open CA_CoatSkirt in the editor to see the nodes and change them; this script builds them anew, so keep changes here.
 Mesh in > skin of the soldier > which corners the belt holds > how far the rest may swing > how it bends, falls and brakes > his legs push it > asset."""
 import os, unreal
-EAL = unreal.EditorAssetLibrary; HOME = '/Game/Cloth'; LOOK = '/Game/Look'; NAME = HOME + '/CA_CoatSkirt'; WIDE = 27                     # corners in one row of the skirt, make_people.py
+EAL = unreal.EditorAssetLibrary; HOME = '/Game/Cloth'; LOOK = '/Game/Look'; NAME = HOME + '/CA_CoatSkirt'; BELT = 96.0                     # cm above the ground: what lies higher is held
 sub = unreal.get_editor_subsystem(unreal.DataflowScriptingSubsystem) or unreal.get_engine_subsystem(unreal.DataflowScriptingSubsystem)
 source = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), 'ArtSource', 'Humans', 'SM_CoatSkirt.fbx')
 if EAL.does_directory_exist(HOME): EAL.delete_directory(HOME)
@@ -24,15 +24,20 @@ def node(kind, name, **what):
 def link(a, b): sub.add_link(flow, a, b)
 chain = [node('FChaosClothAssetStaticMeshImportNode_v2', 'Cut', StaticMesh=cut.get_path_name(), UVChannel=-1),
          node('FChaosClothAssetTransferSkinWeightsNode', 'Worn', SkeletalMesh=LOOK + '/SK_CoatSkirt.SK_CoatSkirt', TransferMethod='ClosestPointOnSurface', RenderMeshSourceType='SkeletalMesh'),
-         node('FChaosClothAssetSelectionNode_v2', 'Belt', OutputName='(StringValue="Belt")', Group='(Name="SimVertices3D")', Indices='(' + ','.join(str(i) for i in range(2 * WIDE)) + ')'),
+         node('FChaosClothAssetSelectionNode_v2', 'Belt', OutputName='(StringValue="Belt")', Group='(Name="SimVertices3D")', Indices='(0)'),
          node('FChaosClothAssetSelectionToWeightMapNode', 'Loose', WeightMapName='MaxDistance', UnselectedValue=1.0, SelectedValue=0.0),
          node('FChaosClothAssetSimulationDefaultConfigNode', 'Cloth'),
-         node('FChaosClothAssetSimulationMaxDistanceConfigNode', 'Swing', MaxDistance='(bIsAnimatable=False,Low=0.0,High=55.0,WeightMap="MaxDistance")'),
+         node('FChaosClothAssetSimulationMaxDistanceConfigNode', 'Swing', MaxDistance='(bIsAnimatable=False,Low=0.0,High=26.0,WeightMap="MaxDistance")'),
          node('FChaosClothAssetSetPhysicsAssetNode', 'Legs', PhysicsAsset=body.get_path_name() if body else 'None')]
 for a, b in zip(chain, chain[1:]): link(a + '.Collection', b + '.Collection')
 link('Belt.OutputName.StringValue', 'Loose.SelectionName')
 end = node('FChaosClothAssetTerminalNode_v2', 'Done'); link('Legs.Collection', end + '.CollectionLods[0]'); sub.set_dataflow_terminal(asset, end)
-sub.execute_node_function(flow, end, 'Refresh'); print('asset', sub.get_dataflow_instance_info(asset)); EAL.save_loaded_asset(asset)
+lib = unreal.DataflowBlueprintLibrary; print('can', [n for n in dir(lib) if not n.startswith('_') and ('evalu' in n or 'regen' in n)], [n for n in dir(unreal.DataflowEditorBlueprintLibrary) if not n.startswith('_') and n not in dir(unreal.Object)])
+lib.evaluate_terminal_node_by_name(flow, end, asset)            # runs the graph into the asset
+held = unreal.BLClothTools.corners_above(asset, BELT); print('held by the belt', len(held), list(held)[:60]); sub.set_node_properties(flow, 'Belt', {'Indices': '(' + ','.join(map(str, held)) + ')'}); lib.evaluate_terminal_node_by_name(flow, end, asset)   # now that the corners have numbers
+try: print('ran', lib.regenerate_asset_from_dataflow(asset))
+except Exception as e: print('no second run', str(e)[:200])
+EAL.save_loaded_asset(asset); print('asset', [n for n in dir(asset) if not n.startswith('_') and n not in dir(unreal.Object)])
 for n in ('has_valid_cloth_simulation_models', 'get_num_cloth_simulation_models', 'get_bounds', 'get_imported_bounds', 'get_skeleton', 'get_physics_asset'):
     if hasattr(asset, n): print(n, getattr(asset, n)())
 print('size', os.path.getsize(os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()), 'Cloth', 'CA_CoatSkirt.uasset')) // 1024, 'KB')

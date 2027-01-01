@@ -76,6 +76,23 @@ static double Twisted(float Yaw)
 	return Loosest;
 }
 
+/** One shin has slipped under a thin floor, and a blast lifts the man. How long does the floor hold him by the leg? */
+static double Stuck()
+{
+	FBLPhysics World;
+	const float Thin[3] = { 2000, 2000, 5 };
+	FBLPlace Under; Under.At[2] = -5; World.AddWall(Under, Thin); World.Ready();
+	std::vector<FBLLimb> Man = Standing(1);
+	Man[BLMan::ShinL].Place.At[2] -= 36; Man[BLMan::ShinL].Joint[2] -= 36; Man[BLMan::LegL].Place.At[2] -= 20;
+	const int First = World.AddMan(Man.data(), BLMan::NumLimbs); World.Hold(First, 1.f);
+	const float Up[3] = { 200, 0, 450 };
+	for (int I = 0; I < BLMan::NumLimbs; ++I) { if (Man[I].Mass > 0) { World.Push(First + I, Up); } }
+	for (int Frame = 0; Frame < 60; ++Frame) { World.Step(0.005f); }
+	double Knee[3], Shin[3];
+	BLMan::Seen(Man[BLMan::LegL].Place, Man[BLMan::ShinL].Joint, World.Where(First + BLMan::LegL), Knee); BLMan::Seen(Man[BLMan::ShinL].Place, Man[BLMan::ShinL].Joint, World.Where(First + BLMan::ShinL), Shin);
+	return std::fmax(Dist(Knee, Shin), World.Where(First + BLMan::ShinL).At[2] < 0 ? 99 : 0);
+}
+
 /** Somebody walks right through him as he falls. How far does a joint open? */
 static double Trampled(bool bKicked)
 {
@@ -105,6 +122,7 @@ int main()
 		Check(F.bSound && F.Settled > 0 && F.Settled < 4.5, "falls and comes to rest"); Check(F.Lowest > 1, "never sinks into the floor"); Check(F.Loosest < 6, "his joints hold"); Check(F.Head < 60, "ends up lying down");
 	}
 	const double Strafing = Twisted(0.95f); std::printf("       hips turned by 54 degrees: joints open %.1f cm\n", Strafing); Check(Strafing < 3, "a man who runs sideways does not burst when he falls");
+	const double Held = Stuck(); std::printf("       a shin under the floor: %.1f cm from the knee after 0.3 s\n", Held); Check(Held < 9, "a floor does not hold him by the leg");
 	const double Friend = Trampled(false), Foe = Trampled(true); std::printf("       walked through: joints open %.1f cm, %.1f when he can be kicked\n", Friend, Foe); Check(Friend < 3 && Foe < 12, "a friend walking through him does not pull him apart");
 	const FFall High = Fall(1400, 200, 0.2f, 900); Check(High.bSound && High.Lowest > 0 && High.Loosest < 12, "survives a fall of nine metres at 50 km/h in one piece");
 

@@ -3,8 +3,8 @@
 // hands, scenery and loose props: lowest corner and size measured from their own origin
 static const FBLModelFit GModelFits[] =
 {
-	{ TEXT("SM_HandL"), { -30.36f, -17.97f, -21.68f }, { 34.88f, 23.48f, 25.69f } },
-	{ TEXT("SM_HandR"), { -32.76f, -4.12f, -19.85f }, { 39.66f, 19.28f, 25.16f } },
+	{ TEXT("SM_HandL"), { -46.40f, -32.78f, -16.71f }, { 51.79f, 37.87f, 28.87f } },
+	{ TEXT("SM_HandR"), { -44.64f, -8.76f, -21.61f }, { 50.69f, 23.50f, 35.85f } },
 	{ TEXT("SM_Canister"), { -17.23f, -17.50f, -31.00f }, { 34.47f, 35.00f, 62.00f } },
 	{ TEXT("SM_Case"), { -31.00f, -24.50f, -19.50f }, { 62.00f, 49.00f, 39.00f } },
 	{ TEXT("SM_Crane"), { -3100.00f, -1027.34f, -9.56f }, { 7400.00f, 2054.67f, 5029.56f } },

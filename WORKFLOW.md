@@ -35,6 +35,18 @@ $env:UE_ROOT = "D:\Epic Games\UE_5.9"
 2. Wait until the Output Log says "Frames look: ready".
 3. Press Play. In the game, **Main menu > Map** switches maps.
 
+The soldiers are the one thing this repository cannot bring along: they stand on Epic's Manny and Quinn, which may not be put online.
+Make them once from your own Unreal (Python 3.13, about 20 minutes, most of it baking). Without them the bots are plain boxes.
+
+```powershell
+Tools\frames people                                   # fetches Manny, Quinn and their rifle animations
+pip install bpy pillow numpy                          # Blender as a Python module; make_humans.py says where MakeHuman's data goes
+python ArtSource\Blender\make_people.py ArtSource\Humans
+python ArtSource\Blender\make_people.py ArtSource\Guns --hands
+Tools\frames look
+Tools\frames cloth                                    # the coat, as a graph of cloth nodes
+```
+
 Close Unreal before you use the commands below. They start their own copy, and stop if one is open.
 Run them in a PowerShell window in this folder (in Explorer: Shift + right-click > Open PowerShell window here).
 

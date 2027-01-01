@@ -1,5 +1,5 @@
 """The soldiers on Epic's own bodies, Manny and Quinn, with the heads of people: same bones as the mannequin, so that its animations fit.
-python make_people.py <out folder> [look 0..2] [texture size] [--look-only | --parts]
+python make_people.py <out folder> [look 0..2] [texture size] [--look-only | --parts | --hands]
 Needs Manny.fbx and Quinn.fbx (Tools\\frames people exports them from Unreal into ArtSource/Humans/Epic; folder in EPIC). Those bodies and everything
 made from them stay out of the public project: Epic allows them in Unreal games, not on the net. Heads: MakeHuman, CC0. Clothes, plates, paint: ours."""
 import math, os, random, sys
@@ -201,8 +201,35 @@ def to_epic(o):
         o.vertex_groups.remove(g)
 def export(r, what, name):
     bpy.ops.object.select_all(action='DESELECT'); r.select_set(True); [o.select_set(True) for o in what]; bpy.context.view_layer.objects.active = r; bpy.ops.export_scene.fbx(filepath=f'{OUT}/SK_{name}.fbx', use_selection=True, object_types={'ARMATURE', 'MESH'}, add_leaf_bones=False, bake_anim=False, mesh_smooth_type='FACE', use_tspace=True, axis_forward='-Y', axis_up='Z', apply_scale_options='FBX_SCALE_ALL', path_mode='STRIP')
+def aiming(k):
+    """Where the bones are when Epic's rifleman aims: a turn and a place for each, in the frame of our soldiers."""
+    R = M(((0, -1, 0, 0), (1, 0, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))); had = set(bpy.data.objects); out = {}
+    bpy.ops.import_scene.fbx(filepath=f'{EPIC}/Manny.fbx'); a = next(o for o in bpy.data.objects if o not in had and o.type == 'ARMATURE'); mid = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=f'{EPIC}/RifleIdle.fbx'); c = next(o for o in bpy.data.objects if o not in mid and o.type == 'ARMATURE'); bpy.context.scene.frame_set(int(c.animation_data.action.frame_range[0]))
+    for b in KEEP: now = R @ c.matrix_world @ c.pose.bones[b].matrix; out[b] = ((now.to_quaternion() @ (R @ a.matrix_world @ a.data.bones[b].matrix_local).to_quaternion().inverted()).normalized(), now.to_translation())
+    [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o not in had]; return out
+def first_person(s):
+    """What the player sees of himself: the same arms, in the pose of a man who aims, each around the middle of its palm."""
+    def top(k0): sheets.face(TMP, 'face', H.landmarks(k0), (30, 25, 22), 'jaw'); [sheets.eye(TMP, e, (250, 250, 250), 255) for e in ('eyeL', 'eyeR')]; sheets.arm(TMP, 'armA', 4); sheets.leg(TMP, 'legA', 4); sheets.vest(TMP, 'vest', 'A', 'B'); sheets.plate(TMP, 'plate', '07', 'UNIT'); sheets.circuits(TMP, 'circuits', 3); materials(0)
+    heads(top, dict(muscle=1.0)); k = Epic('Manny'); a, b = Jv['fore' + s], Jv['hand' + s]
+    if s == 'R': machine_arm(k, s)
+    else:
+        cut = lambda w, p: w_(w, 'foreL') > .5 and (V(p) - a).dot((b - a).normalized()) > (b - a).length * .74; basic(k, {'Glove': cut, 'Suit': lambda w, p: w_(w, 'foreL', 'armL') > .5 and not cut(w, p)}, dec=.7)
+        k.panel('foreL', 'foreL', 'Plate', a + (b - a) * .5, (.2, 1, .6), a - b, .09, .17, off=.010, thick=.011, shape=lambda t: .75 + .25 * t, nx=6, ny=6); [k.wrap('foreL', 'foreL', 'Webbing', a, b, t, t + .07, (0, 1, 0), 0, 360, off=.006, thick=.005, n=18, rows=1) for t in (.24, .72)]; k.wrap('foreL', 'foreL', 'Rubber', a, b, .88, .97, (0, 1, 0), 0, 360, off=.007, thick=.006, n=18, rows=1)
+    for o in parts: to_epic(o)
+    n = 'Hand' + s; o = H.finish('SM_' + n, bones=KEEP); H.bake(o, n); H.plain(o, n, 0); at = aiming(k); e = '_' + s.lower(); home = lambda q: V(k.at[q]); long = home('middle_01' + e) - home('hand' + e); curl = home('middle_03' + e) - home('middle_01' + e); out = long.cross(home('index_01' + e) - home('pinky_01' + e)).normalized(); out = out if out.dot(curl) > 0 else -out
+    palm = at['hand' + e][1] + at['hand' + e][0] @ (long * .85 + out * .032); names = {g.index: g.name for g in o.vertex_groups}; import bmesh; gone = []
+    for v in o.data.vertices:
+        w = [(names[g.group], g.weight) for g in v.groups if g.weight > 0]; t = sum(x for _, x in w); up_ = sum(x for q, x in w if q.startswith(('clavicle', 'spine'))); up_ > .5 * t and gone.append(v.index); v.co = sum(((at[q][1] + at[q][0] @ (v.co - home(q))) * (x / t) for q, x in w), V()) - palm
+    b_ = bmesh.new(); b_.from_mesh(o.data); b_.verts.ensure_lookup_table(); bmesh.ops.delete(b_, geom=[b_.verts[i] for i in gone], context='VERTS'); b_.to_mesh(o.data); b_.free()
+    import make_guns as G, json; lo, hi = G.export(o, n); path = f'{G.OUT}/gun_fits.json'; fits = json.load(open(path)) if os.path.exists(path) else {}; fits[n] = dict(Low=lo, High=hi); json.dump(fits, open(path, 'w'), indent=1); print(n, lo, hi)
+    H.picture(f'{OUT}/{n}_0.png', (-1, -.5 if s == 'R' else .5, .7), (-.1, 0, 0), .6, (700, 700), 20); H.picture(f'{OUT}/{n}_1.png', (.3, -1 if s == 'R' else 1, .3), (-.1, 0, 0), .6, (700, 700), 20)
 if __name__ == '__main__':
     only = [int(a) for a in ARGS[1:] if a in '012'] or [0, 1, 2]; H.SIZE = next((int(a) for a in ARGS[1:] if a.isdigit() and int(a) > 100), 2048); look = '--look-only' in ARGS; old = {b: p.copy() for b, p in human_body.J.items()}; seen = {}
+    if '--hands' in ARGS:
+        for s in 'RL':
+            for b, p in old.items(): human_body.J[b] = p.copy(); Jv[b] = V(p)
+            bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); parts.clear(); first_person(s)
+        only = []
     for i in only:
         for b, p in old.items(): human_body.J[b] = p.copy(); Jv[b] = V(p)
         bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); parts.clear(); make = Epic.__init__
@@ -214,7 +241,7 @@ if __name__ == '__main__':
         if not look: H.bake(o, n); H.plain(o, n, i)
         whole = [o]; cloth = o.vertex_groups.get('skirt')
         if n == 'Coat' and not look:                            # the skirt goes its own way: the last piece that was made
-            s = skirt_off(o); whole.append(s); print('skirt', len(s.data.vertices), 'corners', len(s.data.polygons), 'triangles')
+            s = skirt_off(o); whole.append(s); bpy.ops.object.select_all(action='DESELECT'); s.select_set(True); bpy.context.view_layer.objects.active = s; bpy.ops.export_scene.fbx(filepath=f'{OUT}/SM_CoatSkirt.fbx', use_selection=True, object_types={'MESH'}, mesh_smooth_type='FACE', use_tspace=True, axis_forward='-Y', axis_up='Z', apply_scale_options='FBX_SCALE_ALL', path_mode='STRIP'); print('skirt', len(s.data.vertices), 'corners', len(s.data.polygons), 'triangles')
         r = rig(whole, k.at)
         if not look:
             for q in whole: 'draw' in q.data.uv_layers and q.data.uv_layers.remove(q.data.uv_layers['draw'])
