@@ -217,6 +217,7 @@ def first_person(s):
         k.panel('foreL', 'foreL', 'Plate', a + (b - a) * .5, (.2, 1, .6), a - b, .09, .17, off=.010, thick=.011, shape=lambda t: .75 + .25 * t, nx=6, ny=6); [k.wrap('foreL', 'foreL', 'Webbing', a, b, t, t + .07, (0, 1, 0), 0, 360, off=.006, thick=.005, n=18, rows=1) for t in (.24, .72)]; k.wrap('foreL', 'foreL', 'Rubber', a, b, .88, .97, (0, 1, 0), 0, 360, off=.007, thick=.006, n=18, rows=1)
     for o in parts: to_epic(o)
     n = 'Hand' + s; o = H.finish('SM_' + n, bones=KEEP); H.bake(o, n); H.plain(o, n, 0); at = aiming(k); e = '_' + s.lower(); home = lambda q: V(k.at[q]); long = home('middle_01' + e) - home('hand' + e); curl = home('middle_03' + e) - home('middle_01' + e); out = long.cross(home('index_01' + e) - home('pinky_01' + e)).normalized(); out = out if out.dot(curl) > 0 else -out
+    elbow = at['lowerarm' + e][1]; along = (elbow - at['hand' + e][1]).normalized(); bone = home('upperarm' + e) - home('lowerarm' + e); at['upperarm' + e] = (bone.normalized().rotation_difference(along), elbow + along * bone.length)   # straight on past the elbow and out of the picture, or its sleeve hangs before your eyes
     palm = at['hand' + e][1] + at['hand' + e][0] @ (long * .85 + out * .032); names = {g.index: g.name for g in o.vertex_groups}; import bmesh; gone = []
     for v in o.data.vertices:
         w = [(names[g.group], g.weight) for g in v.groups if g.weight > 0]; t = sum(x for _, x in w); up_ = sum(x for q, x in w if q.startswith(('clavicle', 'spine'))); up_ > .5 * t and gone.append(v.index); v.co = sum(((at[q][1] + at[q][0] @ (v.co - home(q))) * (x / t) for q, x in w), V()) - palm
@@ -226,7 +227,7 @@ def first_person(s):
 if __name__ == '__main__':
     only = [int(a) for a in ARGS[1:] if a in '012'] or [0, 1, 2]; H.SIZE = next((int(a) for a in ARGS[1:] if a.isdigit() and int(a) > 100), 2048); look = '--look-only' in ARGS; old = {b: p.copy() for b, p in human_body.J.items()}; seen = {}
     if '--hands' in ARGS:
-        for s in 'RL':
+        for s in [a for a in ARGS if a in ('R', 'L')] or 'RL':
             for b, p in old.items(): human_body.J[b] = p.copy(); Jv[b] = V(p)
             bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); parts.clear(); first_person(s)
         only = []

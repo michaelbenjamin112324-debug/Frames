@@ -4,6 +4,8 @@ What was decided, why, and what was thrown away. Newest first. Mike decides, Cla
 
 ## 2027-01-01, the night of the people
 
+![Three soldiers in Blender, one in the game, one in a blast, seven guns, a mural on the stage of High Wire](people_guns_walls.jpg)
+
 **People, not robots.** The bots were robots in armour. They are now people with machine parts: one machine arm, a jaw, a pair of legs, an eye that glows.
 A face makes it clear who shoots at you, and the machine parts are the one place where colour and light go.
 

@@ -4,6 +4,10 @@
 
 ![A match on Dead Air](Docs/match.jpg)
 
+![People, guns and walls of Build 19](Docs/people_guns_walls.jpg)
+
+Why it looks the way it does: [Docs/ART_DECISIONS.md](Docs/ART_DECISIONS.md)
+
 ![Last Train in the rain](Docs/last_train.jpg)
 
 Making maps, testing them and putting the project on GitHub: [WORKFLOW.md](WORKFLOW.md)
