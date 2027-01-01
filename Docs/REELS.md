@@ -22,18 +22,33 @@ What it says so far (four videos are few, so these are guesses to test):
 - Hardly anybody subscribes. End on a reason to come back: what the next one shows, and a question people can answer in two words.
 - Posted 43 minutes apart, two Shorts compete for the same first viewers. One a day, at the same hour, makes them easier to compare.
 
-## Instagram and the rest
+## YouTube again, 2027-01-01 at 18:14
 
-| Video | Cover | Posted | Likes | Views | Comments | What we learned |
-|---|---|---|---|---|---|---|
-| Original Frames videos, together | yes | before 2027-01-01 | 1400 (told on 2027-01-01) | | | which one did best is not known yet |
-| Dev log 1, I lost my own maps | yes | | | | | |
-| Dev log 2, Nobody placed these walls | yes | | | | | |
-| Dev log 3, My game has no 3D artist | yes | | | | | |
-| Dev log 4, A whole city with zero lights | yes | | | | | |
-| Dev log 5, Testing my game without opening it | yes | | | | | |
-| Dev log 6, I deleted every robot in my game | yes | | | | | |
-| Dev log 7, I gave my bots knees | yes | | | | | |
-| Dev log 8, I threw out all my guns | yes | | | | | |
-| Dev log 9, I deleted two thirds of my characters | yes | | | | | |
-| Dev log 10, Nobody painted this wall | yes | | | | | |
+| Short | Posted | Views | Stayed to watch | Likes | Comments |
+|---|---|---|---|---|---|
+| Nobody's making the shooter I want | Dec 29 | 1301 | 57.8 % (03:30) | 6 (03:30) | 9 |
+| There's no wrong way to play my FPS | Dec 30 | 347 | 48.9 % (03:30) | 3 (03:30) | 2 |
+| I lost my own maps | Jan 1, 02:17 | 396 | 28.3 % | 1 | 3 |
+| Nobody placed these walls | Jan 1, 03:00 | 814 | 38.7 % | 3 | 0 |
+| No 3d artist just a Gamer and Claude Code | Jan 1, 04:00 | 213 | 41.8 % | 1 | 0 |
+| A city with zero lights | Jan 1, 05:00 | 3, none from the Shorts feed | too few | 1 | 0 |
+| Testing the game without opening it | Jan 1, 06:00 | 2 | too few | 1 | 0 |
+
+This corrects the guess above about small stories: "I lost my own maps" kept the fewest people of all. The two older videos, which open on play, kept the most.
+Five Shorts in four hours: views fell from the second on, and the last two had not reached the feed after 12 hours.
+
+## Instagram (@builtbymikeb), read on 2027-01-01 at 18:14
+
+10 followers, 7 reels, 6899 views, 85 likes, 37 comments.
+
+| Reel | Posted | Views | Likes | Comments |
+|---|---|---|---|---|
+| A whole city with zero lights | Dec 31 | 1388 | 15 | 2 |
+| Testing my game without opening it | Dec 31 | 1265 | 18 | 5 |
+| First Frames video (only tags as caption) | Dec 29 | 1228 | 11 | 11 |
+| Nobody placed these walls | Dec 31 | 1157 | 13 | 2 |
+| I lost my own maps | Dec 31 | 1068 | 7 | 6 |
+| My game has no 3D artist | Dec 31 | 487 | 16 | 5 |
+| Dev log: movement and classes | Dec 29 | 306 | 5 | 6 |
+
+"No 3D artist" got the most likes per view (3.3 %) with few views. The two reels that YouTube did not show to anybody are first and second here.
