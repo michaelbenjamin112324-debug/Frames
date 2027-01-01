@@ -8,6 +8,7 @@
 #include "BLGameMode.h"
 #include "BLLook.h"
 #include "BLRagdoll.h"
+#include "BLFall.h"
 #include "BLProgress.h"
 #include "BLSounds.h"
 #include "BLStreet.h"
@@ -134,7 +135,7 @@ void ABLBot::BeginPlay()
 
 bool ABLBot::IsHead(const UPrimitiveComponent* Part) const
 {
-	return Part && (Part == Head.Get() || Part == Visor.Get());
+	return Part && (Part == Head.Get() || Part == Visor.Get() || (Fallen.IsValid() && Fallen->IsHead(Part)));
 }
 
 void ABLBot::GoTo(const FVector& Goal)
@@ -261,6 +262,13 @@ void ABLBot::Tick(float DeltaSeconds)
 		if (IsAlive()) { Revive(); }
 		return;
 	}
+	if (ABLRagdoll* Lying = Fallen.Get())
+	{
+		SetActorLocation(Lying->HipsAt() + FVector(0, 0, 5)); // everyone who looks for him finds him there
+		if (Lying->MayRise()) { StandUp(); }
+		return;
+	}
+	if (Body->IsRising()) { Animate(DeltaSeconds); return; }
 	if (GetWorld()->GetTimeSeconds() - LastHurtTime > 2.5)
 	{
 		Health = FMath::Min(BotMaxHealth, Health + HealPerSecond * DeltaSeconds);
@@ -308,7 +316,7 @@ void ABLBot::Animate(float DeltaSeconds)
 	Stance.Time = static_cast<float>(GetWorld()->GetTimeSeconds()) + static_cast<float>(GetUniqueID() % 7);
 	const APlayerCameraManager* View = UGameplayStatics::GetPlayerCameraManager(this, 0);
 	Stance.bGround = GetCharacterMovement()->IsMovingOnGround() && View && FVector::DistSquared(View->GetCameraLocation(), GetActorLocation()) < FeetSeen * FeetSeen;
-	if (WasRecentlyRendered(0.3f) || (GFrameCounter + GetUniqueID()) % 8 == 0) { Body->Pose(Stance); } // out of sight, now and then is enough
+	if (Body->IsRising() || WasRecentlyRendered(0.3f) || (GFrameCounter + GetUniqueID()) % 8 == 0) { Body->Pose(Stance); } // out of sight, now and then is enough
 	if (Stride > StepAt)
 	{
 		StepAt = Stride + 2.3f;
@@ -339,7 +347,8 @@ float ABLBot::TakeDamage(float Damage, const FDamageEvent& Event, AController* E
 		Blow = Point.ShotDirection;
 		HitAt = Point.HitInfo.ImpactPoint;
 	}
-	const float Taken = Super::TakeDamage(Damage, Event, EventInstigator, Causer);
+	// Not Event itself: the engine scales a blast without a radius down to nothing, and ABLGear::Blast has already counted the distance
+	const float Taken = Super::TakeDamage(Damage, FDamageEvent(), EventInstigator, Causer);
 	Health -= Taken;
 	LastHurtTime = Time;
 	Suppress(Taken * 0.006f);
@@ -358,7 +367,9 @@ float ABLBot::TakeDamage(float Damage, const FDamageEvent& Event, AController* E
 		++Deaths;
 		if (ABLBot* Killer = Cast<ABLBot>(Causer)) { Killer->CreditKill(); }
 		if (Blow.IsNearlyZero()) { Blow = -GetActorForwardVector(); }
-		ABLRagdoll::Drop(GetWorld(), Body, GetVelocity(), Blow * (bBlast ? 620.0 : bHeadshot ? 340.0 : 460.0) + FVector(0, 0, bBlast ? 420.0 : 110.0), HitAt);
+		const FVector Push = Blow * (bBlast ? 620.0 : bHeadshot ? 340.0 : 460.0) + FVector(0, 0, bBlast ? 420.0 : 110.0);
+		if (ABLRagdoll* Lying = Fallen.Get()) { Lying->Die(); Lying->Push(Push * 0.5, HitAt); Fallen = nullptr; } // he dies where he lies
+		else { ABLRagdoll::Drop(GetWorld(), Body, GetVelocity(), Push, HitAt); }
 		for (TActorIterator<ABLBot> It(GetWorld()); It; ++It) // seeing a friend fall shakes them
 		{
 			if (*It != this && It->bAlly == bAlly && It->IsAlive() && FVector::Dist(It->GetActorLocation(), GetActorLocation()) < 1600.0 && It->CanSee(this)) { It->Suppress(0.3f); }
@@ -375,7 +386,46 @@ float ABLBot::TakeDamage(float Damage, const FDamageEvent& Event, AController* E
 		}
 		LastPlayerHit = -100.0;
 	}
+	else if (bBlast && Taken >= BLFall::KnockFrom && !bHoldPosition) // a marksman on a roof would not find his way back up
+	{
+		Knock(Blow * (240.0 + Taken * 3.0) + FVector(0, 0, 230.0 + Taken * 1.5), HitAt);
+	}
 	return Taken;
+}
+
+bool ABLBot::IsDown() const { return Fallen.IsValid() || Body->IsRising(); }
+
+void ABLBot::Knock(const FVector& Push, const FVector& HitAt)
+{
+	UE_LOG(LogTemp, Display, TEXT("BOTLOG fall %s knocked over, health %.0f"), *Label, Health);
+	if (ABLRagdoll* Lying = Fallen.Get()) { Lying->Push(Push * 0.6, HitAt); return; }
+	KnockedFrom = GetActorLocation();
+	Fallen = ABLRagdoll::Drop(GetWorld(), Body, GetVelocity(), Push, HitAt, this);
+	if (Fallen.IsValid()) { SetAlive(false); } // hides him and lets go of the floor; the lying body takes the bullets
+}
+
+void ABLBot::StandUp()
+{
+	ABLRagdoll* Lying = Fallen.Get();
+	const USceneComponent *Chest = Lying->GetBody()->Joint(EBLBone::Chest), *Hips = Lying->GetBody()->Joint(EBLBone::Hips);
+	FVector Facing = (Chest->GetComponentLocation() - Hips->GetComponentLocation()).GetSafeNormal2D();
+	if (Chest->GetForwardVector().Z > 0.0) { Facing *= -1.0; } // on his back he sits up towards his feet
+	const double Yaw = Facing.IsNearlyZero() ? GetActorRotation().Yaw : Facing.Rotation().Yaw;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BLStandUp), false, this);
+	const float Half = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FVector Lies = Lying->HipsAt();
+	FHitResult Floor;
+	const bool bFloor = GetWorld()->LineTraceSingleByObjectType(Floor, Lies + FVector(0, 0, 30), Lies - FVector(0, 0, 250), FCollisionObjectQueryParams(ECC_WorldStatic), Params);
+	Body->RiseFrom(Lying->GetBody());
+	Lying->Destroy();
+	Fallen = nullptr;
+	SetAlive(true);
+	const bool bRoom = bFloor && TeleportTo(Floor.ImpactPoint + FVector(0, 0, Half + 2.0), FRotator(0.0, Yaw, 0.0));
+	if (!bRoom) { SetActorLocationAndRotation(KnockedFrom, FRotator(0.0, Yaw, 0.0), false, nullptr, ETeleportType::ResetPhysics); } // under a stair, or off the map
+	ForgetPath();
+	ShotLeft = ReactionTime;
+	Animate(0.f);
+	UE_LOG(LogTemp, Display, TEXT("BOTLOG fall %s stood up %.0f cm from where he was hit, room %d"), *Label, FVector::Dist(KnockedFrom, GetActorLocation()), bRoom ? 1 : 0);
 }
 
 void ABLBot::SetAlive(bool bAlive)
@@ -395,6 +445,7 @@ void ABLBot::SetAlive(bool bAlive)
 
 void ABLBot::Revive()
 {
+	if (ABLRagdoll* Lying = Fallen.Get()) { Lying->Destroy(); Fallen = nullptr; }
 	DeadLeft = 0.f;
 	Health = BotMaxHealth;
 	Forget();

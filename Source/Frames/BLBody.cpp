@@ -1,4 +1,5 @@
 #include "BLBody.h"
+#include "BLFall.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -55,11 +56,14 @@ void UBLBody::Pose(const FBLStance& S)
 	if (Joints.IsEmpty()) { return; }
 	const float DeltaSeconds = FMath::Min(GetWorld()->GetDeltaSeconds(), 0.05f);
 	Swing(DeltaSeconds);
+	const float Stood = static_cast<float>(GetWorld()->GetTimeSeconds() - RoseAt) / BLFall::RiseTime; // 0 on the floor, 1 on his feet
+	const bool bRising = IsRising();
+	Duck = bRising ? BLFall::Duck * (1.0 - BLFall::Smooth(0.45f, 1.f, Stood)) : 0.0;
 	const bool bBack = FMath::Abs(S.Way) > 1.75f; // walks backwards instead of twisting round
 	const double Side = bBack ? S.Way - FMath::Sign(S.Way) * UE_DOUBLE_PI : S.Way;
 	const double K = FMath::Clamp(S.Speed / 5.5, 0.0, 1.0), F = S.Stride * (3.5 - 1.1 * K) * (bBack ? -1.0 : 1.0);
 	const double Hip = FMath::Clamp(Side, -0.95, 0.95) * K, Breathe = FMath::Sin(S.Time * 1.7) * 0.012 * (1.0 - K);
-	const double Lean = -(0.03 + 0.17 * K) * (bBack ? -0.4 : 1.0);
+	const double Lean = -(0.03 + 0.17 * K) * (bBack ? -0.4 : 1.0) - Duck * 0.016; // gets up with his chest forward
 
 	Joint(EBLBone::Hips)->SetRelativeLocation(BLLook::BoneRest(0) + FVector(0.0, 0.0, -3.5 * K - 2.0 + FMath::Abs(FMath::Cos(F)) * 5.5 * K));
 	Turn(EBLBone::Hips, Jolt.Y * 0.3, -Hip, Lean * 0.5 - Jolt.X * 0.3);
@@ -76,8 +80,30 @@ void UBLBody::Pose(const FBLStance& S)
 	Leg(EBLBone::LegR, EBLBone::ShinR, EBLBone::FootR, F, 1.0);
 	Leg(EBLBone::LegL, EBLBone::ShinL, EBLBone::FootL, F + UE_DOUBLE_PI, -1.0);
 	for (const EBLBone Arm : { EBLBone::ArmR, EBLBone::ArmL }) { Turn(Arm, 0.0, 0.0, FMath::Sin(F * 2.0) * 0.03 * K - Breathe); }
+	if (bRising) { for (const EBLBone Kept : { EBLBone::ForeR, EBLBone::ForeL, EBLBone::Gun }) { Turn(Kept, 0.0, 0.0, 0.0); } } // the walk never turns these
 	Plant(DeltaSeconds, S.bGround);
+	if (!bRising) { return; }
+	TArray<FTransform, TInlineAllocator<16>> Goal;
+	for (const USceneComponent* One : Joints) { Goal.Add(One->GetComponentTransform()); }
+	for (int32 Bone = 0; Bone < Joints.Num(); ++Bone) // legs under him first, then the chest, head and arms
+	{
+		const bool bLow = Bone == 0 || (Bone >= static_cast<int32>(EBLBone::LegR) && Bone <= static_cast<int32>(EBLBone::FootL));
+		const float Alpha = bLow ? BLFall::Smooth(0.f, 0.6f, Stood) : BLFall::Smooth(0.1f, 0.8f, Stood);
+		if (Bone == 0) { Joints[Bone]->SetWorldLocation(FMath::Lerp(Lain[Bone].GetLocation(), Goal[Bone].GetLocation(), Alpha)); }
+		Joints[Bone]->SetWorldRotation(FQuat::Slerp(Lain[Bone].GetRotation(), Goal[Bone].GetRotation(), Alpha));
+	}
 }
+
+void UBLBody::RiseFrom(const UBLBody* Lying)
+{
+	if (!Lying || Joints.Num() != Lying->Joints.Num()) { return; }
+	Lain.Reset();
+	for (const USceneComponent* One : Lying->Joints) { Lain.Add(One->GetComponentTransform()); }
+	RoseAt = GetWorld()->GetTimeSeconds();
+	Jolt = JoltSpeed = FVector::ZeroVector;
+}
+
+bool UBLBody::IsRising() const { return !Lain.IsEmpty() && GetWorld()->GetTimeSeconds() - RoseAt < BLFall::RiseTime; }
 
 void UBLBody::Hit(const FVector& Blow)
 {
@@ -116,11 +142,11 @@ void UBLBody::Plant(float DeltaSeconds, bool bGround)
 		Slope[Side] = FMath::VInterpTo(Slope[Side], Tilt, DeltaSeconds, 14.f).GetSafeNormal();
 	}
 	Sink = FMath::FInterpTo(Sink, FMath::Min3(0.0, Rise[0], Rise[1]), static_cast<double>(DeltaSeconds), 12.0);
-	if (FMath::Abs(Rise[0]) + FMath::Abs(Rise[1]) < 0.4 && Slope[0].Z + Slope[1].Z > 1.9995) { return; } // level floor: the walk is right as it is
+	if (Duck <= 0.0 && FMath::Abs(Rise[0]) + FMath::Abs(Rise[1]) < 0.4 && Slope[0].Z + Slope[1].Z > 1.9995) { return; } // level floor: the walk is right as it is
 
 	FVector Ankle[2];
 	for (int32 Side = 0; Side < 2; ++Side) { Ankle[Side] = Joint(Legs[Side][2])->GetComponentLocation() + Up * Rise[Side]; }
-	Joint(EBLBone::Hips)->AddRelativeLocation(FVector(0.0, 0.0, Sink));
+	Joint(EBLBone::Hips)->AddRelativeLocation(FVector(0.0, 0.0, Sink - Duck));
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		USceneComponent *Thigh = Joint(Legs[Side][0]), *Shin = Joint(Legs[Side][1]), *Sole = Joint(Legs[Side][2]);

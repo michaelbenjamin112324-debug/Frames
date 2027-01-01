@@ -60,7 +60,7 @@ void ABLCharacter::AutoPlay(float DeltaSeconds)
 	FRotator Look(Auto.Hang > 0.f ? 20.0 : -2.0, Auto.Way, 0.0);
 	const ABLBot* Foe = Auto.Foe.Get();
 	const bool bFight = Auto.bSees && Foe && Auto.Hang <= 0.f;
-	if (bFight) { Look = (Foe->GetActorLocation() + FVector(0, 0, 35) - Eye).Rotation(); }
+	if (bFight) { Look = (Foe->GetActorLocation() + FVector(0, 0, Foe->IsDown() ? 0 : 35) - Eye).Rotation(); }
 	const FRotator View = FMath::RInterpTo(GetControlRotation(), Look, DeltaSeconds, bFight ? 9.f : 5.f);
 	GetController()->SetControlRotation(FRotator(View.Pitch, View.Yaw, 0.0));
 	const FVector Go = FRotator(0.0, Auto.Way, 0.0).Vector();
@@ -71,6 +71,14 @@ void ABLCharacter::AutoPlay(float DeltaSeconds)
 	const bool bOnHim = bFight && FMath::Abs(FMath::FindDeltaAngleDegrees(View.Yaw, Look.Yaw)) < 3.0 && Ammo > 0;
 	if (bOnHim && !bFiring) { FirePressed(); } else if (!bOnHim && bFiring) { FireReleased(); }
 	if (Ammo == 0 || (!bFight && Ammo < 10)) { Reload(); }
+
+	// A grenade now and then, thrown with the same key
+	Auto.Nade -= DeltaSeconds;
+	if (CookSlot >= 0) { if (CookTime > 1.7f) { GearReleased(CookSlot); } }
+	else if (bFight && Auto.Nade <= 0.f && FMath::IsWithin(FVector::Dist(Foe->GetActorLocation(), Here), 500.0, 1700.0))
+	{
+		for (int32 Slot = 0; Slot < BLWeapons::NumGear; ++Slot) { if (Gear[Slot].Kind == BLWeapons::Grenade && Gear[Slot].Left > 0) { GearPressed(Slot); Auto.Nade = 6.f; break; } }
+	}
 
 	// Feet: slide when fast, hop out of it, now and then the hook
 	Auto.Jump -= DeltaSeconds;

@@ -1107,7 +1107,7 @@ float ABLCharacter::TakeDamage(float Damage, const FDamageEvent& Event, AControl
 {
 	const ABLPlayerController* PC = Cast<ABLPlayerController>(GetController());
 	if (PC && !PC->IsMatchRunning()) { return 0.f; } // the arena goes on behind the main menu
-	const float Taken = Super::TakeDamage(Damage, Event, EventInstigator, Causer);
+	const float Taken = Super::TakeDamage(Damage, FDamageEvent(), EventInstigator, Causer);
 	Health -= Taken;
 	LastHurtTime = GetWorld()->GetTimeSeconds();
 	if (Causer) { HurtYaw = static_cast<float>((Causer->GetActorLocation() - GetActorLocation()).Rotation().Yaw); }

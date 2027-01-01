@@ -3,12 +3,14 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "BLStreet.h"
 #include "BLBot.h"
+#include "BLFx.h"
 #include "BLPlayerController.h"
 #include "BLScenery.h"
 #include "BLSounds.h"
 #include "BLStage.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Engine/DamageEvents.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -99,8 +101,9 @@ void ABLMapGameMode::Tour()
 {
 	FString Text = CVarTour.GetValueOnGameThread();
 	const bool bEyes = Text == TEXT("eyes"); // through the player's eyes, with bl.AutoPlay 1
-	const bool bFilm = bEyes || Text == TEXT("film"); // film: a camera path from Saved/Workflow/film.txt, one stop per picture, while the world crawls along
-	if (bEyes) { static FString All; if (All.IsEmpty()) { for (int32 Index = 0; Index < 420; ++Index) { All += FString::Printf(TEXT("%04d;"), Index); } } Text = All; }
+	const bool bFalls = Text == TEXT("falls"); // soldiers knocked down and standing up, one after the other
+	const bool bFilm = bEyes || bFalls || Text == TEXT("film"); // film: a camera path from Saved/Workflow/film.txt, one stop per picture, while the world crawls along
+	if (bEyes || bFalls) { static FString All; if (All.IsEmpty()) { for (int32 Index = 0; Index < 420; ++Index) { All += FString::Printf(TEXT("%04d;"), Index); } } Text = All; }
 	else if (bFilm) { static FString Path; if (Path.IsEmpty()) { FFileHelper::LoadFileToString(Path, *(FPaths::ProjectSavedDir() / TEXT("Workflow/film.txt"))); } Text = Path; }
 	if (Text.IsEmpty() || CVarAutoStart.GetValueOnGameThread() == 0 || GetWorld()->GetTimeSeconds() < 9.0) { return; }
 	TArray<FString> Stops, Part;
@@ -126,12 +129,50 @@ void ABLMapGameMode::Tour()
 		UGameplayStatics::SetGlobalTimeDilation(this, 0.055f); // writing a picture takes 0.6 s, so about a thirtieth of a second between two pictures
 		if (APlayerController* Control = GetWorld()->GetFirstPlayerController(); Control && Control->MyHUD) { Control->MyHUD->bShowHUD = false; }
 	}
+	if (bFalls) { FilmFall(); return; }
 	Stops[Stop].ParseIntoArray(Part, TEXT("/"));
 	if (Part.Num() < 7) { return; }
 	if (!TourCamera) { TourCamera = GetWorld()->SpawnActor<ACameraActor>(); TourCamera->GetCameraComponent()->bConstrainAspectRatio = false; }
 	TourCamera->SetActorLocationAndRotation(FVector(FCString::Atod(*Part[1]), FCString::Atod(*Part[2]), FCString::Atod(*Part[3])), FRotator(FCString::Atod(*Part[5]), FCString::Atod(*Part[4]), 0.0));
 	TourCamera->GetCameraComponent()->SetFieldOfView(FCString::Atof(*Part[6]));
 	if (APlayerController* Control = GetWorld()->GetFirstPlayerController()) { Control->SetViewTarget(TourCamera); }
+}
+
+void ABLMapGameMode::FilmFall()
+{
+	UWorld* World = GetWorld();
+	const int32 Shot = Stop % 105; // three and a half seconds for each
+	if (Shot == 0 || !TestBot.IsValid() || !TestBot->IsAlive())
+	{
+		FHitResult Wall;
+		const ABLBot* Last = TestBot.Get();
+		double Best = 0.0;
+		for (TActorIterator<ABLBot> It(World); It; ++It)
+		{
+			if (!It->IsAlive() || It->IsDown() || It->bHoldPosition || *It == Last) { continue; }
+			for (int32 Turn = 0; Turn < 12; ++Turn) // the side with the most room for the camera
+			{
+				const FVector At = It->GetActorLocation(), Way = FRotator(0.0, Turn * 30.0, 0.0).Vector();
+				const double Room = World->LineTraceSingleByObjectType(Wall, At, At + Way * 520.0, FCollisionObjectQueryParams(ECC_WorldStatic)) ? Wall.Distance : 520.0;
+				if (Room > Best) { Best = Room; TestBot = *It; FallView = At + Way * (Room - 60.0) + FVector(0, 0, 25); FallSeen = At; }
+			}
+		}
+	}
+	ABLBot* Bot = TestBot.Get();
+	if (!Bot) { return; }
+	if (Shot == 10)
+	{
+		FRadialDamageEvent Blow;
+		const FVector Side = FVector::CrossProduct((Bot->GetActorLocation() - FallView).GetSafeNormal2D(), FVector::UpVector);
+		Blow.Origin = Bot->GetActorLocation() - Side * (Stop / 105 % 2 ? 150.0 : -150.0);
+		ABLFx::Burst(World, EBLBurst::Boom, Blow.Origin, FVector::UpVector);
+		Bot->TakeDamage(35.f, Blow, nullptr, nullptr);
+	}
+	FallSeen = FMath::Lerp(FallSeen, Bot->GetActorLocation(), 0.15);
+	if (!TourCamera) { TourCamera = World->SpawnActor<ACameraActor>(); TourCamera->GetCameraComponent()->bConstrainAspectRatio = false; }
+	TourCamera->SetActorLocationAndRotation(FallView, (FallSeen - FVector(0, 0, 25) - FallView).Rotation());
+	TourCamera->GetCameraComponent()->SetFieldOfView(62.f);
+	if (APlayerController* Control = World->GetFirstPlayerController()) { Control->SetViewTarget(TourCamera); }
 }
 
 void ABLMapGameMode::StreetTest()

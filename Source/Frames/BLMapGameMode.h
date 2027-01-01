@@ -39,6 +39,8 @@ private:
 	int32 TestStep = 0;
 	TWeakObjectPtr<class ABLBot> TestBot;
 	void Tour();
+	void FilmFall();
+	FVector FallView = FVector::ZeroVector, FallSeen = FVector::ZeroVector;
 	void Soldier(const FTransform& Place, bool bAlly, bool bHold, const TCHAR* Label);
 	void OnSpawned(AActor* Actor);
 

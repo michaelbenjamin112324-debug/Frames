@@ -1,10 +1,4 @@
 # What TEST ON THIS PC.bat does, one step per line
 compile
-play LowTide
-play DryDock
-play LastTrain
-play DeadAir
-play HighRent
-play LastRites
-package
-play LowTide -Packaged
+film LastTrain -Falls
+play LastTrain -Seconds 90

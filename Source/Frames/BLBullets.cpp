@@ -1,5 +1,6 @@
 #include "BLBullets.h"
 #include "BLBot.h"
+#include "BLRagdoll.h"
 #include "BLCharacter.h"
 #include "BLFx.h"
 #include "BLScenery.h"
@@ -131,6 +132,7 @@ bool ABLBullets::Step(FRound& Round, float DeltaSeconds)
 void ABLBullets::Land(FRound& Round, const FHitResult& Hit)
 {
 	AActor* Struck = Hit.GetActor();
+	if (const ABLRagdoll* Lying = Cast<ABLRagdoll>(Struck); Lying && Lying->GetSoldier()) { Struck = Lying->GetSoldier(); }
 	const FVector Way = Round.Velocity.GetSafeNormal(), At = Hit.ImpactPoint;
 	const float Metres = static_cast<float>(Round.Gone / 100.0);
 	const bool bPellet = Round.Stats.Gun.Pellets > 1;

@@ -1,5 +1,6 @@
 #include "BLRagdoll.h"
 #include "BLBody.h"
+#include "BLFall.h"
 #include "BLFx.h"
 #include "Components/BoxComponent.h"
 #include "Engine/World.h"
@@ -43,7 +44,6 @@ namespace
 	}
 
 	constexpr float BurnFrom = 2.85f, BurnTime = 0.9f;
-	constexpr float LetGo = 0.55f;                        // seconds from the pose to a loose body
 	constexpr float HoldSpring = 1100.f, HoldDamp = 42.f; // how hard the joints keep the pose at first
 }
 
@@ -55,11 +55,15 @@ ABLRagdoll::ABLRagdoll()
 	Body->SetupAttachment(GetRootComponent());
 }
 
-void ABLRagdoll::Drop(UWorld* World, const UBLBody* From, const FVector& Velocity, const FVector& Push, const FVector& HitAt)
+ABLRagdoll* ABLRagdoll::Drop(UWorld* World, const UBLBody* From, const FVector& Velocity, const FVector& Push, const FVector& HitAt, AActor* Living)
 {
-	if (!World || !From) { return; }
+	if (!World || !From) { return nullptr; }
 	ABLRagdoll* Fallen = World->SpawnActor<ABLRagdoll>(From->GetComponentLocation(), FRotator::ZeroRotator);
-	if (Fallen && !Fallen->Assemble(From, Velocity, Push, HitAt)) { Fallen->Destroy(); }
+	if (!Fallen) { return nullptr; }
+	Fallen->Soldier = Living;
+	if (Fallen->Assemble(From, Velocity, Push, HitAt)) { return Fallen; }
+	Fallen->Destroy();
+	return nullptr;
 }
 
 bool ABLRagdoll::Assemble(const UBLBody* From, const FVector& Velocity, const FVector& Push, const FVector& HitAt)
@@ -105,7 +109,7 @@ bool ABLRagdoll::Assemble(const UBLBody* From, const FVector& Velocity, const FV
 	for (int32 Bone = 0; Bone < Count; ++Bone)
 	{
 		const int32 Parent = UBLBody::ParentOf(Bone);
-		if (!Boxes[Bone] || Parent == INDEX_NONE || !Boxes[Parent] || Bone == static_cast<int32>(EBLBone::Gun)) { continue; } // the gun flies free
+		if (!Boxes[Bone] || Parent == INDEX_NONE || !Boxes[Parent] || (Bone == static_cast<int32>(EBLBone::Gun) && !Soldier.IsValid())) { continue; } // the gun of a dead man flies free
 		const bool bKnee = Bone == static_cast<int32>(EBLBone::ShinR) || Bone == static_cast<int32>(EBLBone::ShinL);
 		UPhysicsConstraintComponent* Link = NewObject<UPhysicsConstraintComponent>(this);
 		Link->SetupAttachment(GetRootComponent());
@@ -123,28 +127,46 @@ bool ABLRagdoll::Assemble(const UBLBody* From, const FVector& Velocity, const FV
 	}
 	Hold(1.f);
 
-	double Nearest = TNumericLimits<double>::Max();
-	for (int32 Bone = 0; Bone < Count; ++Bone)
-	{
-		if (!Boxes[Bone] || Bone == static_cast<int32>(EBLBone::Gun)) { continue; }
-		const double Far = FVector::DistSquared(Boxes[Bone]->GetComponentLocation(), HitAt);
-		if (Far < Nearest) { Nearest = Far; Struck = Bone; }
-	}
 	for (int32 Bone = 0; Bone < Count; ++Bone)
 	{
 		UBoxComponent* Box = Boxes[Bone];
 		if (!Box) { continue; }
 		const EBLBone Name = static_cast<EBLBone>(Bone);
-		const double Share = (Bone == Struck ? 1.2 : 0.0) + (Name == EBLBone::Chest ? 0.55 : Name == EBLBone::Hips ? 0.25 : 0.0);
-		Box->SetPhysicsLinearVelocity(Velocity + Push * Share);
+		Box->SetPhysicsLinearVelocity(Velocity);
 		if (Name == EBLBone::Chest) { Box->SetPhysicsAngularVelocityInDegrees(FMath::VRand() * 110.0); }
 		if (Name == EBLBone::ShinR || Name == EBLBone::ShinL) // the knees give
 		{
 			Box->SetPhysicsAngularVelocityInRadians(Places[UBLBody::ParentOf(Bone)].GetRotation().GetRightVector() * FMath::FRandRange(3.0, 7.0));
 		}
 	}
+	this->Push(Push, HitAt);
 	return true;
 }
+
+void ABLRagdoll::Push(const FVector& Speed, const FVector& HitAt)
+{
+	int32 Struck = static_cast<int32>(EBLBone::Chest);
+	double Nearest = TNumericLimits<double>::Max();
+	for (int32 Bone = 0; Bone < Boxes.Num(); ++Bone)
+	{
+		if (!Boxes[Bone] || Bone == static_cast<int32>(EBLBone::Gun)) { continue; }
+		const double Far = FVector::DistSquared(Boxes[Bone]->GetComponentLocation(), HitAt);
+		if (Far < Nearest) { Nearest = Far; Struck = Bone; }
+	}
+	for (int32 Bone = 0; Bone < Boxes.Num(); ++Bone)
+	{
+		const EBLBone Name = static_cast<EBLBone>(Bone);
+		const double Share = (Bone == Struck ? 1.2 : 0.0) + (Name == EBLBone::Chest ? 0.55 : Name == EBLBone::Hips ? 0.25 : 0.0);
+		if (Boxes[Bone] && Share > 0.0) { Boxes[Bone]->SetPhysicsLinearVelocity(Speed * Share, true); }
+	}
+	Still = 0.f;
+}
+
+bool ABLRagdoll::MayRise() const { return BLFall::MayRise(Age, Still); }
+
+FVector ABLRagdoll::HipsAt() const { return Boxes[static_cast<int32>(EBLBone::Hips)]->GetComponentLocation(); }
+
+bool ABLRagdoll::IsHead(const UPrimitiveComponent* Part) const { return Part && Part == Boxes[static_cast<int32>(EBLBone::Head)].Get(); }
 
 void ABLRagdoll::Hold(float Strength)
 {
@@ -155,16 +177,17 @@ void ABLRagdoll::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Age += DeltaSeconds;
-	if (!bLoose)
-	{
-		bLoose = Age >= LetGo;
-		Hold(bLoose ? 0.f : 1.f - FMath::SmoothStep(0.f, LetGo, Age));
-	}
-	Body->SetGone(FMath::Clamp((Age - BurnFrom) / BurnTime, 0.f, 1.f));
-	if (Age > BurnFrom && !bAsh)
+	const float Speed = static_cast<float>(Boxes[static_cast<int32>(EBLBone::Chest)]->GetPhysicsLinearVelocity().Size());
+	Still = Speed < BLFall::CalmSpeed ? Still + DeltaSeconds : 0.f;
+	const float Wish = BLFall::Grip(Age, Speed, Soldier.IsValid());
+	if (FMath::Abs(Wish - Grip) > 0.02f || (Wish <= 0.f && Grip > 0.f)) { Grip = Wish; Hold(Grip); } // a body at rest is left alone, so it can sleep
+	if (Soldier.IsValid()) { return; }
+	const float Lain = Age - AshFrom;
+	Body->SetGone(FMath::Clamp((Lain - BurnFrom) / BurnTime, 0.f, 1.f));
+	if (Lain > BurnFrom && !bAsh)
 	{
 		bAsh = true;
 		if (const UBoxComponent* Chest = Boxes[static_cast<int32>(EBLBone::Chest)]) { ABLFx::Burst(GetWorld(), EBLBurst::Ash, Chest->GetComponentLocation(), FVector::UpVector, Body->GetUniform().Glow); }
 	}
-	if (Age > BurnFrom + BurnTime) { Destroy(); }
+	if (Lain > BurnFrom + BurnTime) { Destroy(); }
 }

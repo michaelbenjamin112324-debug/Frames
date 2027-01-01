@@ -37,6 +37,9 @@ public:
 	void Hit(const FVector& Blow);
 	/** Takes over the exact pose and place of another body. */
 	void CopyPose(const UBLBody* Other);
+	/** Stands up from where the other body lies: Pose() blends from there to the walk for a second. */
+	void RiseFrom(const UBLBody* Lying);
+	bool IsRising() const;
 	/** 0 whole, 1 burnt away. */
 	void SetGone(float Value);
 
@@ -60,5 +63,7 @@ private:
 	FVector Jolt = FVector::ZeroVector, JoltSpeed = FVector::ZeroVector; // relative to the facing: X forwards, Y right
 	double Rise[2] = {};     // ground under the right and left foot, against the floor he stands on
 	FVector Slope[2] = { FVector::UpVector, FVector::UpVector };
+	TArray<FTransform> Lain; // the joints as they lay on the floor
+	double RoseAt = -100.0, Duck = 0.0;
 	double Sink = 0.0;       // the hips come down until the lower foot reaches
 };
