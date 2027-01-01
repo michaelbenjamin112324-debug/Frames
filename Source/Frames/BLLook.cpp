@@ -134,12 +134,11 @@ UMaterialInstanceDynamic* BLLook::PaintMan(UMeshComponent* Man, const TCHAR* Nam
 	for (const TCHAR* Channel : { TEXT("C"), TEXT("M"), TEXT("N") }) { Mat->SetTextureParameterValue(Channel, FindTexture(FString::Printf(TEXT("T_%s_%s"), Name, Channel))); }
 	Mat->SetVectorParameterValue(TEXT("Color"), Uniform.Paint);
 	Mat->SetVectorParameterValue(TEXT("Hot"), Uniform.Glow);
-	Mat->SetScalarParameterValue(TEXT("RimPower"), Uniform.Rim);
+	Mat->SetScalarParameterValue(TEXT("RimPower"), Uniform.Rim * 0.35f); // skin and cloth need less than armour did
 	Man->SetMaterial(0, Mat);
 	return Mat;
 }
 
-TArrayView<const FBLBodyPart> BLLook::BodyParts() { return MakeArrayView(GBodyParts); }
 const FVector& BLLook::BoneRest(int32 Bone) { return GBoneRest[Bone]; }
 
 const FBLModelFit* BLLook::FindFit(const TCHAR* Name)

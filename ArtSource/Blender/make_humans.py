@@ -72,7 +72,7 @@ def mat(name, color, rough, metal=0.0, paint=0.0, glow=0.0, sheet=None, grain=No
     C = mix(math_('MULTIPLY', ramp(o, .75, .25), dirt), C, (.012, .010, .008)); low = node('SeparateXYZ'); g = node('NewGeometry'); L.new(g.outputs['Position'], low.inputs[0]); C = mix(math_('MULTIPLY', math_('MULTIPLY', ramp(low.outputs[2], .55, .0), ramp(noise_(14, 6), .35, .65)), .5 * dirt), C, (.10, .085, .07))
     b = node('BsdfPrincipled'); e = node('Emission'); out = node('OutputMaterial'); L.new(bump.outputs[0], b.inputs['Normal'])
     k1 = node('CombineColor'); L.new(R, k1.inputs[0]); L.new(Me, k1.inputs[1]); L.new(P, k1.inputs[2]); k2 = node('CombineColor'); [L.new(G, k2.inputs[i]) for i in range(3)]; lin = node('Gamma'); lin.inputs[1].default_value = 1.0; L.new(C, lin.inputs[0])
-    MATS[name] = dict(m=m, C=lin.outputs[0], K=k1.outputs[0], G=k2.outputs[0], emit=e, bsdf=b, out=out); L.new(b.outputs[0], out.inputs[0]); return m
+    MATS[name] = dict(plain=(color, rough, metal, paint, glow, sheet), m=m, C=lin.outputs[0], K=k1.outputs[0], G=k2.outputs[0], emit=e, bsdf=b, out=out); L.new(b.outputs[0], out.inputs[0]); return m
 
 # ------------------------------------------------------------------ pieces
 parts = []
@@ -440,6 +440,18 @@ def plain(o, n, look):
     o.data.materials.clear(); o.data.materials.append(m)
     for p in o.data.polygons: p.material_index = 0
 
+def loose(name, tint):
+    """All pieces on their own with plain colours, for films of how it goes together: <name>_parts.glb, numbered in the order they were made."""
+    from PIL import Image
+    for n, q in MATS.items():
+        m = q['m']; color, rough, metal, paint, glow, sheet = q['plain']; m.node_tree.nodes.clear(); t = m.node_tree; b = t.nodes.new('ShaderNodeBsdfPrincipled'); o = t.nodes.new('ShaderNodeOutputMaterial'); t.links.new(b.outputs[0], o.inputs[0]); c = tuple(a * (1 - paint + paint * k) for a, k in zip(color, tint)); b.inputs['Base Color'].default_value = (*c, 1); b.inputs['Roughness'].default_value = rough; b.inputs['Metallic'].default_value = metal
+        if glow: b.inputs['Emission Color'].default_value = (*[min(1, k * 1.6) for k in tint], 1); b.inputs['Emission Strength'].default_value = 8
+        if sheet:
+            d = Image.open(f'{TMP}/{sheet}_d.png'); g = Image.open(f'{TMP}/{sheet}_h.png').split(); srgb = lambda x: int(255 * (12.92 * x if x < .0031 else 1.055 * x ** (1 / 2.4) - .055)); flat = Image.new('RGBA', d.size, (*[srgb(x) for x in c], 255)); flat.alpha_composite(d); k = np.asarray(flat.convert('RGB'), np.float32); p = np.asarray(g[1].resize(d.size), np.float32)[..., None] / 255; l = np.asarray(g[2].resize(d.size), np.float32)[..., None] / 255; w = np.array([srgb(x) / 255 for x in tint]); k = k * (1 - p + p * w); k = k * (1 - l) + l * w * 255; f = f'{TMP}/{name}_{n}_flat.png'; Image.fromarray(k.astype('uint8')).resize((1024, 1024)).save(f)
+            i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(f); u = t.nodes.new('ShaderNodeUVMap'); u.uv_map = 'draw'; t.links.new(u.outputs[0], i.inputs[0]); t.links.new(i.outputs[0], b.inputs['Base Color'])
+    for i, o in enumerate(parts): o.name = '%03d_%s' % (i, o.data.materials[0].name); o.vertex_groups.clear()
+    bpy.ops.export_scene.gltf(filepath=f'{OUT}/{name}_parts.glb', export_format='GLB', export_image_format='JPEG', export_animations=False); print(name, len(parts), 'pieces', flush=True)
+
 def picture(name, d, at, scale, res=(620, 1000), samples=24):
     s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.samples = samples; s.cycles.use_denoising = False; s.render.resolution_x, s.render.resolution_y = res; s.render.film_transparent = False; s.view_settings.view_transform = 'AgX'
     if 'cam' not in bpy.data.objects:
@@ -450,7 +462,9 @@ def picture(name, d, at, scale, res=(620, 1000), samples=24):
 
 if __name__ == '__main__':
     for look in ONLY:
-        bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); parts.clear(); MAKERS[look](); o = finish('SK_' + NAMES[look]); n = NAMES[look]
+        bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); parts.clear(); MAKERS[look]()
+        if '--parts' in sys.argv: loose(NAMES[look], ((.9, .22, .05), (.75, .6, .05), (.05, .5, .6))[look]); continue
+        o = finish('SK_' + NAMES[look]); n = NAMES[look]
         if '--look-only' not in sys.argv: bake(o, n); plain(o, n, look)
         r = rig(o)
         if '--look-only' not in sys.argv:

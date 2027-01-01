@@ -105,7 +105,7 @@ void UBLJolt::Tick(float DeltaSeconds)
 	{
 		const UCapsuleComponent* Capsule = It->GetCapsuleComponent();
 		int32* Number = Walkers.Find(*It);
-		if (!Number) { Number = &Walkers.Add(*It, Physics->AddWalker(Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight())); }
+		if (!Number) { Number = &Walkers.Add(*It, Physics->AddWalker(0.55f * Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight())); }
 		const FVector At = It->GetActorLocation(), Going = It->GetVelocity();
 		const double Here[3] = { At.X, At.Y, At.Z };
 		const float Way[3] = { static_cast<float>(Going.X), static_cast<float>(Going.Y), static_cast<float>(Going.Z) };

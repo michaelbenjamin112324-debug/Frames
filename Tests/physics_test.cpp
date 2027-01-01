@@ -48,6 +48,26 @@ static FFall Fall(float PushX, float PushZ, float Grip, double Up = 0)
 	return Out;
 }
 
+/** Somebody walks right through him as he falls. How far does a joint open? */
+static double Trampled(bool bKicked)
+{
+	FBLPhysics World; Floor(World);
+	const std::vector<FBLLimb> Man = Standing();
+	const int First = World.AddMan(Man.data(), BLMan::NumLimbs, bKicked), Friend = World.AddWalker(22, 88);
+	double Loosest = 0;
+	for (int Frame = 0; Frame < 90; ++Frame)
+	{
+		const double At[3] = { -60 + Frame * 4.0, 15, 90 }; const float Going[3] = { 240, 0, 0 };
+		World.Walk(Friend, At, Going, true); World.Step(1.f / 60);
+		for (int I = 1; I < BLMan::NumLimbs; ++I)
+		{
+			const int P = Man[I].Parent; if (Man[I].Mass <= 0 || P < 0) { continue; }
+			double A[3], B[3]; BLMan::Seen(Man[I].Place, Man[I].Joint, World.Where(First + I), A); BLMan::Seen(Man[P].Place, Man[I].Joint, World.Where(First + P), B); Loosest = std::fmax(Loosest, Dist(A, B));
+		}
+	}
+	return Loosest;
+}
+
 int main()
 {
 	for (const float Push : { 0.f, 300.f, 900.f })
@@ -56,6 +76,7 @@ int main()
 		std::printf("       push %.0f: lies still after %.1f s, %.1f m away, head at %.0f cm, joints open %.1f cm at most, lowest %.1f cm\n", Push, F.Settled, F.Far / 100, F.Head, F.Loosest, F.Lowest);
 		Check(F.bSound && F.Settled > 0 && F.Settled < 4.5, "falls and comes to rest"); Check(F.Lowest > 1, "never sinks into the floor"); Check(F.Loosest < 6, "his joints hold"); Check(F.Head < 60, "ends up lying down");
 	}
+	const double Friend = Trampled(false), Foe = Trampled(true); std::printf("       walked through: joints open %.1f cm, %.1f when he can be kicked\n", Friend, Foe); Check(Friend < 3 && Foe < 12, "a friend walking through him does not pull him apart");
 	const FFall High = Fall(1400, 200, 0.2f, 900); Check(High.bSound && High.Lowest > 0 && High.Loosest < 12, "survives a fall of nine metres at 50 km/h in one piece");
 
 	{ // the knee bends one way

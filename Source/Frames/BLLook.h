@@ -31,16 +31,6 @@ struct FBLLamp
 	float Radius;
 };
 
-/** One plate set of the soldier: which bone moves it, which class wears it. From ArtSource/split_models.py. */
-struct FBLBodyPart
-{
-	const TCHAR* Name;
-	int32 Bone;
-	int32 Kit;
-	float Low[3];
-	float Size[3];
-};
-
 /** Where a model sits relative to its own origin, whatever scale and pivot the import gave it. */
 struct FBLModelFit
 {
@@ -99,6 +89,5 @@ namespace BLLook
 	bool Attach(UStaticMeshComponent* Part, const TCHAR* Name, const FVector& Location, const FLinearColor& Accent);
 	const FBLModelFit* FindFit(const TCHAR* Name);
 
-	TArrayView<const FBLBodyPart> BodyParts();
 	const FVector& BoneRest(int32 Bone);
 }

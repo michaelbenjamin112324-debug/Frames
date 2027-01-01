@@ -379,7 +379,7 @@ def _import_men_pictures(force):
     for name in MEN + GUNS:
         for channel in "CMN":
             path = "{}/T_{}_{}".format(LOOK, name, channel)
-            if EAL.does_asset_exist(path) and not force:
+            if (EAL.does_asset_exist(path) and not force) or not os.path.exists(_source("{}/T_{}_{}.png".format("Humans" if name in MEN else "Guns", name, channel))):
                 continue
             task = unreal.AssetImportTask()
             for key, value in (("filename", _source("{}/T_{}_{}.png".format("Humans" if name in MEN else "Guns", name, channel))), ("destination_path", LOOK), ("automated", True), ("replace_existing", True), ("save", False)):

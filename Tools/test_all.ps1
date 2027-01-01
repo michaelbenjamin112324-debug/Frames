@@ -1,6 +1,6 @@
 # Everything in one go, for TEST ON THIS PC.bat. Reads Tools\test_plan.txt: one line per step, such as "build DryDock".
 # The report is written step by step, so it can be read while the test runs.
-# After every step that works the graphics card, the PC rests: at least half a minute, and until the card is back at 58 degrees (five minutes at most).
+# After every step that works the graphics card, the PC rests: at least a minute, and until the card is back at 52 degrees (six minutes at most).
 $Game = Split-Path $PSScriptRoot; $Logs = "$Game\Saved\Workflow"; $Report = "$Logs\report.txt"; $Heat = "$Logs\heat.txt"
 New-Item -ItemType Directory -Force $Logs | Out-Null
 $gpu = (Get-CimInstance Win32_VideoController | ForEach-Object Name) -join ', '; $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name; $ram = [Math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
@@ -18,7 +18,7 @@ foreach ($line in Get-Content "$PSScriptRoot\test_plan.txt") {
     "", "== $step   exit $code   $([Math]::Round($w.Elapsed.TotalSeconds)) s   warmest $most C" | Add-Content $Report -Encoding UTF8; $out | Add-Content $Report -Encoding UTF8
     if ($code -and $step -eq 'compile') { break } # nothing else makes sense
     if ($step -notmatch '^(play|film|tour)') { continue }
-    $r = [Diagnostics.Stopwatch]::StartNew(); Start-Sleep 30; while ($r.Elapsed.TotalSeconds -lt 300 -and (Get-Heat) -gt 58) { Start-Sleep 5 }
+    $r = [Diagnostics.Stopwatch]::StartNew(); Start-Sleep 60; while ($r.Elapsed.TotalSeconds -lt 360 -and (Get-Heat) -gt 52) { Start-Sleep 5 }
     "rested $([Math]::Round($r.Elapsed.TotalSeconds)) s, now $(Get-Heat) C" | Add-Content $Report -Encoding UTF8
 }
 "", "FINISHED $(Get-Date -Format s)" | Add-Content $Report -Encoding UTF8

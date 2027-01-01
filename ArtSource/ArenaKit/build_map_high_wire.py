@@ -48,7 +48,7 @@ def half(S):  # written for the west team
     # ---- the stack: containers to climb, with a seat at the top
     f = 'Layout/Stack'
     S.K('Container_600x240x260', -1800, 2140, 0, 0, f, Surface='Metal_Rust'); S.K('Container_600x240x260', -1060, 1960, 0, 90, f, Surface=own); S.K('Container_600x240x260', -520, 2200, 0, 0, f, Surface='Metal_Purple'); S.K('Container_600x240x260', -640, 2200, 260, 0, f, Surface='Metal_Blue' if S.west else 'Metal_Coral')
-    S.K('Case_200x200x200', -1390, 2250, 0, 0, f, Surface='Shell_Orange'); S.K('Case_100x100x100', -1390, 2080, 0, 0, f, Surface='Shell_Bone'); S.K('Case_200x200x200', -560, 1900, 0, 10, f, Surface='Shell_Bone')
+    S.K('Case_200x200x200', -1390, 2250, 0, 0, f, Surface='Shell_Orange'); S.K('Case_100x100x100', -1390, 2080, 0, 0, f, Surface='Shell_Bone'); S.K('Case_200x200x200', -430, 1740, 0, 10, f, Surface='Shell_Bone')
     # ---- the open ground
     f = 'Layout/Ground'
     S.K('Container_600x240x260', -2150, -160, 0, 90, f, Surface='Metal_Tin'); S.K('Case_160x100x100', -1960, 40, 0, 90, f, Surface='Shell_Slate'); S.K('CarWreck_440x190x140', -1500, 250, 0, 60, f); S.K('Barrier_200x110', -1500, -330, 0, 90, f)

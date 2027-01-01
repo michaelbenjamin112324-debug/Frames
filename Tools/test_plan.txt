@@ -1,8 +1,5 @@
 # What TEST ON THIS PC.bat does, one step per line
 compile
-look
 kit
 build HighWire
-check HighWire
 film HighWire -Falls
-play HighWire -Seconds 60

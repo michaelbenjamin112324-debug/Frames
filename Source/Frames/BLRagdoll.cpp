@@ -75,7 +75,7 @@ bool ABLRagdoll::Assemble(const UBLBody* From, const FVector& Velocity, const FV
 	}
 
 	FBLPhysics& World = Jolt->Things();
-	First = World.AddMan(Limbs, Count);
+	First = World.AddMan(Limbs, Count, !Soldier.IsValid()); // his friends step over him, or they would drag him along
 	World.Hold(First, 1.f);
 	float Going[3];
 	Flat(Velocity, Going);

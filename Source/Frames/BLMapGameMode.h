@@ -40,6 +40,7 @@ private:
 	TWeakObjectPtr<class ABLBot> TestBot;
 	void Tour();
 	void FilmFall();
+	void FilmMenu();
 	FVector FallView = FVector::ZeroVector, FallSeen = FVector::ZeroVector;
 	void Soldier(const FTransform& Place, bool bAlly, bool bHold, const TCHAR* Label);
 	void OnSpawned(AActor* Actor);

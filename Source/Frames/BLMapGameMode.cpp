@@ -5,6 +5,7 @@
 #include "BLBot.h"
 #include "BLFx.h"
 #include "BLJolt.h"
+#include "BLLoadouts.h"
 #include "BLPlayerController.h"
 #include "BLScenery.h"
 #include "BLSounds.h"
@@ -103,10 +104,11 @@ void ABLMapGameMode::Tour()
 	FString Text = CVarTour.GetValueOnGameThread();
 	const bool bEyes = Text == TEXT("eyes"); // through the player's eyes, with bl.AutoPlay 1
 	const bool bFalls = Text == TEXT("falls"); // soldiers knocked down and standing up, one after the other
-	const bool bFilm = bEyes || bFalls || Text == TEXT("film"); // film: a camera path from Saved/Workflow/film.txt, one stop per picture, while the world crawls along
-	if (bEyes || bFalls) { static FString All; if (All.IsEmpty()) { for (int32 Index = 0; Index < 420; ++Index) { All += FString::Printf(TEXT("%04d;"), Index); } } Text = All; }
+	const bool bMenu = Text == TEXT("menu"); // the frame screen, while somebody tries everything on
+	const bool bFilm = bEyes || bFalls || bMenu || Text == TEXT("film"); // film: a camera path from Saved/Workflow/film.txt, one stop per picture, while the world crawls along
+	if (bEyes || bFalls || bMenu) { static FString All; if (All.IsEmpty()) { for (int32 Index = 0; Index < 420; ++Index) { All += FString::Printf(TEXT("%04d;"), Index); } } Text = All; }
 	else if (bFilm) { static FString Path; if (Path.IsEmpty()) { FFileHelper::LoadFileToString(Path, *(FPaths::ProjectSavedDir() / TEXT("Workflow/film.txt"))); } Text = Path; }
-	if (Text.IsEmpty() || CVarAutoStart.GetValueOnGameThread() == 0 || GetWorld()->GetTimeSeconds() < 9.0) { return; }
+	if (Text.IsEmpty() || (CVarAutoStart.GetValueOnGameThread() == 0 && !bMenu) || GetWorld()->GetTimeSeconds() < 9.0) { return; }
 	TArray<FString> Stops, Part;
 	Text.ParseIntoArray(Stops, TEXT(";"));
 	if (Stop >= Stops.Num()) { return; }
@@ -118,7 +120,7 @@ void ABLMapGameMode::Tour()
 		if (Frames == Last)
 		{
 			if (!bFilm) { UE_LOG(LogTemp, Display, TEXT("BOTLOG photo %s: 330 frames in %.1f s"), *Part[0], FPlatformTime::Seconds() - StopClock); }
-			FScreenshotRequest::RequestScreenshot(TEXT("ak_photo_") + Part[0], false, false);
+			FScreenshotRequest::RequestScreenshot(TEXT("ak_photo_") + Part[0], bMenu, false);
 		}
 		if (Frames < Last + (bFilm ? 2 : 6)) { return; }
 	}
@@ -131,12 +133,32 @@ void ABLMapGameMode::Tour()
 		if (APlayerController* Control = GetWorld()->GetFirstPlayerController(); Control && Control->MyHUD) { Control->MyHUD->bShowHUD = false; }
 	}
 	if (bFalls) { FilmFall(); return; }
+	if (bMenu) { FilmMenu(); return; }
 	Stops[Stop].ParseIntoArray(Part, TEXT("/"));
 	if (Part.Num() < 7) { return; }
 	if (!TourCamera) { TourCamera = GetWorld()->SpawnActor<ACameraActor>(); TourCamera->GetCameraComponent()->bConstrainAspectRatio = false; }
 	TourCamera->SetActorLocationAndRotation(FVector(FCString::Atod(*Part[1]), FCString::Atod(*Part[2]), FCString::Atod(*Part[3])), FRotator(FCString::Atod(*Part[5]), FCString::Atod(*Part[4]), 0.0));
 	TourCamera->GetCameraComponent()->SetFieldOfView(FCString::Atof(*Part[6]));
 	if (APlayerController* Control = GetWorld()->GetFirstPlayerController()) { Control->SetViewTarget(TourCamera); }
+}
+
+void ABLMapGameMode::FilmMenu()
+{
+	ABLPlayerController* Control = Cast<ABLPlayerController>(GetWorld()->GetFirstPlayerController());
+	UBLLoadouts* Frame = GetGameInstance()->GetSubsystem<UBLLoadouts>();
+	if (!Control || !Frame) { return; }
+	if (Stop == 0) { Control->OpenClasses(); }
+	const int32 Turn = Stop / 14; // about half a second for each choice
+	if (Stop % 14 != 7) { return; }
+	switch (Turn % 6)
+	{
+	case 0: Frame->SetLook((Turn / 6 + 1) % BLWeapons::NumLooks); break;
+	case 1: Frame->SetColor((Turn / 6 * 2 + 1) % BLWeapons::NumColors); break;
+	case 2: Frame->SetGun(0, (Turn / 6 * 2 + 3) % BLWeapons::NumGuns); break;
+	case 3: Frame->SetPart(0, BLWeapons::Optic, (Turn / 6 + 2) % 3); break;
+	case 4: Frame->SetTrait((Turn / 6 + 1) % BLWeapons::NumTraits); break;
+	default: Frame->SetPart(0, BLWeapons::Muzzle, (Turn / 6 + 1) % 4); break;
+	}
 }
 
 void ABLMapGameMode::FilmFall()

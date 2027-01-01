@@ -27,7 +27,7 @@ using namespace JPH;
 namespace
 {
 	constexpr float Cm = 0.01f; // Jolt counts in metres
-	enum : ObjectLayer { Fixed, Loose, Walker, NumLayers };
+	enum : ObjectLayer { Fixed, Loose, Walker, Ghost, NumLayers }; // Ghost: loose, but nobody can kick it
 
 	struct FLayers final : BroadPhaseLayerInterface, ObjectVsBroadPhaseLayerFilter, ObjectLayerPairFilter
 	{
@@ -36,8 +36,8 @@ namespace
 #if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
 		const char* GetBroadPhaseLayerName(BroadPhaseLayer Layer) const override { return Layer == BroadPhaseLayer(0) ? "fixed" : "loose"; }
 #endif
-		bool ShouldCollide(ObjectLayer A, BroadPhaseLayer B) const override { return A == Loose || (A == Walker && B == BroadPhaseLayer(1)); }
-		bool ShouldCollide(ObjectLayer A, ObjectLayer B) const override { return A == Loose ? true : B == Loose; }
+		bool ShouldCollide(ObjectLayer A, BroadPhaseLayer B) const override { return A == Loose || A == Ghost || (A == Walker && B == BroadPhaseLayer(1)); }
+		bool ShouldCollide(ObjectLayer A, ObjectLayer B) const override { return (A == Walker && B == Ghost) || (A == Ghost && B == Walker) ? false : A == Loose || A == Ghost || B == Loose || B == Ghost; }
 	};
 
 	/** The limbs of one man never push each other: in the pose he falls from, they overlap. */
@@ -223,7 +223,7 @@ float FBLPhysics::Knock(int Body)
 	return Hard;
 }
 
-int FBLPhysics::AddMan(const FBLLimb* Limbs, int Count)
+int FBLPhysics::AddMan(const FBLLimb* Limbs, int Count, bool bKicked)
 {
 	const CollisionGroup Group(In->OwnLimbs, In->NextGroup++, 0);
 	std::vector<BodyID> Made;
@@ -239,7 +239,7 @@ int FBLPhysics::AddMan(const FBLLimb* Limbs, int Count)
 			Form = new RotatedTranslatedShape(Vec3::sZero(), Quat::sFromTo(Vec3::sAxisY(), Vec3::sAxisX()), new CapsuleShape(std::max(0.01f, Limb.Half[0] * Cm - Radius), Radius));
 		}
 		else { Form = BoxOf(Limb.Half); }
-		BodyCreationSettings Set(Form, Metres(Limb.Place.At), Q(Limb.Place.Turn), EMotionType::Dynamic, Loose);
+		BodyCreationSettings Set(Form, Metres(Limb.Place.At), Q(Limb.Place.Turn), EMotionType::Dynamic, bKicked ? Loose : Ghost);
 		Set.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
 		Set.mMassPropertiesOverride.mMass = Limb.Mass;
 		Set.mInertiaMultiplier = 1.6f; // thin forearms would tremble

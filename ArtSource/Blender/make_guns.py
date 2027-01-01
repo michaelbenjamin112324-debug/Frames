@@ -53,15 +53,15 @@ def stock(x0, x1, z, m='Polymer', tall=9.5, cheek=True, tube_=True):
     if cheek: prof(m, [(x1 + .8, z + 2.3), (x1 + 1.6, z + 3.3), (x1 + L * .5, z + 3.3), (x1 + L * .58, z + 2.0)], 2.7, .35)
 def sights(x0, x1, z):
     for x in (x0, x1): box('Gunmetal', (x, 0, z + .5), (2.2, 2.0, 1.0), bevel=.12)
-def side_uv(x0, x1, z0, z1): return lambda v, cc: (((v[0] * 100 - x0) / (x1 - x0)), (v[2] * 100 - z0) / (z1 - z0))
+def side_uv(x0, x1, z0, z1): return lambda v, cc: ((lambda u: 1 - u if cc[1] > 0 else u)((v[0] * 100 - x0) / (x1 - x0)), (v[2] * 100 - z0) / (z1 - z0))  # so that words read right on both sides
 def controls(x, z, w): tube('Steel', (x, w / 2, z), (x, w / 2 + .35, z), .5, n=14); box('Steel', (x + .8, w / 2 + .3, z + .1), (1.7, .3, .55), (0, 12, 0), bevel=.1); box('Gunmetal', (x + 6.2, -w / 2 - .1, z + .4), (1.2, .5, 1.2), bevel=.15); tube('Steel', (x + 7.6, w / 2, z + 1.4), (x + 7.6, w / 2 + .4, z + 1.4), .55, n=14)
 def sling(x, z): hose('Steel', [(x - .9, 0, z), (x - .8, 0, z - 1.3), (x + .8, 0, z - 1.3), (x + .9, 0, z)], .18)
 
 def AR():                                                       # a short-stroke carbine: upper, lower, free-floated fore-end
     u = side_uv(-18, 8, -4.5, 5.5); prof('Receiver', [(-17, 4.0), (-17, .6), (8, .6), (8, 4.3), (4, 4.6), (-15.5, 4.6)], 3.5, .22, uv=u); prof('Lower', [(-17.2, .7), (-17.2, -1.4), (-15.5, -2.4), (-3.9, -2.6), (-3.4, -5.4), (4.4, -5.0), (4.9, .7)], 3.1, .2, uv=u)
-    rail(-16.4, 34, 4.6); guard(8, 35, 2.1, 2.5, rows=6, slot=2.9); tube('Gunmetal', (30, 0, 2.1), (41, 0, 2.1), .95, n=18); box('Gunmetal', (36.3, 0, 2.6), (2.0, 2.2, 2.9), bevel=.2); brake(40.5, 2.1, 5.5, 1.2); grip(); trigger(); magazine(.6, -4.6, 16.5); port(-3.0, 2.5, 6.6, 1.8, 3.5); controls(-13, -.2, 3.1); pins(((-15.4, -.3), (3.9, -.2), (-10.4, -.9)), 3.1)
+    rail(-16.4, 34, 4.6); guard(8, 35, 2.1, 2.5, rows=6, slot=2.9); tube('Gunmetal', (30, 0, 2.1), (41, 0, 2.1), .95, n=18); box('Gunmetal', (36.3, 0, 2.6), (2.0, 2.2, 2.9), bevel=.2); brake(40.5, 2.1, 5.5, 1.2); grip(); trigger(); magazine(.6, -4.6, 14.5); port(-3.0, 2.5, 6.6, 1.8, 3.5); controls(-13, -.2, 3.1); pins(((-15.4, -.3), (3.9, -.2), (-10.4, -.9)), 3.1)
     prof('Gunmetal', [(-17.2, 3.9), (-20, 3.9), (-20, 3.2), (-17.2, 3.0)], 3.9, .15); stock(-17.2, -37.5, 1.9); box('Paint', (21, 2.12, 2.1), (9, .12, .9), bevel=.03); box('Paint', (21, -2.12, 2.1), (9, .12, .9), bevel=.03); sling(-34, -4.2)
-    return dict(MuzzleX=46, MuzzleZ=2.1, OpticX=-5, Top=5.45, GripX=20, Under=-.55, MagazineX=2, MagazineBottom=-21.5)
+    return dict(MuzzleX=46, MuzzleZ=2.1, OpticX=-5, Top=5.45, GripX=20, Under=-.55, MagazineX=2, MagazineBottom=-19.6)
 def Compact():                                                  # a machine pistol with a folded wire stock and the magazine in front
     u = side_uv(-20, 20, -4, 5); prof('Receiver', [(-17.5, 4.1), (-18, 1.2), (-16, -2.2), (-2, -2.5), (-1.6, -5.2), (5.6, -5.2), (6.2, -1.2), (18, -.6), (18.6, .4), (18.6, 4.1), (17.4, 4.5), (-16.4, 4.5)], 3.6, .3, uv=u)
     rail(-15, 17, 4.5); tube('Gunmetal', (18, 0, 2.2), (23, 0, 2.2), 1.15, n=18); brake(22, 2.2, 4.4, 1.5, 2); grip(long=9.4); trigger(); magazine(2.0, -5.0, 17.5, w=2.1, d=4.6, bend=.8); port(-4.5, 2.5, 5.4, 1.6, 3.6); controls(-13.5, .0, 3.6); pins(((-15, 1), (8, 0), (15, 1.2)), 3.6)
@@ -161,6 +161,7 @@ if __name__ == '__main__':
         bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); parts.clear(); extra = {}
         if n in GUNS: plate_sheet(n); materials(); extra = GUNS[n]()
         else: make, mid = own()[n]; make()
+        if '--parts' in ARGS: H.loose(n, (.9, .22, .05)); continue
         H.SIZE = 512 if n in ATTACHMENTS else 2048 if n not in ('Scope2x', 'Scope4x', 'Pistol') else 1024; o = H.finish('SM_' + n, ('Receiver', 'Lower'))
         if n not in GUNS: o.data.transform(H.M.Translation(-V(mid))); o.data.transform(H.M.Scale(1.12, 4))
         if not look: H.bake(o, n); H.plain(o, n, 0)

@@ -55,7 +55,7 @@ public:
 	void Blast(const double At[3], float Reach, float Cms);              // away from At, half of it up, less with the distance
 
 	// ---- men. Limbs[0] is the hips; a limb comes after its parent, one without weight gets no body, one without a parent flies free. Returns the number of the first body, the others follow
-	int AddMan(const FBLLimb* Limbs, int Count);
+	int AddMan(const FBLLimb* Limbs, int Count, bool bKicked = true);
 	void RemoveMan(int First);
 	void Hold(int First, float Grip);                                    // 1 braces hard, 0 hangs loose
 	void Brace(int First, int Limb, const float Turn[4]);                // the pose he braces towards: this bone as seen from its parent
