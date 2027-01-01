@@ -226,4 +226,4 @@ GitHub's free plan includes 10 GB of LFS storage and 10 GB of downloads a month 
 
 ## Not tested
 
-Real players, jumps and wall runs by hand on the four maps, a packaged build, and any graphics card other than an RTX 3060.
+Real players, wall runs by hand, and any graphics card other than an RTX 3060.

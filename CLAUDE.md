@@ -7,7 +7,8 @@ A single player movement shooter in Unreal Engine 5.9, C++, by BuiltbyMikeB. Six
 
 - `TEST ON THIS PC.bat` runs every step in `Tools/test_plan.txt` and writes `Saved/Workflow/report.txt`. Read the report, fix, run again.
 - `KEEP TESTING.bat` waits for update.zip until midnight and does the same with each one. The PC rests after every match.
-- One step: `Tools\frames compile | look | kit | build <Map> | check <Map> | play <Map> [-Graphics 0..2] [-Width 2560] [-Try "r.X=1"] | tour`.
+- One step: `Tools\frames compile | look | kit | build <Map> | check <Map> | play <Map> [-Graphics 0..2] [-Width 2560] [-Try "r.X=1"] [-Packaged] [-Stats] | film <Map> [-Eyes] | package | tour`.
+- `PLAY THE GAME.bat` starts the finished game, and packs it first when it is not there. In tests the player plays by himself (`BLAutoPlay.cpp`).
 - Gun numbers: `Source/Frames/BLWeaponData.h`, then `g++ -std=c++20 Tests/balance_test.cpp -o balance && ./balance`.
 - Movement numbers: `Source/Frames/BLMovementComponent.h`. Models: `ArtSource/Blender/make_models.py`, then `ArtSource/split_models.py`.
 - The colour of the picture: `BLLook::Grade`, once for all maps. City, garrison and night: `ArtSource/ArenaKit/street.py`.
@@ -15,7 +16,8 @@ A single player movement shooter in Unreal Engine 5.9, C++, by BuiltbyMikeB. Six
 
 ## Rules of this project
 
-- Budget: 120 fps at 1080p on an RTX 3060 with Graphics on "120 fps". Measure with `Tools\frames play`, never guess. A change that costs more than 0.3 ms needs a reason.
+- Budget: 120 fps at 1080p on an RTX 3060 with Graphics on "120 fps". Measure with `Tools\frames play`, never guess.
+  The picture shrinks to hold the frame rate: compare "picture %" and "slowest frame", not only fps. A change that costs more than 0.3 ms needs a reason.
 - No real lights for the far city: paint its light on. Draw calls and shadowed lights come first when it gets slow.
 - Everything in the game is original or openly licensed. Other games may inspire; no copied characters, logos, names, music or files.
 - Mike works alone and wants things done: go ahead without asking file by file. Ask before deleting his work, publishing, or spending money.

@@ -1,16 +1,18 @@
 # Performance profile: full game
 Measured on Mike's PC (Ryzen 5 5600X, RTX 3060, 64 GB) at 1920 x 1080, Graphics on "120 fps", eight bots fighting, 35 seconds a map,
-in the editor's game mode with `Tools\frames play`. The player stands still in these matches: moving fast by hand has not been measured.
+in the editor's game mode with `Tools\frames play`. Since build 16 the player runs, hops, grapples and shoots by himself (`BLAutoPlay.cpp`),
+at 25 to 45 km/h on average and up to 84. Nobody has played these builds by hand yet.
 
 ## Budget
 | Metric | Budget | Measured | Status |
 |---|---|---|---|
-| Frame time at 1080p | 8.3 ms (120 fps) | 7.7 to 7.9 ms (126 to 130 fps) on all six maps, after the first ten seconds | OK, little to spare |
+| Frame time at 1080p | 8.3 ms (120 fps) | 7.8 to 7.9 ms (126 to 129 fps) on all six maps, after the first ten seconds, picture at 64 to 79 % | OK |
+| Slowest frame in each 5 seconds | 8.3 ms | 9.3 to 14.2 ms (70 to 107 fps for one frame) | not met for single frames |
 | First ten seconds | 8.3 ms | 70 to 75 fps (the menu is held at 60 on purpose), then 121 to 124 | OK |
 | Frame time at 1440p | not set | 9.0 to 9.3 ms (107 to 111 fps) | no budget set |
 | Graphics card, warmest | not set | 76 to 81 C, back to 58 C or less before the next match | no budget set |
 | Memory | not set | | NOT ASSESSED |
-| Finished build without the editor | 8.3 ms | | NOT ASSESSED |
+| Finished build without the editor | 8.3 ms | 7.8 to 7.9 ms (126 to 128 fps) on Low Tide, picture at 71 to 74 %, 838 MB on disk of which 261 MB only for finding crashes | OK |
 
 ## What the time went on, and what was done
 | # | Where | What | Render or game time | Fix |
@@ -22,7 +24,7 @@ in the editor's game mode with `Tools\frames play`. The player stands still in t
 | 5 | Nanite | costs the processor time, the walls are simple | about 0.4 ms | off, except on "Best" |
 
 | 6 | TSR smoothing | kept its memory at 3840 x 2160 for a 1920 x 1080 picture | 1.15 of 6.3 ms on the card | `sg.AntiAliasingQuality 2` on "120 fps" |
-| 7 | HUD | 37 drawing passes, one for every change from box to line to word | measured 0.97 ms before; not measured after | shelves in `BLHUD.cpp` |
+| 7 | HUD | 37 drawing passes, one for every change from box to line to word | 0.97 to 0.48 ms, 4 passes | shelves in `BLHUD.cpp` |
 | 8 | Import leftovers | 331 materials nobody saw, which also stopped the finished game from packing | not frame time | removed by `frames_look.py` |
 | 9 | Engine add-ons | 247 came along into the finished game | Frames.exe 368 to 222 MB | `TargetDenyList` in `Frames.uproject` |
 

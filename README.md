@@ -4,16 +4,20 @@
 
 ![A match on Dead Air](Docs/match.jpg)
 
+![Last Train in the rain](Docs/last_train.jpg)
+
 Making maps, testing them and putting the project on GitHub: [WORKFLOW.md](WORKFLOW.md)
 
 The prompts, tools, skills and plugins behind it: [Docs/HOW_THIS_IS_MADE.md](Docs/HOW_THIS_IS_MADE.md)
 
 ## Open it
+Only want to play? Double-click `PLAY THE GAME.bat`: it packs the finished game once (a few minutes), then starts it. To work on it:
+
 1. Close Unreal. Unzip into a new, empty folder, never over an older copy: Unreal does not notice that the code changed.
 2. Double-click BUILD AND OPEN.bat. It compiles the code, then opens the project. It needs Visual Studio 2022 with the
    workload "Game development with C++". It is set up for Unreal 5.9 and falls back to 5.8.
 3. In the editor, wait until the Output Log says "Frames look: ready". Do not press Play before that.
-4. Press Play in the editor. The main menu must say "Build 15" at the bottom. Then press Play and pick a frame.
+4. Press Play in the editor. The main menu must say "Build 16" at the bottom. Then press Play and pick a frame.
 
 If the build fails, the window stays open and the first errors are in build_errors.txt next to the .bat file.
 After changing any C++ file, close Unreal and run the .bat file again.
