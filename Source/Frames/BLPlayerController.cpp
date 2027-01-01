@@ -139,6 +139,7 @@ void ABLPlayerController::PlayerTick(float DeltaTime)
 		Progress->Save();
 	}
 	UBLSounds::Play(this, Ours > Theirs ? TEXT("Win") : TEXT("Lose"), 0.6f);
+	UE_LOG(LogTemp, Display, TEXT("BOTLOG match over after %.0f s: %d to %d"), MatchTime, Ours, Theirs);
 	OpenMenu(false);
 }
 

@@ -276,7 +276,7 @@ void ABLMapGameMode::Prepare()
 		{
 			FDynamicResolutionStateInfos Size; // the picture shrinks and grows to keep the frame rate, so a saving shows up here first
 			GEngine->GetDynamicResolutionCurrentStateInfos(Size);
-			UE_LOG(LogTemp, Display, TEXT("BOTLOG fps %.0f  slowest frame %.1f ms  picture %.0f %%  game %.1f ms  render %.1f ms  rhi %.1f ms  gpu %.1f ms"), (GFrameCounter - Frames) / (FPlatformTime::Seconds() - Clock), Slowest * 1000.0, 100.f * Size.ResolutionFractionApproximations[GDynamicPrimaryResolutionFraction], FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(GRHIThreadTime), FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles())); Frames = GFrameCounter; Clock = FPlatformTime::Seconds(); Slowest = 0.0;
+			UE_LOG(LogTemp, Display, TEXT("BOTLOG fps %.0f  slowest frame %.1f ms  picture %.0f %%  game %.1f ms  render %.1f ms  rhi %.1f ms  gpu %.1f ms  memory %llu MB"), (GFrameCounter - Frames) / (FPlatformTime::Seconds() - Clock), Slowest * 1000.0, 100.f * Size.ResolutionFractionApproximations[GDynamicPrimaryResolutionFraction], FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(GRHIThreadTime), FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()), static_cast<unsigned long long>(FPlatformMemory::GetStats().UsedPhysical >> 20)); Frames = GFrameCounter; Clock = FPlatformTime::Seconds(); Slowest = 0.0;
 			for (TActorIterator<ABLBot> It(World); It; ++It)
 			{
 				const FVector At = It->GetActorLocation();

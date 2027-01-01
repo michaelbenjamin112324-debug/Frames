@@ -59,7 +59,7 @@ function Start-Match([string]$Level, [string]$Vars, [string]$Until, [int]$Limit)
     }
     $crashed = $p.HasExited; if (-not $crashed) { Stop-Process -Id $p.Id -Force -Confirm:$false }
     Start-Sleep 1; $fps = Select-String $log -Pattern 'BOTLOG fps (\d+)' | ForEach-Object { $_.Matches[0].Groups[1].Value }
-    Select-String $log -Pattern 'BOTLOG map test|Fatal error|Ensure condition' | ForEach-Object { $_.Line -replace '^(\[.*?\])+', '' } | ForEach-Object { $_.Substring(0, [Math]::Min(150, $_.Length)) }
+    Select-String $log -Pattern 'BOTLOG map test|BOTLOG match over|Fatal error|Ensure condition' | ForEach-Object { $_.Line -replace '^(\[.*?\])+', '' } | ForEach-Object { $_.Substring(0, [Math]::Min(150, $_.Length)) }
     "crashed: $crashed   finished: $done   frames per second: $($fps -join ' ')"
     Select-String $log -Pattern 'BOTLOG (fps|me)' | Select-Object -Last 6 | ForEach-Object { $_.Line -replace '^(\[.*?\])+', '' }
     if ($Stats) { Select-String $log -Pattern 'LogStats|LogRHI' | ForEach-Object { $_.Line -replace '^(\[.*?\])+', '' } | Set-Content "$Logs\stats-$name.txt" -Encoding UTF8 }
@@ -94,7 +94,7 @@ switch ($Do) {
     'kit' { $Level = 'all'; Invoke-InUnreal "$PSScriptRoot\add_kit.py" 1200 }
     'check' { Invoke-InUnreal "$PSScriptRoot\check_map.py" 300 }
     'play' {
-        Invoke-WithoutSaving { Start-Match $Level "bl.Side=$([int]$East.IsPresent),bl.Graphics=$Graphics,bl.Try=$Try,bl.Stats=$([int]$Stats.IsPresent),bl.AutoPlay=$([int](-not $Still))" '' 240 }
+        Invoke-WithoutSaving { Start-Match $Level "bl.Side=$([int]$East.IsPresent),bl.Graphics=$Graphics,bl.Try=$Try,bl.Stats=$([int]$Stats.IsPresent),bl.AutoPlay=$([int](-not $Still))" '' ($Seconds + 200) }
         foreach ($shot in 'menu', 'match') { Copy-Item "$Game\Saved\Screenshots\WindowsEditor\ak_$shot.png" "$Logs\$Level-$shot.png" -Force -ErrorAction SilentlyContinue }
         "Pictures: $Logs\$Level-menu.png and $Level-match.png"
     }
