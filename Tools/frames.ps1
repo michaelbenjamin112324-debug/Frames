@@ -48,7 +48,7 @@ $Height = [int]($Width * 9 / 16)
 function Start-Match([string]$Level, [string]$Vars, [string]$Until, [int]$Limit) {
     $name = if ($Level) { $Level } else { 'all' }; $log = "$Logs\$Do-$name.log"; Remove-Item $log -ErrorAction SilentlyContinue
     $where = if ($Level) { "/Game/ArenaKit/Maps/$Level" } else { '' }
-    $exe, $first = if ($Packaged) { "$Game\Saved\Package\Windows\Frames\Binaries\Win64\Frames.exe"; 'Frames' } else { $Editor; "`"$Project`"" }
+    $exe, $first = if ($Packaged) { "$Game\Saved\Package\Windows\Frames\Binaries\Win64\Frames.exe"; '' } else { $Editor; "`"$Project`"" }
     $p = Start-Process $exe -ArgumentList "$first $where -game -RenderOffscreen -unattended -nosplash -nosound -ResX=$Width -ResY=$Height -ForceRes `"-dpcvars=bl.AutoStart=1,$Vars`" `"-abslog=$log`"" -PassThru
     $w = [Diagnostics.Stopwatch]::StartNew(); $seen = $null; $done = $false
     while (-not $p.HasExited -and $w.Elapsed.TotalSeconds -lt $Limit -and -not $done) {
@@ -61,7 +61,7 @@ function Start-Match([string]$Level, [string]$Vars, [string]$Until, [int]$Limit)
     Start-Sleep 1; $fps = Select-String $log -Pattern 'BOTLOG fps (\d+)' | ForEach-Object { $_.Matches[0].Groups[1].Value }
     Select-String $log -Pattern 'BOTLOG map test|Fatal error|Ensure condition' | ForEach-Object { $_.Line -replace '^(\[.*?\])+', '' } | ForEach-Object { $_.Substring(0, [Math]::Min(150, $_.Length)) }
     "crashed: $crashed   finished: $done   frames per second: $($fps -join ' ')"
-    Select-String $log -Pattern 'BOTLOG (fps|me)' | Select-Object -Last 4 | ForEach-Object { $_.Line -replace '^(\[.*?\])+', '' }
+    Select-String $log -Pattern 'BOTLOG (fps|me)' | Select-Object -Last 6 | ForEach-Object { $_.Line -replace '^(\[.*?\])+', '' }
     if ($Stats) { Select-String $log -Pattern 'LogStats' | ForEach-Object { $_.Line -replace '^(\[.*?\])+', '' } | Set-Content "$Logs\stats-$name.txt" -Encoding UTF8 }
     if ($crashed -or -not $done) { Stop-Here "Something went wrong. See $log" }
 }
@@ -107,7 +107,7 @@ switch ($Do) {
     'tour' { Invoke-WithoutSaving { Start-Match '' 'bl.MapTest=1' 'map test done' 300 } }
     'package' {
         & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$Project" -noP4 -platform=Win64 -clientconfig=Development -build -cook -stage -pak -iostore -compressed -archive "-archivedirectory=$Game\Saved\Package" -unattended -utf8output > "$Logs\package.log"
-        $bad = $LASTEXITCODE; Select-String "$Logs\package.log" -Pattern 'error|Error:|requires|BUILD ' | Select-Object -Last 14 | ForEach-Object { $_.Line.Substring(0, [Math]::Min(220, $_.Line.Length)) }
+        $bad = $LASTEXITCODE; Select-String "$Logs\package.log" -Pattern 'Error:|requires|BUILD |Target package' | Select-Object -Last 14 | ForEach-Object { $_.Line.Substring(0, [Math]::Min(220, $_.Line.Length)) }
         if ($bad) { Stop-Here 'Packaging failed. See Saved\Workflow\package.log' }
         "Finished game: $([Math]::Round((Get-ChildItem "$Game\Saved\Package" -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)) MB in Saved\Package\Windows. Start Frames.exe."
     }

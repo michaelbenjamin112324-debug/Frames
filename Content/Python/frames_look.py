@@ -63,6 +63,13 @@ def _slim(mesh):
     tools.set_lods(mesh, options)
 
 
+def _own_materials(mesh, name):
+    """The game paints models by the names of their slots. The materials that came along in the file are dropped."""
+    paint = unreal.load_asset("{}/{}".format(LOOK, "M_Gun" if os.path.exists(_source("Guns/" + name + ".glb")) else "M_Armor"))
+    for index in range(len(mesh.get_editor_property("static_materials"))):
+        mesh.set_material(index, paint)
+
+
 def _import_file(name, source, kind):
     """Each file holds one asset. Unreal versions name and place it differently, so it is looked up and moved."""
     final = "{}/{}".format(LOOK, name)
@@ -84,8 +91,9 @@ def _import_file(name, source, kind):
         raise RuntimeError("could not move it to " + final)
     if kind is unreal.StaticMesh:
         _slim(unreal.load_asset(final))
+        _own_materials(unreal.load_asset(final), name)
     EAL.save_asset(final, False)
-    EAL.save_directory(folder, False, True)
+    EAL.delete_directory(folder)
 
 
 def _files(folder, ending):
@@ -113,8 +121,8 @@ def _import_all(force):
 
 
 # What changed since an older build, so it is made again once. The number is kept in Saved/frames_look.txt.
-STAMP = 21
-CHANGED = ("M_Spark", "M_Armor")  # every name that begins like this
+STAMP = 22
+CHANGED = ()  # every name that begins like this
 GONE = ("S_Music_Pads", "S_Music_Pulse", "S_Music_Arp", "S_Music_Drums", "S_Music_Horn")  # the game has no music any more
 
 
@@ -139,6 +147,15 @@ def _drop_outdated():
         path = "{}/{}".format(LOOK, name)
         if EAL.does_asset_exist(path):
             EAL.delete_asset(path)
+    if EAL.does_directory_exist(LOOK + "/Import"):  # leftovers of older imports: the finished game could not be packed with them
+        for name, _file, kind in _wanted():
+            path = "{}/{}".format(LOOK, name)
+            if kind is unreal.StaticMesh and EAL.does_asset_exist(path):
+                _own_materials(unreal.load_asset(path), name)
+                EAL.save_asset(path, False)
+        EAL.delete_directory(LOOK + "/Import")
+    with open(_stamp_file(), "w") as handle:
+        handle.write(str(STAMP))
 
 
 def _new_material(name):
@@ -520,8 +537,6 @@ def build(force=False):
             EAL.delete_asset("{}/{}".format(LOOK, name))
             failed.append(name)
             unreal.log_error("Frames look: {}: {}".format(name, error))
-    with open(_stamp_file(), "w") as handle:
-        handle.write(str(STAMP))
     failed += [item[0] for item in _wanted() if not there(item[0])]
     if failed:
         unreal.log_warning("Frames look: finished, but these are missing: " + ", ".join(failed))

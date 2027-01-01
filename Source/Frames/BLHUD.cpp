@@ -9,6 +9,7 @@
 #include "BLProgress.h"
 #include "BLSounds.h"
 #include "CanvasItem.h"
+#include "CanvasTypes.h"
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
 #include "Engine/World.h"
@@ -39,6 +40,24 @@ static const UFont* LiveFont()
 	return Made;
 }
 
+/**
+ * The canvas starts a new drawing pass whenever it changes from a box to a line to a word. On shelves of their own all boxes are drawn
+ * in one go, then all lines, all words and all emblems. The lowest shelf is drawn last, so it lies on top.
+ */
+enum EShelf : int32 { Words = -2, Lines = -1, Emblems = -3, Board = -4 };
+struct FOnShelf
+{
+	FCanvas* To;
+	FOnShelf(UCanvas* Canvas, int32 Shelf) : To(Canvas->Canvas) { To->PushDepthSortKey(To->TopDepthSortKey() + Shelf); }
+	~FOnShelf() { To->PopDepthSortKey(); }
+};
+
+void ABLHUD::Stroke(float X0, float Y0, float X1, float Y1, const FLinearColor& Color, float Thick)
+{
+	const FOnShelf Shelf(Canvas, Lines);
+	DrawLine(X0, Y0, X1, Y1, Color, Thick);
+}
+
 float ABLHUD::Write(const FString& Text, float X, float Y, float Size, const FLinearColor& Color, EAlign Align, bool bBold, bool bWide)
 {
 	const FSlateFontInfo Font = HudFont(Size * S, bBold, bWide);
@@ -49,6 +68,7 @@ float ABLHUD::Write(const FString& Text, float X, float Y, float Size, const FLi
 	Item.Font = LiveFont();
 	Item.EnableShadow(FLinearColor(0.f, 0.02f, 0.03f, 0.7f * Color.A), FVector2D(1.2 * S, 1.2 * S));
 	Item.BlendMode = SE_BLEND_Translucent;
+	const FOnShelf Shelf(Canvas, Words);
 	Canvas->DrawItem(Item);
 	return static_cast<float>(Room.X);
 }
@@ -87,10 +107,10 @@ void ABLHUD::Diamond(float X, float Y, float R, const FLinearColor& Fill, const 
 		}
 	}
 	const float Line = 1.6f * S;
-	DrawLine(X, Y - R, X + R, Y, Rim, Line);
-	DrawLine(X + R, Y, X, Y + R, Rim, Line);
-	DrawLine(X, Y + R, X - R, Y, Rim, Line);
-	DrawLine(X - R, Y, X, Y - R, Rim, Line);
+	Stroke(X, Y - R, X + R, Y, Rim, Line);
+	Stroke(X + R, Y, X, Y + R, Rim, Line);
+	Stroke(X, Y + R, X - R, Y, Rim, Line);
+	Stroke(X - R, Y, X, Y - R, Rim, Line);
 }
 
 /** Icons are lines on a square from -1 to 1. A point beyond 5 lifts the pen. */
@@ -99,7 +119,7 @@ void ABLHUD::Stroke(float X, float Y, float R, TArrayView<const FVector2f> Point
 	for (int32 Index = 1; Index < Points.Num(); ++Index)
 	{
 		const FVector2f A = Points[Index - 1], B = Points[Index];
-		if (A.X < 5.f && B.X < 5.f) { DrawLine(X + A.X * R, Y + A.Y * R, X + B.X * R, Y + B.Y * R, Color, 2.2f * S); }
+		if (A.X < 5.f && B.X < 5.f) { Stroke(X + A.X * R, Y + A.Y * R, X + B.X * R, Y + B.Y * R, Color, 2.2f * S); }
 	}
 }
 
@@ -140,6 +160,7 @@ float ABLHUD::Scrawl(const FString& Text, float X, float Y, float Size, const FL
 	Item.Font = LiveFont();
 	if (bShadow) { Item.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.7f * Color.A), FVector2D(1.5 * S, 1.5 * S)); }
 	Item.BlendMode = SE_BLEND_Translucent;
+	const FOnShelf Shelf(Canvas, Words);
 	Canvas->DrawItem(Item);
 	return static_cast<float>(Room.X);
 }
@@ -151,6 +172,7 @@ void ABLHUD::Emblem(int32 Index, int32 Palette, float X, float Y, float Size)
 	UMaterialInstanceDynamic* Picture = Progress ? Progress->Picture(Index, Palette, true) : nullptr;
 	if (!Picture) { return; }
 	DrawRect(FLinearColor(0.72f, 0.65f, 0.50f, 1.f), X - 5.f * S, Y - 5.f * S, Size + 10.f * S, Size + 10.f * S);
+	const FOnShelf Shelf(Canvas, Emblems);
 	DrawMaterialSimple(Picture, X, Y, Size, Size);
 }
 
@@ -189,8 +211,8 @@ void ABLHUD::DrawGear(const ABLCharacter& Player)
 		const FLinearColor Line = bHas ? HudWhite : FLinearColor(1.f, 1.f, 1.f, 0.35f);
 		DrawRect(HudGlass, X, Row, Size, Size);
 		DrawRect(FLinearColor(0.8f, 0.72f, 0.56f, 0.22f), X, Row + Size * (1.f - Fill), Size, Size * Fill);
-		DrawLine(X, Row, X + Size, Row, Line, 2.f * S); DrawLine(X + Size, Row, X + Size, Row + Size, Line, 2.f * S);
-		DrawLine(X + Size, Row + Size, X, Row + Size, Line, 2.f * S); DrawLine(X, Row + Size, X, Row, Line, 2.f * S);
+		Stroke(X, Row, X + Size, Row, Line, 2.f * S); Stroke(X + Size, Row, X + Size, Row + Size, Line, 2.f * S);
+		Stroke(X + Size, Row + Size, X, Row + Size, Line, 2.f * S); Stroke(X, Row + Size, X, Row, Line, 2.f * S);
 		static const FVector2f Knife[] = { {-0.7f, 0.7f}, {-0.2f, 0.2f}, {9.f, 9.f}, {-0.45f, -0.05f}, {0.05f, 0.45f}, {9.f, 9.f}, {-0.1f, 0.1f}, {0.55f, -0.75f}, {0.75f, -0.55f}, {0.1f, 0.3f} };
 		static const FVector2f Nade[] = { {-0.45f, 0.f}, {-0.45f, 0.5f}, {-0.2f, 0.75f}, {0.2f, 0.75f}, {0.45f, 0.5f}, {0.45f, 0.f}, {0.2f, -0.25f}, {-0.2f, -0.25f}, {-0.45f, 0.f}, {9.f, 9.f}, {-0.15f, -0.25f}, {-0.15f, -0.6f}, {0.25f, -0.6f}, {0.6f, 0.05f} };
 		static const FVector2f Mine[] = { {-0.75f, -0.3f}, {0.f, -0.55f}, {0.75f, -0.3f}, {0.75f, 0.25f}, {0.f, 0.f}, {-0.75f, 0.25f}, {-0.75f, -0.3f}, {9.f, 9.f}, {-0.45f, 0.2f}, {-0.6f, 0.7f}, {9.f, 9.f}, {0.45f, 0.2f}, {0.6f, 0.7f} };
@@ -212,7 +234,7 @@ void ABLHUD::DrawGear(const ABLCharacter& Player)
 		for (int32 Tick = 0; Tick < 32; ++Tick)
 		{
 			const float A = Tick / 32.f * UE_TWO_PI - UE_HALF_PI;
-			DrawLine(CX + FMath::Cos(A) * 54.f * S, CY + FMath::Sin(A) * 54.f * S, CX + FMath::Cos(A) * 64.f * S, CY + FMath::Sin(A) * 64.f * S, Tick < Part * 32.f ? Accent : FLinearColor(1.f, 1.f, 1.f, 0.25f), 4.f * S);
+			Stroke(CX + FMath::Cos(A) * 54.f * S, CY + FMath::Sin(A) * 54.f * S, CX + FMath::Cos(A) * 64.f * S, CY + FMath::Sin(A) * 64.f * S, Tick < Part * 32.f ? Accent : FLinearColor(1.f, 1.f, 1.f, 0.25f), 4.f * S);
 		}
 		Scrawl(FString::Printf(TEXT("%.1f"), BLWeapons::Gears[BLWeapons::Grenade].Fuse - Cook), CX, CY + 88.f * S, 40.f, HudWhite, EFace::Terminal, EAlign::Center);
 	}
@@ -343,10 +365,10 @@ void ABLHUD::DrawSight(const ABLCharacter& Player)
 	if (!Player.IsAiming())
 	{
 		const float Gap = (8.f + 0.009f * static_cast<float>(Player.GetVelocity().Size()) + 4.f * Player.GetHipSpread()) * S;
-		DrawLine(X - Gap - 13.f * S, Y, X - Gap, Y, HudWhite, 2.4f * S);
-		DrawLine(X + Gap, Y, X + Gap + 13.f * S, Y, HudWhite, 2.4f * S);
-		DrawLine(X, Y - Gap - 9.f * S, X, Y - Gap, HudWhite, 2.4f * S);
-		DrawLine(X, Y + Gap, X, Y + Gap + 9.f * S, HudWhite, 2.4f * S);
+		Stroke(X - Gap - 13.f * S, Y, X - Gap, Y, HudWhite, 2.4f * S);
+		Stroke(X + Gap, Y, X + Gap + 13.f * S, Y, HudWhite, 2.4f * S);
+		Stroke(X, Y - Gap - 9.f * S, X, Y - Gap, HudWhite, 2.4f * S);
+		Stroke(X, Y + Gap, X, Y + Gap + 9.f * S, HudWhite, 2.4f * S);
 		DrawRect(HudWhite, X - 1.5f * S, Y - 1.5f * S, 3.f * S, 3.f * S);
 	}
 	if (Time - Player.GetLastHitTime() < 0.13)
@@ -354,7 +376,7 @@ void ABLHUD::DrawSight(const ABLCharacter& Player)
 		const bool bKill = Time - Player.GetLastScoreTime() < 0.13 && Player.GetLastPoints() > 0;
 		const float A = (bKill ? 11.f : 8.f) * S, B = (bKill ? 26.f : 18.f) * S;
 		const FLinearColor Color = bKill ? HudRed : Player.WasHeadHit() ? FLinearColor(1.f, 0.62f, 0.05f) : FLinearColor::White;
-		for (const float I : { -1.f, 1.f }) for (const float J : { -1.f, 1.f }) { DrawLine(X + I * A, Y + J * A, X + I * B, Y + J * B, Color, 3.f * S); }
+		for (const float I : { -1.f, 1.f }) for (const float J : { -1.f, 1.f }) { Stroke(X + I * A, Y + J * A, X + I * B, Y + J * B, Color, 3.f * S); }
 	}
 	// An arc towards whoever is shooting
 	const float Hurt = 1.f - FMath::Clamp(static_cast<float>(Time - Player.GetLastHurtTime()) / 0.6f, 0.f, 1.f);
@@ -431,6 +453,7 @@ void ABLHUD::DrawMoves(const ABLCharacter& Player)
 	const UBLMovementComponent* Kit = Player.GetKit();
 	const FBLOperator& Op = Player.GetOperator();
 	const float X = W * 0.5f, Mult = Player.GetSpeedMultiplier(), Line = H - 190.f * S;
+	Quad(FVector2D(X - 150.0 * S, Line - 30.0 * S), FVector2D(X + 158.0 * S, Line - 30.0 * S), FVector2D(X + 146.0 * S, Line + 30.0 * S), FVector2D(X - 138.0 * S, Line + 30.0 * S), HudGlass); // the gun comes up behind these numbers
 	Write(FString::Printf(TEXT("%.0f"), Player.GetVelocity().Size() * 0.036), X - 62.f * S, Line, 40.f, HudWhite, EAlign::Right);
 	Write(TEXT("km/h"), X - 54.f * S, Line + 5.f * S, 21.f, HudSoft, EAlign::Left, false, true);
 	Write(FString::Printf(TEXT("\u00D7%.1f"), Mult), X + 26.f * S, Line, 50.f, Mult > 1.f ? Op.Accent : HudWhite);
@@ -502,6 +525,7 @@ void ABLHUD::DrawBoard(const ABLCharacter& Player)
 	Sides[0].Add({ TEXT("You"), Stats.Score, Stats.Kills, Stats.Deaths, Stats.Assists, true });
 	for (TActorIterator<ABLBot> It(GetWorld()); It; ++It) { Sides[It->bAlly ? 0 : 1].Add({ It->Label, It->Score, It->Kills, It->Deaths, It->Assists, false }); }
 
+	const FOnShelf Shelf(Canvas, Board); // over everything else
 	const float Wide = 1080.f * S, Left = (W - Wide) * 0.5f, Line = 54.f * S, Pad = 46.f * S;
 	const float Tall = (Sides[0].Num() + Sides[1].Num() + 2) * Line + 150.f * S;
 	float Y = FMath::Max(40.f * S, H * 0.44f - Tall * 0.5f);

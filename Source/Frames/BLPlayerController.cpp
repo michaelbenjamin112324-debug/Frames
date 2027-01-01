@@ -36,7 +36,7 @@ void ABLPlayerController::ApplyGraphics()
 {
 	// Tuned on an RTX 3060 and a Ryzen 5 5600X, where the processor is the limit. Nanite costs it 0.4 ms here and gives nothing back.
 	// Lumen photographs walls again and again to light them: 300 views a frame by default, 1.4 ms of drawing calls. 40 look the same here.
-	// Outside the editor the resolution follows the load by itself, to stay inside the frame time.
+	// The resolution follows the load by itself, to stay inside the frame time.
 	static const TCHAR* const Levels[3] =
 	{
 		TEXT("sg.GlobalIlluminationQuality 2;sg.ReflectionQuality 1;sg.ShadowQuality 1;sg.PostProcessQuality 2;sg.EffectsQuality 1;r.Nanite 0;r.Lumen.HardwareRayTracing 0;r.VolumetricFog 1;r.VolumetricFog.GridPixelSize 16;r.VolumetricFog.GridSizeZ 48;r.FilmGrain 1;r.LumenScene.SurfaceCache.CardCapturesPerFrame 40;r.LumenScene.SurfaceCache.CardCaptureFactor 192;r.LumenScene.SurfaceCache.CardCaptureRefreshFraction 0.03;r.ScreenPercentage 60;r.DynamicRes.FrameTimeBudget 8.0;r.DynamicRes.MinScreenPercentage 50;r.DynamicRes.MaxScreenPercentage 75;r.DynamicRes.OperationMode 2"),
@@ -46,10 +46,10 @@ void ABLPlayerController::ApplyGraphics()
 	const UBLProgress* Progress = UBLProgress::Get(this);
 	const int32 Forced = CVarGraphics.GetValueOnGameThread();
 	const int32 Level = FMath::Clamp(Forced >= 0 ? Forced : Progress ? Progress->Graphics : 0, 0, 2);
-	// At 1080p the card has time left over, so it may draw finer; at 1440p and up it is the card that sets the pace
+	// The picture grows until a frame takes 8 ms. At 1080p it may grow to full size
 	int32 Wide = 0, High = 0;
 	GetViewportSize(Wide, High);
-	const FString Finer = Level == 0 && High > 0 && High <= 1200 ? TEXT(";r.ScreenPercentage 80;") : TEXT(";");
+	const FString Finer = Level == 0 && High > 0 && High <= 1200 ? TEXT(";r.DynamicRes.MaxScreenPercentage 100;") : TEXT(";");
 	TArray<FString> Settings;
 	(FString(Levels[Level]) + Finer + CVarTry.GetValueOnGameThread().Replace(TEXT("="), TEXT(" "))).ParseIntoArray(Settings, TEXT(";"));
 	for (const FString& Setting : Settings) { ConsoleCommand(Setting, false); }

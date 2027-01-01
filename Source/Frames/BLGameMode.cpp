@@ -118,18 +118,22 @@ void ABLGameMode::BuildNavGrid() const
 
 int32 ABLGameMode::NearestNavPoint(const FVector& Location) const
 {
-	int32 Best = INDEX_NONE;
-	double BestDistance = TNumericLimits<double>::Max();
+	// The nearest one without a wall in between, or the way would start in the next room. On a roof there is none: then just the nearest
+	int32 Best = INDEX_NONE, Seen = INDEX_NONE;
+	double BestDistance = TNumericLimits<double>::Max(), SeenDistance = BestDistance;
+	FHitResult Wall;
 	for (int32 Index = 0; Index < NavPoints.Num(); ++Index)
 	{
 		const double Distance = FVector::DistSquared2D(NavPoints[Index], Location);
-		if (Distance < BestDistance && !NavLinks[Index].IsEmpty())
+		if (NavLinks[Index].IsEmpty()) { continue; }
+		if (Distance < BestDistance) { Best = Index; BestDistance = Distance; }
+		if (Distance < SeenDistance && Distance < 810000.0 && !GetWorld()->LineTraceSingleByObjectType(Wall, Location, NavPoints[Index], FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(SCENE_QUERY_STAT(BLNearest), false)))
 		{
-			Best = Index;
-			BestDistance = Distance;
+			Seen = Index;
+			SeenDistance = Distance;
 		}
 	}
-	return Best;
+	return Seen != INDEX_NONE ? Seen : Best;
 }
 
 FVector ABLGameMode::RandomNavPoint() const

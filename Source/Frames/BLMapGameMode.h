@@ -48,6 +48,7 @@ private:
 	int32 BounceBefore = 0; // the project's own choice, put back when the level closes
 	int32 Stop = -1; // test tour
 	uint64 StopFrame = 0;
+	double Slowest = 0.0; // the longest frame since the last line in the log
 	double StopClock = 0.0;
 	UPROPERTY() TObjectPtr<class ACameraActor> TourCamera;
 	TArray<FVector> Ways;

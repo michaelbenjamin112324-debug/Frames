@@ -13,6 +13,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "DynamicRHI.h"
+#include "DynamicResolutionState.h"
 #include "Engine/PostProcessVolume.h"
 #include "EngineUtils.h"
 #include "GameFramework/HUD.h"
@@ -20,6 +21,7 @@
 #include "GameFramework/PlayerStart.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/App.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "RenderTimer.h"
@@ -47,6 +49,7 @@ ABLMapGameMode::ABLMapGameMode()
 void ABLMapGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	Slowest = FMath::Max(Slowest, FApp::GetDeltaTime());
 	PhotoMode();
 	Tour();
 	StreetTest();
@@ -267,9 +270,11 @@ void ABLMapGameMode::Prepare()
 		{
 			if (ABLPlayerController* Control = Cast<ABLPlayerController>(World->GetFirstPlayerController())) { Control->StartMatch(); }
 		}), 2.f, false);
-		World->GetTimerManager().SetTimer(Often, FTimerDelegate::CreateWeakLambda(this, [World, Frames = GFrameCounter, Clock = FPlatformTime::Seconds()]() mutable
+		World->GetTimerManager().SetTimer(Often, FTimerDelegate::CreateWeakLambda(this, [this, World, Frames = GFrameCounter, Clock = FPlatformTime::Seconds()]() mutable
 		{
-			UE_LOG(LogTemp, Display, TEXT("BOTLOG fps %.0f  game %.1f ms  render %.1f ms  rhi %.1f ms  gpu %.1f ms"), (GFrameCounter - Frames) / (FPlatformTime::Seconds() - Clock), FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(GRHIThreadTime), FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles())); Frames = GFrameCounter; Clock = FPlatformTime::Seconds();
+			FDynamicResolutionStateInfos Size; // the picture shrinks and grows to keep the frame rate, so a saving shows up here first
+			GEngine->GetDynamicResolutionCurrentStateInfos(Size);
+			UE_LOG(LogTemp, Display, TEXT("BOTLOG fps %.0f  slowest frame %.1f ms  picture %.0f %%  game %.1f ms  render %.1f ms  rhi %.1f ms  gpu %.1f ms"), (GFrameCounter - Frames) / (FPlatformTime::Seconds() - Clock), Slowest * 1000.0, 100.f * Size.ResolutionFractionApproximations[GDynamicPrimaryResolutionFraction], FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(GRHIThreadTime), FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles())); Frames = GFrameCounter; Clock = FPlatformTime::Seconds(); Slowest = 0.0;
 			for (TActorIterator<ABLBot> It(World); It; ++It)
 			{
 				const FVector At = It->GetActorLocation();

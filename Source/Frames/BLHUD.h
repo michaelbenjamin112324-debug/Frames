@@ -21,6 +21,7 @@ private:
 	// Sizes and places are in pixels of a 1080 line screen; S turns them into real ones.
 	/** Returns the width in real pixels. Y is the middle of the line. */
 	float Write(const FString& Text, float X, float Y, float Size, const FLinearColor& Color, EAlign Align = EAlign::Left, bool bBold = true, bool bWide = false);
+	void Stroke(float X0, float Y0, float X1, float Y1, const FLinearColor& Color, float Thick);
 	void Quad(const FVector2D& A, const FVector2D& B, const FVector2D& C, const FVector2D& D, const FLinearColor& Color);
 	/** A bar cut at a slant, leaning like the panel it belongs to. */
 	void Slant(float X, float Y, float W, float H, const FLinearColor& Color);
