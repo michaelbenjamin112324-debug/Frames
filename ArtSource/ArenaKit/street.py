@@ -155,7 +155,7 @@ def shell(hx, hy, ground, pal, graf, signs):
     for i, (m, x, y, z, r) in enumerate((('A', 1500, -9500, -5200, 10), ('B', -4200, -11500, -4600, -14), ('C', 6200, -12500, -7000, 24), ('B', 11500, -5200, -4300, 70), ('A', 13000, 1800, -4600, 40), ('C', 10500, 8200, -7200, 5), ('B', 3000, 11500, -4900, 8), ('A', -2600, 9800, -5600, -20), ('C', -8800, 9500, -7600, 33), ('A', -12500, 2800, -4700, 12), ('B', -11800, -3800, -4900, 80), ('C', -9500, -10500, -6600, 50), ('A', -700, -16000, -3600, 0), ('B', 8500, -17500, -3200, 30), ('C', 17500, -9000, -5000, 15), ('A', 7000, 16500, -4000, 45))):
         N('Skyline_' + m, x, y, z, r, 'Backdrop', Facade='Facade' if i % 3 else 'Facade_Dark')
     g = spawn(unreal.StaticMeshActor, 0, 0, -3800, None, 'Backdrop', 'Street far below'); c = g.static_mesh_component; c.set_static_mesh(unreal.load_asset('/Engine/BasicShapes/Plane')); c.set_material(0, unreal.load_asset(MI['Rubber'])); g.set_actor_scale3d(V(900, 900, 1)); c.set_collision_profile_name('NoCollision')
-    city(hx, hy, hx + hy); garrison(hx, hy, seed=hx - hy)
+    murals(hx, hy); city(hx, hy, hx + hy); garrison(hx, hy, seed=hx - hy)
     # stops bodies, not bullets, sight, grapples or wall runs
     for x, y, z, sx, sy, sz in ((0, -hy - 60, 1500, hx / 50 + 4, 1.2, 22), (0, hy + 60, 1500, hx / 50 + 4, 1.2, 22), (-hx - 60, 0, 1500, 1.2, hy / 50 + 2, 22), (hx + 60, 0, 1500, 1.2, hy / 50 + 2, 22), (0, 0, 2650, hx / 50 + 4, hy / 50 + 2, 1)):
         a = spawn(unreal.StaticMeshActor, x, y, z, None, 'Gameplay/Fence', 'Fence'); c = a.static_mesh_component; c.set_static_mesh(unreal.load_asset('/Engine/BasicShapes/Cube')); a.set_actor_scale3d(V(sx, sy, sz)); a.set_actor_hidden_in_game(True); c.set_visibility(False); c.set_cast_shadow(False); c.set_collision_profile_name('InvisibleWallDynamic')
@@ -170,6 +170,12 @@ def shell(hx, hy, ground, pal, graf, signs):
             if rnd.random() < .5: D('Sten_Leak_Ink', xx + 100, s * (hy - 22), 230, 340, 340, '+y' if s < 0 else '-y')
             if rnd.random() < .45: D(rnd.choice(('Poster_Juno', 'Poster_Curfew', 'Poster_Eviction', 'Poster_Nullwave', 'Graf_Tags', 'Graf_Who')), xx - 160, s * (hy - 22), 195, 150, 225, '+y' if s < 0 else '-y')
     for i in range(14): D('Sten_Stain_Ink', rnd.uniform(-hx + 300, hx - 300), rnd.uniform(-hy + 200, hy - 200), 1, rnd.uniform(300, 700), rnd.uniform(300, 700), 'up', roll=rnd.uniform(0, 360), depth=12)
+
+def murals(hx, hy, seed=3):
+    """The loud ones, seven metres wide, where the outer walls have room for them."""
+    r = random.Random(hx * 7 + hy + seed); names = ['Graf_' + n for n in ('Glitch', 'Cat', 'Loud', 'Grin', 'Fly', 'Hand', 'Wake', 'Runner', 'Nine', 'NoGods')]; r.shuffle(names)
+    spots = [(k * hx + r.uniform(-120, 120), q * (hy - 21), '+y' if q < 0 else '-y') for q in (-1, 1) for k in (-.66, 0, .66)] + [(q * (hx - 21), r.uniform(-.3, .3) * hy, '+x' if q < 0 else '-x') for q in (-1, 1)]
+    for (x, y, face), n in zip(spots, names): D(n, x, y, 205, 720, 360, face, 'Paint/Murals')
 
 def city(hx, hy, seed=9):
     """The city beyond the houses: towers with billboards, a railway over the arena, traffic. Its light is painted on, so it costs no lamps."""

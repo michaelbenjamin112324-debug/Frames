@@ -368,6 +368,89 @@ def _build_armor():
     _finish(material, "M_Armor")
 
 
+MEN = ("Plated", "Runner", "Coat")  # made by ArtSource/Blender/make_humans.py
+
+
+def _import_men_pictures(force):
+    tools = unreal.AssetToolsHelpers.get_asset_tools()
+    for name in MEN:
+        for channel in "CMN":
+            path = "{}/T_{}_{}".format(LOOK, name, channel)
+            if EAL.does_asset_exist(path) and not force:
+                continue
+            task = unreal.AssetImportTask()
+            for key, value in (("filename", _source("Humans/T_{}_{}.png".format(name, channel))), ("destination_path", LOOK), ("automated", True), ("replace_existing", True), ("save", False)):
+                task.set_editor_property(key, value)
+            tools.import_asset_tasks([task])
+            texture = unreal.load_asset(path)
+            kind = unreal.TextureCompressionSettings
+            texture.set_editor_property("compression_settings", {"C": kind.TC_DEFAULT, "M": kind.TC_MASKS, "N": kind.TC_NORMALMAP}[channel])
+            texture.set_editor_property("srgb", channel == "C")
+            texture.set_editor_property("lod_group", {"C": unreal.TextureGroup.TEXTUREGROUP_CHARACTER, "M": unreal.TextureGroup.TEXTUREGROUP_CHARACTER_SPECULAR, "N": unreal.TextureGroup.TEXTUREGROUP_CHARACTER_NORMAL_MAP}[channel])
+            if channel == "N":
+                texture.set_editor_property("flip_green_channel", True)  # Blender's green points the other way
+            EAL.save_asset(path, False)
+
+
+def _import_men(force):
+    """The soldiers: one mesh on fourteen bones with three pictures each. The game moves the bones (BLBody.cpp)."""
+    tools = unreal.AssetToolsHelpers.get_asset_tools()
+    for name in MEN:
+        path = "{}/SK_{}".format(LOOK, name)
+        if EAL.does_asset_exist(path) and not force:
+            continue
+        options = unreal.FbxImportUI()
+        for key, value in (("import_mesh", True), ("import_as_skeletal", True), ("import_materials", False), ("import_textures", False), ("import_animations", False), ("create_physics_asset", False), ("automated_import_should_detect_type", False), ("mesh_type_to_import", unreal.FBXImportType.FBXIT_SKELETAL_MESH)):
+            options.set_editor_property(key, value)
+        options.skeletal_mesh_import_data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
+        task = unreal.AssetImportTask()
+        for key, value in (("filename", _source("Humans/SK_{}.fbx".format(name))), ("destination_path", LOOK), ("automated", True), ("replace_existing", True), ("save", True), ("options", options)):
+            task.set_editor_property(key, value)
+        tools.import_asset_tasks([task])
+        mesh = unreal.load_asset(path)
+        if not isinstance(mesh, unreal.SkeletalMesh):
+            raise RuntimeError("no soldier in " + path)
+        try:
+            unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem).regenerate_lod(mesh, 4, False, False)
+        except Exception as error:
+            unreal.log_warning("Frames look: no simpler copies of {}: {}".format(name, error))
+        slots = mesh.get_editor_property("materials")
+        for slot in slots:
+            slot.set_editor_property("material_interface", unreal.load_asset(LOOK + "/M_Man"))
+        mesh.set_editor_property("materials", slots)
+        EAL.save_asset(path, False)
+        unreal.log("Frames look: {} has {} bones' worth of soldier".format(path, len(slots)))
+
+
+def _build_man():
+    """Needs the pictures of the first soldier."""
+    material = _new_material("M_Man")
+    material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    material.set_editor_property("used_with_skeletal_mesh", True)
+    kind = unreal.MaterialSamplerType
+    def picture(name, y, sampler):
+        node = _picture(material, name, "T_Plated_" + name, y)
+        node.set_editor_property("sampler_type", sampler)
+        return node
+    colour, mix, bumps = picture("C", 0, kind.SAMPLERTYPE_COLOR), picture("M", 300, kind.SAMPLERTYPE_MASKS), picture("N", 600, kind.SAMPLERTYPE_NORMAL)
+    number = unreal.CustomMaterialOutputType.CMOT_FLOAT1
+    skin = _custom(material, "man.hlsl", [("Pic", colour), ("Mix", mix), ("Paint", _vector(material, "Color", (0.46, 0.05, 0.02, 1), 900))], [("OutRough", number), ("OutMetal", number)])
+    MEL.connect_material_property(skin, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(skin, "OutRough", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(skin, "OutMetal", unreal.MaterialProperty.MP_METALLIC)
+    MEL.connect_material_property(bumps, "RGB", unreal.MaterialProperty.MP_NORMAL)
+    hot = _vector(material, "Hot", (7, 1.1, 0.25, 1), 1100)
+    lit = _node(material, unreal.MaterialExpressionMultiply, -600, 1100)
+    _connect(colour, "A", lit, "A")
+    _connect(hot, "", lit, "B")
+    glow = _custom(material, "armor.hlsl", [
+        ("LocalPos", _place(material)), ("Normal", _node(material, unreal.MaterialExpressionVertexNormalWS, -900, -550)), ("Eye", _node(material, unreal.MaterialExpressionCameraVectorWS, -900, -450)),
+        ("Color", lit), ("Hot", hot), ("Gone", _scalar(material, "Gone", 0.0, 1300)), ("RimPower", _scalar(material, "RimPower", 0.1, 1400)), ("Self", _scalar(material, "Self", 1.0, 1500))], [("OutMask", number)])
+    MEL.connect_material_property(glow, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.connect_material_property(glow, "OutMask", unreal.MaterialProperty.MP_OPACITY_MASK)
+    _finish(material, "M_Man")
+
+
 def _build_rush():
     material = _new_material("M_Rush")
     material.set_editor_property("material_domain", unreal.MaterialDomain.MD_POST_PROCESS)
@@ -501,7 +584,7 @@ def _repair():
 
 MATERIALS = (("M_Glow", _build_glow), ("M_Gun", _build_gun), ("M_Surface", _build_surface), ("M_Sky", _build_sky),
              ("M_Armor", _build_armor), ("M_Rush", _build_rush), ("M_Spark", _build_particles))
-PAINT = (("M_Paint", _build_paint), ("M_EmblemUI", _build_emblem))  # these need their pictures first
+PAINT = (("M_Paint", _build_paint), ("M_EmblemUI", _build_emblem), ("M_Man", _build_man))  # these need their pictures first
 
 
 def build(force=False):
@@ -509,7 +592,7 @@ def build(force=False):
         return EAL.does_asset_exist("{}/{}".format(LOOK, name))
 
     _drop_outdated()
-    names = [name for name, _maker in MATERIALS] + ["M_Puff", "M_Flare", "M_Paint", "M_Emblem", "M_EmblemUI"] + [item[0] for item in _wanted()]
+    names = [name for name, _maker in MATERIALS] + ["M_Puff", "M_Flare", "M_Paint", "M_Emblem", "M_EmblemUI", "M_Man"] + ["SK_" + name for name in MEN] + [item[0] for item in _wanted()]
     if all(there(name) for name in names) and not force:
         _repair()
         return
@@ -528,6 +611,7 @@ def build(force=False):
             unreal.log_error("Frames look: {}: {}".format(name, error))
     _repair()
     _import_all(force)
+    _import_men_pictures(force)
     for name, maker in PAINT:
         if there(name) and not force:
             continue
@@ -537,6 +621,11 @@ def build(force=False):
             EAL.delete_asset("{}/{}".format(LOOK, name))
             failed.append(name)
             unreal.log_error("Frames look: {}: {}".format(name, error))
+    try:
+        _import_men(force)
+    except Exception as error:
+        failed.append("soldiers")
+        unreal.log_error("Frames look: soldiers: {}".format(error))
     failed += [item[0] for item in _wanted() if not there(item[0])]
     if failed:
         unreal.log_warning("Frames look: finished, but these are missing: " + ", ".join(failed))

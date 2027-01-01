@@ -1,4 +1,8 @@
 # What TEST ON THIS PC.bat does, one step per line
 compile
-film LastTrain -Falls
-play LastTrain -Seconds 60
+look
+kit
+build HighWire
+check HighWire
+film HighWire -Falls
+play HighWire -Seconds 60

@@ -6,7 +6,7 @@
 #include "BLBody.generated.h"
 
 class UMaterialInstanceDynamic;
-class UStaticMeshComponent;
+class UPoseableMeshComponent;
 
 enum class EBLBone : uint8 { Hips, Chest, Head, ArmR, ForeR, ArmL, ForeL, LegR, ShinR, FootR, LegL, ShinL, FootL, Gun, Num };
 
@@ -22,7 +22,7 @@ struct FBLStance
 };
 
 /**
- * The armoured soldier: rigid plates on fourteen joints, moved by code. No skeletal mesh or animation assets.
+ * The soldier: a person with machine parts (ArtSource/Blender/make_humans.py) on fourteen joints, moved by code. No animation assets.
  * Put it between the feet, facing +X.
  */
 UCLASS()
@@ -43,6 +43,8 @@ public:
 	bool IsRising() const;
 	/** Other colours on the same man. */
 	void Wear(const FBLUniform& InUniform);
+	/** Brings the skin to where the joints are now. Pose() and CopyPose() do it themselves. */
+	void Show();
 	/** 0 whole, 1 burnt away. */
 	void SetGone(float Value);
 
@@ -59,7 +61,9 @@ private:
 
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Joints;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;
-	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Skins;
+	UPROPERTY() TObjectPtr<UPoseableMeshComponent> Man;
+	TArray<FTransform> Rest;  // from each of the mesh's bones to our joint, as modelled
+	TArray<int32> Bones;      // our joint for each of the mesh's bones, or none
 	FBLUniform Uniform;
 	int32 Kit = 0;
 	float Gone = 0.f;

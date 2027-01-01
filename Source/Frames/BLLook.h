@@ -85,8 +85,11 @@ namespace BLLook
 	UMaterialInterface* FindMaterial(const TCHAR* Name);
 	UStaticMesh* FindMesh(const FString& Name);
 	UTexture2D* FindTexture(const FString& Name);
+	class USkeletalMesh* FindMan(const TCHAR* Name);
 
-	/** Soldier, hands and scenery: slots are Armor, Shell, Trim, Visor, Fabric, Dark, Cloth, Metal, Glow, Stone. Returns the materials it made.
+	/** A soldier's own pictures in the colours of his team. */
+	UMaterialInstanceDynamic* PaintMan(class UMeshComponent* Man, const TCHAR* Name, const FBLUniform& Uniform);
+	/** Hands and scenery: slots are Armor, Shell, Trim, Visor, Fabric, Dark, Cloth, Metal, Glow, Stone. Returns the materials it made.
 	 *  Shared: parts painted with the same map use one material per slot name. That is a tenth of the materials for a soldier. */
 	TArray<UMaterialInstanceDynamic*> PaintArmor(UStaticMeshComponent* Part, const FBLUniform& Uniform, float RimPower = 0.f, TMap<FName, UMaterialInstanceDynamic*>* Shared = nullptr);
 	/** Gives Part its mesh and puts it exactly where the table says, relative to its parent. False when the mesh is missing. */

@@ -137,6 +137,7 @@ void ABLRagdoll::Follow()
 		const FTransform Here = UBLJolt::Where(Jolt->Things().Where(First + Bone));
 		Boxes[Bone]->SetWorldLocationAndRotation(Here.GetLocation(), Here.GetRotation());
 	}
+	Body->Show();
 }
 
 void ABLRagdoll::Tuck()

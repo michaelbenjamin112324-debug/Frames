@@ -8,7 +8,7 @@ from mathutils.bvhtree import BVHTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import human_sheets as sheets
 from human_body import man, J, BONES
-OUT = os.path.abspath(sys.argv[1]); ONLY = [int(sys.argv[2])] if len(sys.argv) > 2 and sys.argv[2].isdigit() else [0, 1, 2]
+OUT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd(); ONLY = [int(sys.argv[2])] if len(sys.argv) > 2 and sys.argv[2].isdigit() else [0, 1, 2]
 SIZE = int(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3].isdigit() else 2048
 PARENT = dict(hips=None, chest='hips', head='chest', armR='chest', foreR='armR', armL='chest', foreL='armL', legR='hips', shinR='legR', footR='shinR', legL='hips', shinL='legL', footL='shinL', gun='chest')
 TMP = OUT + '/sheets'; os.makedirs(TMP, exist_ok=True)
@@ -264,7 +264,7 @@ def pack(z=1.13, m='Shell'):
 def head(k, face_mat, eye_mat='EyeL', eye_r='EyeR', bald=True):
     c = V((J['head'][0] - .005, 0, 0)); H = BONES.index('head'); lo, hi = 1.27, k.v[:13380, 2].max()
     def uv(v, cc): m = math.atan2(cc[1], cc[0] - c.x) / math.tau; u = math.atan2(v[1], v[0] - c.x) / math.tau; u += round(m - u); return (.5 - u, (v[2] - lo) / (hi - lo + .004))
-    k.cloth(face_mat, lambda w, p: w[H] > .02 or (p[2] > 1.25 and abs(p[1]) < .09), [((0, 0, 1.265), (0, 0, -1), lambda w: True)], off=0, uv=uv)
+    k.cloth(face_mat, lambda w, p: p[2] > 1.2 and w[H] + w[1] > .5 and math.hypot(p[0], p[1]) < .16, [((0, 0, 1.287), (0, 0, -1), lambda w: True)], off=0, uv=uv)
     for g, m in (('helper-l-eye', eye_mat), ('helper-r-eye', eye_r)):
         i = sorted({a for f, q in zip(k.faces, k.groups) if q == g for a in f}); ce = k.v[i].mean(0); r = (k.v[i].max(0) - k.v[i].min(0)).max() / 2; o = k.cloth(m, lambda w, p: True, off=0, group=g, uv=lambda v, cc: (.5 + (v[1] - ce[1]) / r / 2, .5 + (v[2] - ce[2]) / r / 2)); o.vertex_groups.clear(); weigh(o, 'head')
 def landmarks(k):
@@ -292,7 +292,7 @@ def materials(look):
 def plated():
     k = Man(face=[('head/head-square', .7), ('chin/chin-width-incr', .6), ('chin/chin-prominent-incr', .4), ('nose/nose-hump-incr', .5), ('cheek/l-cheek-bones-incr', .5), ('cheek/r-cheek-bones-incr', .5), ('head/head-age-incr', .35)], muscle=1.0)
     sheets.face(TMP, 'face', landmarks(k), (30, 25, 22), 'jaw'); sheets.eye(TMP, 'eyeL', (250, 250, 250), 255); sheets.eye(TMP, 'eyeR', (70, 92, 104), 0); sheets.arm(TMP, 'armA', 4); sheets.leg(TMP, 'legA', 4); sheets.vest(TMP, 'vest', 'VOSS', 'BLOOD O NEG / SECTOR 7'); sheets.plate(TMP, 'plate', '07', 'UNIT'); sheets.circuits(TMP, 'circuits', 3); materials(0)
-    head(k, 'Face'); pants(k); [boots(k, s, plate_='Plate') for s in 'RL']; [knee(k, s) for s in 'RL']; [shin(k, s) for s in 'RL']
+    head(k, 'Face'); pants(k); [boots(k, s, plate_='Plate') for s in 'RL']; [knee(k, s) for s in 'RL']; [shin(k, s, 'Shell') for s in 'RL']
     cut = [(Jv['armL'] + (Jv['foreL'] - Jv['armL']) * 1.0, Jv['foreL'] - Jv['armL'], zone('foreL', 'armL')), (Jv['armR'] + (Jv['foreR'] - Jv['armR']) * .3, Jv['foreR'] - Jv['armR'], zone('foreR', 'armR'))]
     k.cloth('Shirt', lambda w, p: w[1] + w[3] + w[5] > .1 and p[2] < 1.285, cut + [((0, 0, .93), (0, 0, -1), lambda w: True)], off=.006, smooth=4, fold=.003); fore(k, 'L', 'Shirt', -.3, .8, off=.008, smooth=3, fold=.003); hand(k, 'L', 'Glove', -.06)
     cyber_arm(k, 'R', 'ArmA'); pauldron(k, 'R'); pauldron(k, 'L'); k.panel('foreL', 'foreL', 'Plate', (Jv['foreL'] + Jv['handL']) / 2, (-.2, 1, .1), Jv['handL'] - Jv['foreL'], .085, .17, off=.014, thick=.01, nx=6, ny=6); k.wrap('foreL', 'foreL', 'Webbing', Jv['foreL'], Jv['handL'], .3, .36, (0, 1, 0), 0, 360, off=.012, thick=.004, n=14, rows=1); k.wrap('foreL', 'foreL', 'Webbing', Jv['foreL'], Jv['handL'], .68, .74, (0, 1, 0), 0, 360, off=.012, thick=.004, n=14, rows=1)
@@ -303,14 +303,14 @@ def plated():
     for y in (-.088, .088): hose('chest', 'Webbing', [(.135, y * .9, 1.20), (.085, y, 1.262), (.01, y * 1.03, 1.285), (-.07, y, 1.265), (-.125, y * .95, 1.19)], .015, n=8)
     for i, y in enumerate((-.082, -.027, .028, .083)): x = .175 - abs(y) * .25; box('chest', 'Pouch', (x, y, 1.03), (.034, .048, .085), (0, 0, y * 130), bevel=.006); box('chest', 'Gunmetal', (x, y, 1.082), (.02, .036, .035), (0, 0, y * 130), bevel=.003)
     belt(k, pouches=((62, .07, .10, .04, 'Pouch'), (100, .08, .11, .045, 'Pouch'), (-70, .06, .12, .04, 'Pouch'), (-115, .09, .10, .05, 'Pouch'), (180, .14, .09, .05, 'Pouch'))); neck_cover(k, 'Shirt')
-    for s in 'RL': k.panel('leg' + s, 'leg' + s, 'Plate', Jv['leg' + s] + V((.0, 0, -.13)), (.55, side(s), 0), (0, 0, 1), .12, .17, off=.020, thick=.011, shape=lambda t: .72 + .28 * t, nx=6, ny=7); k.wrap('leg' + s, 'leg' + s, 'Webbing', Jv['leg' + s], Jv['shin' + s], .42, .5, (1, 0, 0), 0, 360, off=.016, thick=.004, n=18, rows=1)
+    for s in 'RL': k.panel('leg' + s, 'leg' + s, 'Shell', Jv['leg' + s] + V((.0, 0, -.13)), (.55, side(s), 0), (0, 0, 1), .12, .17, off=.020, thick=.011, shape=lambda t: .72 + .28 * t, nx=6, ny=7); k.wrap('leg' + s, 'leg' + s, 'Webbing', Jv['leg' + s], Jv['shin' + s], .42, .5, (1, 0, 0), 0, 360, off=.016, thick=.004, n=18, rows=1)
     # helmet: open at the face, with ear cups and one glowing glass
     c = V((-.008, 0, 1.455)); rows = []
     for i in range(9):
         q = i / 8 * 1.52; row = []
         for j in range(25): a = math.radians(-180 + 360 * j / 24); f = max(0, math.cos(a)); low = -.030 * (1 - f ** .6) + .018 * f - .0; z0 = low - .012; rr = math.cos(q * .985) ** .5; row.append(c + V((math.cos(a) * .112 * rr - .004, math.sin(a) * .094 * rr, z0 + (.112 - z0) * math.sin(q))))
         rows.append(row)
-    loft('head', 'Plate', rows, closed=False, solid=.008, bevel=.0); box('head', 'Gunmetal', (.103, 0, 1.512), (.022, .05, .034), (0, -14, 0), bevel=.004); box('head', 'Shell', (-.01, 0, 1.566), (.12, .03, .012), bevel=.004)
+    loft('head', 'Shell', rows, closed=False, solid=.008, bevel=.0); box('head', 'Plate', (.0, 0, 1.5685), (.10, .016, .012), bevel=.003); box('head', 'Gunmetal', (.103, 0, 1.512), (.022, .05, .034), (0, -14, 0), bevel=.004); box('head', 'Shell', (-.01, 0, 1.566), (.12, .03, .012), bevel=.004)
     for y in (-1, 1): tube('head', 'Shell', (-.004, y * .078, 1.425), (-.004, y * .106, 1.425), .038, .032, n=18, bevel=.005); tube('head', 'Gunmetal', (-.004, y * .104, 1.425), (-.004, y * .110, 1.425), .018, n=14); hose('head', 'Webbing', [(.0, y * .083, 1.40), (.035, y * .068, 1.36), (.055, y * .03, 1.327), (.06, 0, 1.322)], .0045)
     hose('head', 'Gunmetal', [(.01, -.1, 1.41), (.06, -.085, 1.378), (.096, -.045, 1.366)], .004); box('head', 'Rubber', (.1, -.036, 1.365), (.014, .022, .014), bevel=.004); hose('head', 'Gunmetal', [(.10, .03, 1.505), (.118, .036, 1.48), (.116, .036, 1.455)], .005); tube('head', 'Gunmetal', (.098, .034, 1.432), (.122, .034, 1.432), .021, n=18, bevel=.003); tube('head', 'Glow', (.1215, .034, 1.432), (.1235, .034, 1.432), .0135, n=16)
 
@@ -319,7 +319,7 @@ def runner():
     sheets.face(TMP, 'face', landmarks(k), (24, 18, 18), 'her'); sheets.eye(TMP, 'eyeL', (250, 250, 250), 255); sheets.eye(TMP, 'eyeR', (250, 250, 250), 255); sheets.arm(TMP, 'armA', 11); sheets.leg(TMP, 'legA', 11); sheets.vest(TMP, 'vest', 'K.ADE', 'COURIER / NO RETURN'); sheets.plate(TMP, 'plate', '19', 'FAST'); sheets.circuits(TMP, 'circuits', 8); materials(1)
     head(k, 'Face'); pants(k, off=.006, fold=.0035, hem=.40)
     for s in 'RL':                                              # legs of the machine from the knee down
-        a, b = Jv['shin' + s], Jv['foot' + s]; u = limb_uv(a, b, (-1, 0, 0), side(s)); k.cloth('LegA', lambda w, p: w[BONES.index('shin' + s)] > .3, [(a + (b - a) * .97, b - a, lambda w: True), (a + (b - a) * .14, a - b, lambda w: True)], off=.006, smooth=2, uv=u); ax = V((0, 1, 0))
+        a, b = Jv['shin' + s], Jv['foot' + s]; u = limb_uv(a, b, (-1, 0, 0)); k.cloth('LegA', lambda w, p: w[BONES.index('shin' + s)] > .3, [(a + (b - a) * .97, b - a, lambda w: True), (a + (b - a) * .14, a - b, lambda w: True)], off=.006, smooth=2, uv=u); ax = V((0, 1, 0))
         for r, l, m in ((.052, .098, 'Gunmetal'), (.034, .112, 'Steel'), (.014, .118, 'Glow')): tube('shin' + s, m, a - ax * l / 2, a + ax * l / 2, r, n=20, bevel=.003 if m != 'Glow' else 0)
         k.panel('shin' + s, 'shin' + s, 'Plate', a + V((0, 0, -.0)), (1, 0, 0), (0, 0, 1), .085, .12, off=.02, thick=.011, shape=lambda t: .6 + .7 * math.sin(t * math.pi) * .6, nx=6, ny=6)
         k.wrap('leg' + s, 'leg' + s, 'Webbing', Jv['leg' + s], a, .84, .93, (1, 0, 0), 0, 360, off=.010, thick=.007, n=18, rows=1)
@@ -330,7 +330,7 @@ def runner():
         for d in (-.021, .021): box('foot' + s, 'Rubber', (x + .13, y + d * 1.1, .006), (.11, .036, .012), bevel=.003)
     # a short top, bare arms: one hers, one not
     cut = [(Jv['arm' + s] + (Jv['fore' + s] - Jv['arm' + s]) * .06 + V((0, 0, .0)), (0, side(s), -.25), lambda w: True) for s in 'RL']
-    k.cloth('Shirt', lambda w, p: w[1] + w[0] > .3 and p[2] < 1.262, cut + [((0, 0, 1.055), (0, 0, -1), lambda w: True)], off=.005, smooth=3, fold=.0015); k.cloth('Skin', lambda w, p: w[1] + w[0] + w[3] + w[5] > .2 and p[2] < 1.30, [(Jv['armR'] + (Jv['foreR'] - Jv['armR']) * .22, Jv['foreR'] - Jv['armR'], zone('armR', 'foreR')), (Jv['armL'] + (Jv['foreL'] - Jv['armL']) * .2, Jv['foreL'] - Jv['armL'], zone('armL', 'foreL')), ((0, 0, .93), (0, 0, -1), lambda w: True)], off=0)
+    k.cloth('Shirt', lambda w, p: w[1] + w[0] + w[3] + w[5] > .1 and p[2] < 1.33, cut + [((0, 0, 1.262), (0, 0, 1), lambda w: True)] + [((0, 0, 1.055), (0, 0, -1), lambda w: True)], off=.005, smooth=3, fold=.0015); k.cloth('Skin', lambda w, p: w[1] + w[0] + w[2] + w[3] + w[5] > .2 and p[2] < 1.36, [((0, 0, 1.289), (0, 0, 1), lambda w: True), (Jv['armR'] + (Jv['foreR'] - Jv['armR']) * .22, Jv['foreR'] - Jv['armR'], zone('armR', 'foreR')), (Jv['armL'] + (Jv['foreL'] - Jv['armL']) * .2, Jv['foreL'] - Jv['armL'], zone('armL', 'foreL')), ((0, 0, .93), (0, 0, -1), lambda w: True)], off=0)
     a, e, h = Jv['armL'], Jv['foreL'], Jv['handL']; ua = limb_uv(a, e, (0, 1, 0)); uf = limb_uv(e, h, (0, 1, 0)); k.cloth('Inked', lambda w, p: w[5] + w[6] > .1, [(a + (e - a) * .2, a - e, zone('armL', 'chest')), (e + (h - e) * .98, h - e, zone('foreL'))], off=0, uv=lambda v, c: (ua(v, c)[0], .5 + ua(v, c)[1] * .5) if (V(c) - e).dot(h - e) < 0.0 else (uf(v, c)[0], uf(v, c)[1] * .5)); hand(k, 'L', 'Glove', -.01); k.wrap('foreL', 'foreL', 'Webbing', e, h, .8, .98, (0, 1, 0), 0, 360, off=.004, thick=.005, n=14, rows=2)
     cyber_arm(k, 'R', 'ArmA'); pauldron(k, 'R', big=.9)
     k.wrap('torso', 'chest', 'Webbing', (0, 0, 1.055), (0, 0, 1.085), 0, 1, (1, 0, 0), 0, 360, off=.008, thick=.006, n=30, rows=1, smooth=4); k.panel('torso', 'chest', 'PlateFront', (0, 0, 1.175), (1, 0, .1), (0, 0, 1), .17, .12, off=.016, thick=.012, shape=lambda t: 1 - .4 * max(0, t - .5) / .5, nx=8, ny=6, smooth=10)
@@ -341,8 +341,8 @@ def runner():
     for s in 'R': k.wrap('leg' + s, 'leg' + s, 'Webbing', Jv['leg' + s], Jv['shin' + s], .3, .36, (1, 0, 0), 0, 360, off=.010, thick=.004, n=18, rows=1); box('leg' + s, 'Shell', Jv['leg' + s] + V((.01, side(s) * .098, -.09)), (.07, .03, .13), bevel=.006); box('leg' + s, 'Gunmetal', Jv['leg' + s] + V((.0, side(s) * .1, -.015)), (.035, .024, .05), (0, 18, 0), bevel=.005)
     # hair: a crest, and a band of glass over the eyes pushed up on the brow
     r = random.Random(5)
-    for i in range(90):
-        q = r.uniform(-.15, 1.0); a = q * 2.35 + .25; y = r.gauss(0, .010); p = k.cast('head', [[(V((-.005, y, 1.455)) + V((math.cos(a), 0, math.sin(a))) * .4, -V((math.cos(a), 0, math.sin(a))))]], 0)[0][0]; d = V((math.cos(a) - .55, y * 9 + r.uniform(-.15, .15), math.sin(a) + .25)).normalized(); L = r.uniform(.04, .075) * (1.0 - .35 * abs(q - .45)); w = r.uniform(.007, .012); s_ = d.cross(V((0, 1, 0))).normalized(); t_ = d.cross(s_); b = d.lerp(V((-.8, 0, -.25)), .38).normalized()
+    for i in range(170):
+        q = r.uniform(-.15, 1.0); a = q * 2.35 + .25; y = r.gauss(0, .010); p = k.cast('head', [[(V((-.005, y, 1.455)) + V((math.cos(a), 0, math.sin(a))) * .4, -V((math.cos(a), 0, math.sin(a))))]], 0)[0][0]; d = V((math.cos(a) - .55, y * 9 + r.uniform(-.15, .15), math.sin(a) + .25)).normalized(); L = r.uniform(.04, .075) * (1.0 - .35 * abs(q - .45)); w = r.uniform(.0035, .0075); s_ = d.cross(V((0, 1, 0))).normalized(); t_ = d.cross(s_); b = d.lerp(V((-.8, 0, -.25)), .38).normalized()
         R = [[p - d * .006 + (s_ * math.cos(j * math.tau / 5) * 1.7 + t_ * math.sin(j * math.tau / 5)) * w for j in range(5)], [p + d * L * .55 + (s_ * math.cos(j * math.tau / 5) * 1.3 + t_ * math.sin(j * math.tau / 5) * .7) * w * .8 for j in range(5)], [p + d * L * .55 + b * L * .5 + (s_ * math.cos(j * math.tau / 5) + t_ * math.sin(j * math.tau / 5)) * w * .12 for j in range(5)]]; loft('head', 'Hair', R)
     k.wrap('head', 'head', 'Glass', (-.005, 0, 1.418), (-.005, 0, 1.452), 0, 1, (1, 0, 0), -72, 72, off=.010, thick=.006, n=18, rows=3, smooth=8, bevel=.002); k.wrap('head', 'head', 'Glow', (-.005, 0, 1.4525), (-.005, 0, 1.4555), 0, 1, (1, 0, 0), -66, 66, off=.012, thick=.004, n=18, rows=1, smooth=8, bevel=0); k.wrap('head', 'head', 'Webbing', (-.005, 0, 1.422), (-.005, 0, 1.446), 0, 1, (-1, 0, 0), -112, 112, off=.004, thick=.004, n=24, rows=1, smooth=5)
     for y in (-1, 1): tube('head', 'Gunmetal', (.005, y * .074, 1.434), (.005, y * .09, 1.434), .017, n=14, bevel=.003)
@@ -362,7 +362,7 @@ def coated():
         for i in range(rows + 1):
             t = i / rows; z = .965 - t * .56; row = []
             for j in range(n + 1):
-                q = math.radians(a0 + (a1 - a0) * j / n); f = 1 + .05 * math.sin(j * 1.35) * t + .03 * math.sin(j * 2.9 + 1) * t; row.append(V((math.cos(q) * (.125 + .085 * t) * f - .012 - .035 * t, math.sin(q) * (.168 + .10 * t) * f, z + .012 * math.sin(j * 1.1) * t)))
+                q = math.radians(a0 + (a1 - a0) * j / n); f = 1 + .05 * math.sin(j * 1.35) * t + .03 * math.sin(j * 2.9 + 1) * t; row.append(V((math.cos(q) * (.125 + .062 * t) * f - .012 - .035 * t, math.sin(q) * (.168 + .068 * t) * f, z + .012 * math.sin(j * 1.1) * t)))
             R.append(row)
         o = loft(None, 'Coat', R, closed=False, solid=.006, bevel=0); g = {b: o.vertex_groups.new(name=b) for b in ('hips', 'legR', 'legL')}
         for v in o.data.vertices:
@@ -379,13 +379,13 @@ def coated():
     rows = []
     for i in range(6):
         t = i / 5; z = 1.245 + .115 * t; row = []
-        for j in range(21): a = math.radians(42 + 276 * j / 20); row.append(V((-.012 + math.cos(a) * (.082 + .024 * t), math.sin(a) * (.088 + .018 * t), z - .03 * max(0, math.cos(a)) * (1 - t))))
+        for j in range(21): a = math.radians(42 + 276 * j / 20); row.append(V((-.012 + math.cos(a) * (.082 + .024 * t), math.sin(a) * (.088 + .018 * t), z + .02 * max(0, -math.cos(a)) * t - .03 * max(0, math.cos(a)) * (1 - t))))
         rows.append(row)
     loft('chest', 'Coat', rows, closed=False, solid=.007, bevel=0); rows = []
     for i in range(10):
         q = i / 9; row = []
         for j in range(17):                                     # an arch over the head, from the brow to the nape
-            b = math.radians(-118 + 236 * j / 16); x = .088 - .205 * q; r = (.108 - .030 * max(0, q - .55) / .45 * 1.6) * (1 - .55 * max(0, q - .8) / .2); drop = .012 * math.sin(j * 1.9 + i); row.append(V((x - .012 * math.cos(b) * (q < .3) * 0 + .022 * max(0, math.cos(b)) * (1 - q), math.sin(b) * r * (1.0 + .0), 1.452 + math.cos(b) * (r + .022) * (1 if math.cos(b) > 0 else .95) - .02 * q + drop * .25)))
+            b = math.radians(-146 + 292 * j / 16); x = .088 - .205 * q; r = (.108 - .030 * max(0, q - .55) / .45 * 1.6) * (1 - .55 * max(0, q - .8) / .2); drop = .012 * math.sin(j * 1.9 + i); row.append(V((x - .012 * math.cos(b) * (q < .3) * 0 + .022 * max(0, math.cos(b)) * (1 - q), math.sin(b) * r * (1.0 + .0), 1.452 + math.cos(b) * (r + .022) * (1 if math.cos(b) > 0 else .95) - .02 * q + drop * .25)))
         rows.append(row)
     loft('head', 'Coat', rows, closed=False, solid=.006, bevel=0)
     # the mask
@@ -395,45 +395,45 @@ def coated():
 NAMES = ['Plated', 'Runner', 'Coat']; MAKERS = [plated, runner, coated]
 
 # ------------------------------------------------------------------ one mesh, one set of textures
-def finish(look):
+def finish(name, big=('Face', 'EyeL', 'EyeR')):
     bpy.ops.object.select_all(action='DESELECT')
     for o in parts:
         for b in BONES:
             if b not in o.vertex_groups: o.vertex_groups.new(name=b)
         o.select_set(True)
-    bpy.context.view_layer.objects.active = parts[0]; bpy.ops.object.join(); o = bpy.context.object; o.name = o.data.name = 'SK_' + NAMES[look]; parts.clear(); me = o.data
+    bpy.context.view_layer.objects.active = parts[0]; bpy.ops.object.join(); o = bpy.context.object; o.name = o.data.name = name; parts.clear(); me = o.data
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.object.mode_set(mode='OBJECT')
     me.uv_layers.new(name='UVMap'); me.uv_layers['UVMap'].active = True; me.uv_layers['UVMap'].active_render = True; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.0, scale_to_bounds=False); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
-    big = {i for i, m in enumerate(me.materials) if m.name.split('.')[0] in ('Face', 'EyeL', 'EyeR')}; uv = me.uv_layers['UVMap'].data
+    big = {i for i, m in enumerate(me.materials) if m.name.split('.')[0] in big}; uv = me.uv_layers['UVMap'].data
     for p in me.polygons:
         if p.material_index in big:
             for l in p.loop_indices: uv[l].uv = uv[l].uv * 1.9
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=.0022, rotate=True, scale=True); bpy.ops.object.mode_set(mode='OBJECT')
     bpy.ops.object.vertex_group_limit_total(limit=4); bpy.ops.object.vertex_group_normalize_all(lock_active=False); print(o.name, len(me.polygons), 'triangles', len(me.vertices), 'corners', flush=True); return o
 
-def bake(o, look):
+def bake(o, n):
     s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.render.bake.margin = 10; s.render.bake.use_clear = True; made_ = {}
-    for p, kind, sock, n in (('C', 'EMIT', 'C', 10), ('K', 'EMIT', 'K', 6), ('G', 'EMIT', 'G', 2), ('N', 'NORMAL', None, 12)):
-        im = bpy.data.images.new(f'{NAMES[look]}_{p}', SIZE, SIZE, float_buffer=False); im.colorspace_settings.name = 'sRGB' if p == 'C' else 'Non-Color'; made_[p] = im
+    for p, kind, sock, q_ in (('C', 'EMIT', 'C', 10), ('K', 'EMIT', 'K', 6), ('G', 'EMIT', 'G', 2), ('N', 'NORMAL', None, 12)):
+        im = bpy.data.images.new(f'{n}_{p}', SIZE, SIZE, float_buffer=False); im.colorspace_settings.name = 'sRGB' if p == 'C' else 'Non-Color'; made_[p] = im
         for q in MATS.values():
             t = q['m'].node_tree; t.links.new((q['emit'] if sock else q['bsdf']).outputs[0], q['out'].inputs[0]); n_ = t.nodes.get('bakeinto') or t.nodes.new('ShaderNodeTexImage'); n_.name = 'bakeinto'; n_.image = im; t.nodes.active = n_
             if sock: t.links.new(q[sock], q['emit'].inputs[0])
-        s.cycles.samples = n; bpy.ops.object.bake(type=kind); print('baked', p, flush=True)
+        s.cycles.samples = q_; bpy.ops.object.bake(type=kind); print('baked', p, flush=True)
     px = {p: np.array(im.pixels[:], np.float32).reshape(SIZE, SIZE, 4) for p, im in made_.items()}
     def save(name, a, srgb):
         im = bpy.data.images.new(name, SIZE, SIZE, alpha=a.shape[2] == 4); im.colorspace_settings.name = 'Non-Color'; b = np.ones((SIZE, SIZE, 4), np.float32); b[..., :a.shape[2]] = a; im.alpha_mode = 'CHANNEL_PACKED'; im.pixels = b.ravel(); im.filepath_raw = f'{OUT}/{name}.png'; im.file_format = 'PNG'; im.save(); return im
-    n = NAMES[look]; a = px['C'][..., :3]; C = save(f'T_{n}_C', np.dstack([a, px['G'][..., :1]]), True); K = save(f'T_{n}_M', px['K'][..., :3], False); Nn = px['N'][..., :3].copy(); save(f'T_{n}_N', Nn, False); return o
+    a = px['C'][..., :3]; C = save(f'T_{n}_C', np.dstack([a, px['G'][..., :1]]), True); K = save(f'T_{n}_M', px['K'][..., :3], False); Nn = px['N'][..., :3].copy(); save(f'T_{n}_N', Nn, False); return o
 
 def rig(o):
-    a = bpy.data.armatures.new('Rig'); r = bpy.data.objects.new('Rig', a); bpy.context.collection.objects.link(r); bpy.context.view_layer.objects.active = r; bpy.ops.object.mode_set(mode='EDIT')
+    a = bpy.data.armatures.new('Armature'); r = bpy.data.objects.new('Armature', a); bpy.context.collection.objects.link(r); bpy.context.view_layer.objects.active = r; bpy.ops.object.mode_set(mode='EDIT')
     for b in BONES:
         e = a.edit_bones.new(b); e.head = Jv[b]; e.tail = Jv[b] + V((0, .08, 0)); e.roll = 0
         if PARENT[b]: e.parent = a.edit_bones[PARENT[b]]
     bpy.ops.object.mode_set(mode='OBJECT'); o.parent = r; k = o.modifiers.new('rig', 'ARMATURE'); k.object = r; return r
 
-def plain(o, look):
+def plain(o, n, look):
     """One material that reads the baked textures, in the colours of a team."""
-    n = NAMES[look]; m = bpy.data.materials.new('Man'); m.use_nodes = True; t = m.node_tree; L = t.links; b = t.nodes['Principled BSDF']; im = {}
+    m = bpy.data.materials.new('Man'); m.use_nodes = True; t = m.node_tree; L = t.links; b = t.nodes['Principled BSDF']; im = {}
     for p in 'CMN': q = t.nodes.new('ShaderNodeTexImage'); q.image = bpy.data.images.load(f'{OUT}/T_{n}_{p}.png'); q.image.colorspace_settings.name = 'sRGB' if p == 'C' else 'Non-Color'; q.image.alpha_mode = 'CHANNEL_PACKED'; im[p] = q
     s = t.nodes.new('ShaderNodeSeparateColor'); L.new(im['M'].outputs[0], s.inputs[0]); mx = t.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; L.new(s.outputs[2], mx.inputs[0]); L.new(im['C'].outputs[0], mx.inputs[6]); mx.inputs[7].default_value = ((.9, .22, .05, 1), (.75, .6, .05, 1), (.05, .5, .6, 1))[look]
     L.new(mx.outputs[2], b.inputs['Base Color']); L.new(s.outputs[0], b.inputs['Roughness']); L.new(s.outputs[1], b.inputs['Metallic']); nm = t.nodes.new('ShaderNodeNormalMap'); L.new(im['N'].outputs[0], nm.inputs[1]); L.new(nm.outputs[0], b.inputs['Normal']); b.inputs['Emission Color'].default_value = ((1, .25, .04, 1), (1, .8, .1, 1), (.1, .8, 1, 1))[look]; g = t.nodes.new('ShaderNodeMath'); g.operation = 'MULTIPLY'; g.inputs[1].default_value = 6; L.new(im['C'].outputs[1], g.inputs[0]); L.new(g.outputs[0], b.inputs['Emission Strength'])
@@ -450,10 +450,10 @@ def picture(name, d, at, scale, res=(620, 1000), samples=24):
 
 if __name__ == '__main__':
     for look in ONLY:
-        bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); parts.clear(); MAKERS[look](); o = finish(look); n = NAMES[look]
-        if '--look-only' not in sys.argv: bake(o, look); plain(o, look)
+        bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); parts.clear(); MAKERS[look](); o = finish('SK_' + NAMES[look]); n = NAMES[look]
+        if '--look-only' not in sys.argv: bake(o, n); plain(o, n, look)
         r = rig(o)
         if '--look-only' not in sys.argv:
             o.data.uv_layers.remove(o.data.uv_layers['draw']); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); r.select_set(True); bpy.context.view_layer.objects.active = r
-            bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{n}.blend', compress=True); bpy.ops.export_scene.fbx(filepath=f'{OUT}/SK_{n}.fbx', use_selection=True, object_types={'ARMATURE', 'MESH'}, add_leaf_bones=False, bake_anim=False, mesh_smooth_type='FACE', use_tspace=True, axis_forward='-Y', axis_up='Z', path_mode='STRIP')
+            bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{n}.blend', compress=True); bpy.ops.export_scene.fbx(filepath=f'{OUT}/SK_{n}.fbx', use_selection=True, object_types={'ARMATURE', 'MESH'}, add_leaf_bones=False, bake_anim=False, mesh_smooth_type='FACE', use_tspace=True, axis_forward='-Y', axis_up='Z', apply_scale_options='FBX_SCALE_ALL', path_mode='STRIP')
         for i, (d, at, sc, res) in enumerate((((1, -.35, .12), (.03, 0, .8), 1.72, (620, 1000)), ((-1, -.55, .2), (.03, 0, .8), 1.72, (620, 1000)), ((1, .35, .05), (.0, 0, 1.38), .46, (800, 1000)), ((.75, -1, .25), (.15, -.05, 1.1), .72, (800, 1000)))): picture(f'{OUT}/{n}_{i}.png', d, at, sc, res, 16 if '--look-only' in sys.argv else 32)

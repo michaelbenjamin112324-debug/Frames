@@ -1,6 +1,7 @@
 #include "BLLook.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Scene.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Engine/Texture.h"
@@ -134,6 +135,21 @@ FBLUniform FBLUniform::ForFrame(int32 Look, int32 Color)
 UMaterialInterface* BLLook::FindMaterial(const TCHAR* Name) { return LoadLook<UMaterialInterface>(Name); }
 UTexture2D* BLLook::FindTexture(const FString& Name) { return LoadLook<UTexture2D>(*Name); }
 UStaticMesh* BLLook::FindMesh(const FString& Name) { return LoadLook<UStaticMesh>(*Name); }
+USkeletalMesh* BLLook::FindMan(const TCHAR* Name) { return LoadLook<USkeletalMesh>(*FString::Printf(TEXT("SK_%s"), Name)); }
+
+UMaterialInstanceDynamic* BLLook::PaintMan(UMeshComponent* Man, const TCHAR* Name, const FBLUniform& Uniform)
+{
+	UMaterialInterface* Material = FindMaterial(TEXT("M_Man"));
+	UMaterialInstanceDynamic* Mat = Material ? UMaterialInstanceDynamic::Create(Material, Man) : nullptr;
+	if (!Mat) { return nullptr; }
+	for (const TCHAR* Channel : { TEXT("C"), TEXT("M"), TEXT("N") }) { Mat->SetTextureParameterValue(Channel, FindTexture(FString::Printf(TEXT("T_%s_%s"), Name, Channel))); }
+	Mat->SetVectorParameterValue(TEXT("Color"), Uniform.Paint);
+	Mat->SetVectorParameterValue(TEXT("Hot"), Uniform.Glow);
+	Mat->SetScalarParameterValue(TEXT("RimPower"), Uniform.Rim);
+	Man->SetMaterial(0, Mat);
+	return Mat;
+}
+
 TArrayView<const FBLBodyPart> BLLook::BodyParts() { return MakeArrayView(GBodyParts); }
 const FVector& BLLook::BoneRest(int32 Bone) { return GBoneRest[Bone]; }
 

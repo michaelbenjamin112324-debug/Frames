@@ -1,9 +1,17 @@
 #include "BLBody.h"
 #include "BLFall.h"
-#include "Components/StaticMeshComponent.h"
+#include "Components/PoseableMeshComponent.h"
+#include "Algo/IndexOf.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "ReferenceSkeleton.h"
+#include "Misc/ScopeExit.h"
 #include "Materials/MaterialInstanceDynamic.h"
+
+static const TCHAR* GMen[] = { TEXT("Plated"), TEXT("Runner"), TEXT("Coat") };
+static const TCHAR* GJoints[] = { TEXT("hips"), TEXT("chest"), TEXT("head"), TEXT("armR"), TEXT("foreR"), TEXT("armL"), TEXT("foreL"), TEXT("legR"), TEXT("shinR"), TEXT("footR"), TEXT("legL"), TEXT("shinL"), TEXT("footL"), TEXT("gun") };
+static_assert(UE_ARRAY_COUNT(GJoints) == static_cast<int32>(EBLBone::Num));
 
 int32 UBLBody::ParentOf(int32 Bone)
 {
@@ -15,7 +23,9 @@ int32 UBLBody::ParentOf(int32 Bone)
 bool UBLBody::Build(const FBLUniform& InUniform, int32 InKit)
 {
 	AActor* Owner = GetOwner();
-	if (!Owner || !Joints.IsEmpty() || !BLLook::FindMesh(TEXT("SM_Vanguard_Chest"))) { return false; }
+	if (!Owner || !Joints.IsEmpty() ) { return false; }
+	USkeletalMesh* Mesh = BLLook::FindMan(GMen[InKit]);
+	if (!Mesh) { return false; }
 	Uniform = InUniform;
 	Kit = InKit;
 	for (int32 Bone = 0; Bone < static_cast<int32>(EBLBone::Num); ++Bone)
@@ -28,32 +38,58 @@ bool UBLBody::Build(const FBLUniform& InUniform, int32 InKit)
 		Made->RegisterComponent();
 		Joints.Add(Made);
 	}
-	for (const FBLBodyPart& Part : BLLook::BodyParts())
+	Man = NewObject<UPoseableMeshComponent>(Owner);
+	Man->SetMobility(EComponentMobility::Movable);
+	Man->SetupAttachment(this);
+	Man->SetSkinnedAssetAndUpdate(Mesh);
+	Man->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Man->SetGenerateOverlapEvents(false);
+	Man->SetCanEverAffectNavigation(false);
+	Man->bAffectDynamicIndirectLighting = false;
+	Man->PrimaryComponentTick.bStartWithTickEnabled = false; // Show() says when
+	Man->BoundsScale = 1.4f; // arms and coat swing further than the pose he was modelled in
+	Man->RegisterComponent();
+	const FReferenceSkeleton& Skeleton = Mesh->GetRefSkeleton();
+	double Off = 0.0;
+	TArray<FTransform> Modelled;
+	for (int32 Index = 0; Index < Skeleton.GetNum(); ++Index)
 	{
-		if (Part.Kit != Kit) { continue; }
-		UStaticMeshComponent* Skin = NewObject<UStaticMeshComponent>(Owner);
-		Skin->SetMobility(EComponentMobility::Movable);
-		BLLook::OnlyForShow(Skin, true);
-		Skin->SetupAttachment(Joints[Part.Bone]);
-		if (BLLook::Place(Skin, Part.Name, Part.Low, Part.Size))
-		{
-			Skin->RegisterComponent();
-			Skins.Add(Skin);
-		}
+		const int32 Parent = Skeleton.GetParentIndex(Index);
+		Modelled.Add(Parent == INDEX_NONE ? Skeleton.GetRefBonePose()[Index] : Skeleton.GetRefBonePose()[Index] * Modelled[Parent]);
+		const FString Name = Skeleton.GetBoneName(Index).ToString();
+		const int32 Bone = Algo::IndexOfByPredicate(GJoints, [&Name](const TCHAR* One) { return Name.Equals(One, ESearchCase::IgnoreCase); });
+		Bones.Add(Bone);
+		Rest.Add(Bone == INDEX_NONE ? Modelled[Index] : Modelled[Index] * FTransform(-BLLook::BoneRest(Bone)));
+		if (Bone != INDEX_NONE) { Off = FMath::Max(Off, FVector::Dist(Modelled[Index].GetLocation(), BLLook::BoneRest(Bone))); }
 	}
+	static bool bSaid = false;
+	if (!bSaid) { bSaid = true; UE_LOG(LogTemp, Display, TEXT("BOTLOG soldier %s: %d bones, %.2f cm off, %d simpler copies"), GMen[Kit], Skeleton.GetNum(), Off, Man->GetNumLODs() - 1); }
 	Wear(Uniform);
+	Show();
 	return true;
+}
+
+void UBLBody::Show()
+{
+	if (!Man || Man->BoneSpaceTransforms.Num() != Bones.Num()) { return; }
+	const FTransform Here(GetComponentQuat(), Joint(EBLBone::Hips)->GetComponentLocation() - GetComponentQuat().RotateVector(BLLook::BoneRest(0))); // goes along with a body that flies
+	Man->SetWorldTransform(Here);
+	TArray<FTransform, TInlineAllocator<20>> Now;
+	const FReferenceSkeleton& Skeleton = Man->GetSkinnedAsset()->GetRefSkeleton();
+	for (int32 Index = 0; Index < Bones.Num(); ++Index)
+	{
+		const int32 Parent = Skeleton.GetParentIndex(Index);
+		Now.Add(Bones[Index] == INDEX_NONE ? Rest[Index] : Rest[Index] * Joints[Bones[Index]]->GetComponentTransform().GetRelativeTransform(Here));
+		Man->BoneSpaceTransforms[Index] = Parent == INDEX_NONE ? Now[Index] : Now[Index].GetRelativeTransform(Now[Parent]);
+	}
+	Man->RefreshBoneTransforms();
 }
 
 void UBLBody::Wear(const FBLUniform& InUniform)
 {
 	Uniform = InUniform;
 	Paints.Reset();
-	TMap<FName, UMaterialInstanceDynamic*> Shared;
-	for (UStaticMeshComponent* Skin : Skins)
-	{
-		for (UMaterialInstanceDynamic* Mat : BLLook::PaintArmor(Skin, Uniform, Uniform.Rim, &Shared)) { Paints.Add(Mat); }
-	}
+	if (UMaterialInstanceDynamic* Mat = Man ? BLLook::PaintMan(Man, GMen[Kit], Uniform) : nullptr) { Paints.Add(Mat); }
 }
 
 /** Angles as in the browser version: X rolls to the right, Y turns, Z tips the front upwards. */
@@ -65,6 +101,7 @@ void UBLBody::Turn(EBLBone Bone, double X, double Y, double Z)
 void UBLBody::Pose(const FBLStance& S)
 {
 	if (Joints.IsEmpty()) { return; }
+	ON_SCOPE_EXIT { Show(); };
 	const float DeltaSeconds = FMath::Min(GetWorld()->GetDeltaSeconds(), 0.05f);
 	Swing(DeltaSeconds);
 	const float Stood = static_cast<float>(GetWorld()->GetTimeSeconds() - RoseAt) / BLFall::RiseTime; // 0 on the floor, 1 on his feet
@@ -182,6 +219,7 @@ void UBLBody::CopyPose(const UBLBody* Other)
 	if (!Other || Joints.Num() != Other->Joints.Num()) { return; }
 	SetWorldTransform(Other->GetComponentTransform());
 	for (int32 Bone = 0; Bone < Joints.Num(); ++Bone) { Joints[Bone]->SetRelativeTransform(Other->Joints[Bone]->GetRelativeTransform()); }
+	Show();
 }
 
 void UBLBody::SetGone(float Value)

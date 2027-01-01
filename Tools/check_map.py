@@ -11,6 +11,7 @@ SPOTS = {
     'L_HighRent': [('square', 0, 500, 0), ('machine top', -100, 0, 200), ('skyway north', 0, -1200, 400), ('skyway south', 0, 1200, 400), ('tower NW floor', -1500, -900, 400), ('tower NW roof', -1500, -800, 800), ('tower SW roof', -1500, 800, 800), ('tower NE roof', 1500, -800, 800), ('back street north', 0, -2200, 0)],
     'L_DryDock': [('the break', 0, 100, 0), ('deck west', -800, 200, 200), ('gangway', 0, -100, 460), ('quay west', -800, -2000, 200), ('slip north west', -1000, -1000, 0), ('paint shop', 1000, -2000, 0), ('paint shop roof', 1500, -1900, 400)],
     'L_LastTrain': [('concourse', 0, 0, 0), ('train roof west', -900, -600, 260), ('platform west', -800, -1600, 200), ('arcade west', -800, 1600, 0), ('arcade roof west', -800, 1700, 400)],
+    'L_HighWire': [('stage', -100, 0, 400), ('bridge west', -200, -1000, 400), ('glass house', -1000, -1900, 0), ('glass house roof', -900, -1800, 400), ('under the boards', -1300, 1100, 0), ('stack', -700, 1700, 0)],
 }.get(MAPNAME, [])
 import unreal, math, heapq, random, time
 W = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world(); SL = unreal.SystemLibrary; V = unreal.Vector; N = unreal.DrawDebugTrace.NONE
