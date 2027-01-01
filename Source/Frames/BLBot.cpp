@@ -367,7 +367,7 @@ float ABLBot::TakeDamage(float Damage, const FDamageEvent& Event, AController* E
 		++Deaths;
 		if (ABLBot* Killer = Cast<ABLBot>(Causer)) { Killer->CreditKill(); }
 		if (Blow.IsNearlyZero()) { Blow = -GetActorForwardVector(); }
-		const FVector Push = Blow * (bBlast ? 620.0 : bHeadshot ? 340.0 : 460.0) + FVector(0, 0, bBlast ? 420.0 : 110.0);
+		const FVector Push = Blow * (bBlast ? 280.0 : bHeadshot ? 340.0 : 460.0) + FVector(0, 0, bBlast ? 180.0 : 110.0);
 		if (ABLRagdoll* Lying = Fallen.Get()) { Lying->Die(); Lying->Push(Push * 0.5, HitAt); Fallen = nullptr; } // he dies where he lies
 		else { ABLRagdoll::Drop(GetWorld(), Body, GetVelocity(), Push, HitAt); }
 		for (TActorIterator<ABLBot> It(GetWorld()); It; ++It) // seeing a friend fall shakes them
@@ -388,7 +388,7 @@ float ABLBot::TakeDamage(float Damage, const FDamageEvent& Event, AController* E
 	}
 	else if (bBlast && Taken >= BLFall::KnockFrom && !bHoldPosition) // a marksman on a roof would not find his way back up
 	{
-		Knock(Blow * (240.0 + Taken * 3.0) + FVector(0, 0, 230.0 + Taken * 1.5), HitAt);
+		Knock(Blow * 180.0 + FVector(0, 0, 190.0), HitAt); // the blast itself adds to it, UBLJolt::Blast
 	}
 	return Taken;
 }

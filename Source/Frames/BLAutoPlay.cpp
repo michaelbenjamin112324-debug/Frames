@@ -72,6 +72,9 @@ void ABLCharacter::AutoPlay(float DeltaSeconds)
 	if (bOnHim && !bFiring) { FirePressed(); } else if (!bOnHim && bFiring) { FireReleased(); }
 	if (Ammo == 0 || (!bFight && Ammo < 10)) { Reload(); }
 
+	Auto.Yank -= DeltaSeconds;
+	if (bOnHim && Auto.Yank <= 0.f && Yank(Eye, GetControlRotation().Vector())) { Auto.Yank = 7.f; }
+
 	// A grenade now and then, thrown with the same key
 	Auto.Nade -= DeltaSeconds;
 	if (CookSlot >= 0) { if (CookTime > 1.7f) { GearReleased(CookSlot); } }

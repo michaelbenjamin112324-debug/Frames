@@ -30,7 +30,7 @@ private:
 	float Age = 0.f;
 };
 
-/** A canister or a case: real physics, pushed by bullets and by whoever walks into it. */
+/** A canister or a case: Jolt moves it (BLJolt.h), pushed by bullets, blasts and whoever walks into it. */
 UCLASS()
 class FRAMES_API ABLProp : public AActor
 {
@@ -39,13 +39,16 @@ class FRAMES_API ABLProp : public AActor
 public:
 	ABLProp();
 	virtual void Tick(float DeltaSeconds) override;
-	virtual void NotifyHit(UPrimitiveComponent* MyComp, AActor* Other, UPrimitiveComponent* OtherComp, bool bSelfMoved, FVector HitLocation, FVector HitNormal, FVector NormalImpulse, const FHitResult& Hit) override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	static void Drop(UWorld* World, const TCHAR* Name, const FVector& Location, float Yaw);
-	TWeakObjectPtr<AActor> Mover; // whoever shot or kicked it last. Bots who hear it land come and look
+	/** Speed in cm/s, by someone whom the bots will come looking for. */
+	void Shove(const FVector& Speed, const FVector& At, AActor* By);
 
 private:
+	TWeakObjectPtr<AActor> Mover; // whoever shot or kicked it last. Bots who hear it land come and look
 	double NextClank = 0.0;
 	UPROPERTY() TObjectPtr<UBoxComponent> Box;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Model;
 	FVector Home = FVector::ZeroVector;
+	int32 Number = -1;
 };

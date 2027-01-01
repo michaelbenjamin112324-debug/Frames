@@ -1,4 +1,5 @@
 #include "BLGear.h"
+#include "BLJolt.h"
 #include "BLBot.h"
 #include "BLCharacter.h"
 #include "BLFx.h"
@@ -288,5 +289,6 @@ void ABLGear::Blast(UWorld* World, const FVector& At, double Reach, float Damage
 			UGameplayStatics::ApplyDamage(Me, Taken, nullptr, By, nullptr);
 		}
 	}
+	if (UBLJolt* Jolt = UBLJolt::Get(World)) { Jolt->Blast(At, Reach * 1.25, 700.0); } // bodies and canisters fly too
 	ABLHazard::BlastAll(World, At, Reach * 0.8, By); // last: it may set off the next one
 }

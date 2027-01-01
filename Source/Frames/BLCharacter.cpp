@@ -11,6 +11,8 @@
 #include "BLMovementComponent.h"
 #include "BLPlayerController.h"
 #include "BLProgress.h"
+#include "BLRagdoll.h"
+#include "BLScenery.h"
 #include "BLSounds.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -32,6 +34,11 @@
 #include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
 #include "UObject/ConstructorHelpers.h"
+
+static constexpr double TackleFrom = 750.0;   // cm/s of a slide that takes a man with it
+static constexpr int32 TackleScore = 25;
+static constexpr double YankReach = 1900.0;   // cm the hook reaches for a man
+static constexpr double YankWait = 5.0;       // seconds until it does so again
 
 static const FLinearColor GFrameAccents[BLWeapons::NumColors] =
 {
@@ -332,8 +339,42 @@ void ABLCharacter::SprintReleased()
 void ABLCharacter::SlidePressed() { Kit->SetSlideHeld(true); }
 void ABLCharacter::SlideReleased() { Kit->SetSlideHeld(false); }
 
+/** What the movement does to people: a fast slide sweeps them off their feet. */
+void ABLCharacter::Tackle()
+{
+	const FVector Going = GetVelocity();
+	if (!Kit->IsSliding() || Going.Size2D() < TackleFrom) { return; }
+	for (TActorIterator<ABLBot> It(GetWorld()); It; ++It)
+	{
+		const FVector To = It->GetActorLocation() - GetActorLocation();
+		if (It->bAlly || !It->IsAlive() || It->IsDown() || To.Size2D() > 120.0 || FMath::Abs(To.Z) > 110.0 || FVector::DotProduct(To, Going) < 0.0) { continue; }
+		It->Knock(Going * 0.55 + FVector(0, 0, 260), It->GetActorLocation() - FVector(0, 0, 70)); // at the ankles
+		UBLSounds::Play(this, TEXT("Hit"), 0.6f, 0.7f);
+		Announce(TackleScore, TEXT("Slide tackle"));
+		Stats.Score += TackleScore;
+	}
+}
+
+/** The hook on a man instead of a wall: he comes flying. True when it found one. */
+bool ABLCharacter::Yank(const FVector& Start, const FVector& Way)
+{
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BLYank), true, this);
+	FHitResult Hit;
+	if (GetWorld()->GetTimeSeconds() < YankFrom || !GetWorld()->LineTraceSingleByChannel(Hit, Start, Start + Way * YankReach, ECC_Visibility, Params)) { return false; }
+	const FVector Pull = (Start - Hit.ImpactPoint).GetSafeNormal() * FMath::Clamp(FVector::Dist(Start, Hit.ImpactPoint) * 0.75, 500.0, 1250.0) + FVector(0, 0, 330);
+	if (ABLBot* Bot = Cast<ABLBot>(Hit.GetActor()); Bot && !Bot->bAlly && Bot->IsAlive()) { Bot->Knock(Pull, Hit.ImpactPoint); }
+	else if (ABLProp* Prop = Cast<ABLProp>(Hit.GetActor())) { Prop->Shove(Pull, Hit.ImpactPoint, this); }
+	else if (ABLRagdoll* Lying = Cast<ABLRagdoll>(Hit.GetActor())) { Lying->Push(Pull, Hit.ImpactPoint); }
+	else { return false; }
+	YankFrom = GetWorld()->GetTimeSeconds() + YankWait;
+	ABLFx::Tracer(GetWorld(), Start + Way * 60.0 - FVector(0, 0, 18), Hit.ImpactPoint, Current.Accent * 7.f);
+	UBLSounds::Play(this, TEXT("Grapple"), 0.5f);
+	return true;
+}
+
 void ABLCharacter::GrapplePressed()
 {
+	if (Yank(Camera->GetComponentLocation(), GetControlRotation().Vector())) { return; }
 	const FVector Start = Camera->GetComponentLocation();
 	const FVector End = Start + GetControlRotation().Vector() * Kit->GrappleRange;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BLGrapple), false, this);
@@ -574,6 +615,7 @@ void ABLCharacter::Tick(float DeltaSeconds)
 	Kit->SetSprinting((bSprintHeld || (Settings && Settings->bAlwaysSprint)) && ForwardInput > 0.3f && !bAiming);
 	Kit->MobilityScale = Weapon.Gun.Mobility * (GetWorld()->GetTimeSeconds() < RunnerUntil ? 1.1f : 1.f);
 	UpdateGear(DeltaSeconds);
+	Tackle();
 	if (Trait == BLWeapons::SlideLoader && Kit->IsSliding() && ReloadLeft <= 0.f && Ammo < GetOperator().Magazine)
 	{
 		FeedLeft -= DeltaSeconds; // rounds slip in while sliding: an empty gun is full after about two seconds

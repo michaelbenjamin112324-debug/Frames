@@ -4,6 +4,7 @@
 #include "BLStreet.h"
 #include "BLBot.h"
 #include "BLFx.h"
+#include "BLJolt.h"
 #include "BLPlayerController.h"
 #include "BLScenery.h"
 #include "BLSounds.h"
@@ -153,7 +154,7 @@ void ABLMapGameMode::FilmFall()
 			for (int32 Turn = 0; Turn < 12; ++Turn) // the side with the most room for the camera
 			{
 				const FVector At = It->GetActorLocation(), Way = FRotator(0.0, Turn * 30.0, 0.0).Vector();
-				const double Room = World->LineTraceSingleByObjectType(Wall, At, At + Way * 520.0, FCollisionObjectQueryParams(ECC_WorldStatic)) ? Wall.Distance : 520.0;
+				const double Room = World->LineTraceSingleByObjectType(Wall, At, At + Way * 760.0, FCollisionObjectQueryParams(ECC_WorldStatic)) ? Wall.Distance : 760.0;
 				if (Room > Best) { Best = Room; TestBot = *It; FallView = At + Way * (Room - 60.0) + FVector(0, 0, 25); FallSeen = At; }
 			}
 		}
@@ -167,6 +168,7 @@ void ABLMapGameMode::FilmFall()
 		Blow.Origin = Bot->GetActorLocation() - Side * (Stop / 105 % 2 ? 150.0 : -150.0);
 		ABLFx::Burst(World, EBLBurst::Boom, Blow.Origin, FVector::UpVector);
 		Bot->TakeDamage(35.f, Blow, nullptr, nullptr);
+		if (UBLJolt* Jolt = UBLJolt::Get(World)) { Jolt->Blast(Blow.Origin, 800.0, 600.0); }
 	}
 	FallSeen = FMath::Lerp(FallSeen, Bot->GetActorLocation(), 0.15);
 	if (!TourCamera) { TourCamera = World->SpawnActor<ACameraActor>(); TourCamera->GetCameraComponent()->bConstrainAspectRatio = false; }

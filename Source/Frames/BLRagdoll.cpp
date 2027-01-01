@@ -2,50 +2,16 @@
 #include "BLBody.h"
 #include "BLFall.h"
 #include "BLFx.h"
+#include "BLJolt.h"
+#include "BLManShape.h"
 #include "Components/BoxComponent.h"
 #include "Engine/World.h"
-#include "PhysicsEngine/PhysicsConstraintComponent.h"
 
-namespace
-{
-	struct FBone
-	{
-		FVector Middle; // from the joint, at rest
-		FVector Half;   // X runs along the limb
-		FVector Along;
-		float Mass;
-	};
+static constexpr float BurnFrom = 2.85f, BurnTime = 0.9f;
+static_assert(BLMan::NumLimbs == static_cast<int32>(EBLBone::Num));
 
-	FBone Limb(int32 Bone, const FVector& End, double Radius, float Mass)
-	{
-		const FVector Way = End - BLLook::BoneRest(Bone);
-		return { Way * 0.5, FVector(FMath::Max(3.0, Way.Size() * 0.5 - Radius * 0.35), Radius, Radius), Way.GetSafeNormal(), Mass };
-	}
-
-	FBone Describe(int32 Bone)
-	{
-		const FVector X = FVector::ForwardVector;
-		switch (static_cast<EBLBone>(Bone))
-		{
-		case EBLBone::Hips:  return { FVector(0, 0, 2), FVector(10, 14, 9), X, 14.f };
-		case EBLBone::Chest: return { FVector(-2, 0, 13), FVector(12, 17, 13), X, 24.f };
-		case EBLBone::Head:  return { FVector(1, 0, 15), FVector(11, 9, 11), X, 6.f };
-		case EBLBone::Gun:   return { FVector(8, 0, 0), FVector(33, 2.5, 5), X, 4.f };
-		case EBLBone::ArmR:  return Limb(Bone, BLLook::BoneRest(static_cast<int32>(EBLBone::ForeR)), 5.0, 4.f);
-		case EBLBone::ArmL:  return Limb(Bone, BLLook::BoneRest(static_cast<int32>(EBLBone::ForeL)), 5.0, 4.f);
-		case EBLBone::ForeR: return Limb(Bone, FVector(25, 13, 103), 4.5, 3.f);
-		case EBLBone::ForeL: return Limb(Bone, FVector(43, -1, 104), 4.5, 3.f);
-		case EBLBone::LegR:  return Limb(Bone, BLLook::BoneRest(static_cast<int32>(EBLBone::ShinR)), 7.0, 9.f);
-		case EBLBone::LegL:  return Limb(Bone, BLLook::BoneRest(static_cast<int32>(EBLBone::ShinL)), 7.0, 9.f);
-		case EBLBone::ShinR: return Limb(Bone, FVector(-2, 12, 4), 6.0, 6.f);
-		case EBLBone::ShinL: return Limb(Bone, FVector(-2, -12, 4), 6.0, 6.f);
-		default:             return { FVector::ZeroVector, FVector::ZeroVector, X, 0.f }; // feet stay on the shins
-		}
-	}
-
-	constexpr float BurnFrom = 2.85f, BurnTime = 0.9f;
-	constexpr float HoldSpring = 1100.f, HoldDamp = 42.f; // how hard the joints keep the pose at first
-}
+static void Flat(const FVector& From, float (&To)[3]) { To[0] = static_cast<float>(From.X); To[1] = static_cast<float>(From.Y); To[2] = static_cast<float>(From.Z); }
+static void Flat(const FQuat& From, float (&To)[4]) { To[0] = static_cast<float>(From.X); To[1] = static_cast<float>(From.Y); To[2] = static_cast<float>(From.Z); To[3] = static_cast<float>(From.W); }
 
 ABLRagdoll::ABLRagdoll()
 {
@@ -66,128 +32,153 @@ ABLRagdoll* ABLRagdoll::Drop(UWorld* World, const UBLBody* From, const FVector& 
 	return nullptr;
 }
 
-bool ABLRagdoll::Assemble(const UBLBody* From, const FVector& Velocity, const FVector& Push, const FVector& HitAt)
+bool ABLRagdoll::Assemble(const UBLBody* From, const FVector& Velocity, const FVector& PushSpeed, const FVector& HitAt)
 {
-	if (!Body->Build(From->GetUniform(), From->GetKit())) { return false; }
+	Jolt = UBLJolt::Get(GetWorld());
+	if (!Jolt || !Body->Build(From->GetUniform(), From->GetKit())) { return false; }
 	Body->CopyPose(From);
 
-	constexpr int32 Count = static_cast<int32>(EBLBone::Num);
-	FTransform Places[Count];
-	for (int32 Bone = 0; Bone < Count; ++Bone) { Places[Bone] = Body->Joint(static_cast<EBLBone>(Bone))->GetComponentTransform(); }
-
+	constexpr int32 Count = BLMan::NumLimbs;
+	FBLLimb Limbs[Count];
 	Boxes.SetNum(Count);
 	for (int32 Bone = 0; Bone < Count; ++Bone)
 	{
-		const FBone Info = Describe(Bone);
-		if (Info.Mass <= 0.f) { continue; }
+		const FTransform Now = Body->Joint(static_cast<EBLBone>(Bone))->GetComponentTransform();
+		FBLLimb& Limb = Limbs[Bone];
+		Limb = BLMan::AtRest(Bone);
+		if (Limb.Mass <= 0.f) { continue; } // feet stay on the shins
+		const FTransform Rest = UBLJolt::Where(Limb.Place); // the limb in the pose of rest, where every bone is unturned
+		const FVector Off = Rest.GetLocation() - BLLook::BoneRest(Bone);
+		const FTransform Here(Now.GetRotation() * Rest.GetRotation(), Now.TransformPositionNoScale(Off));
+		Limb.Place = UBLJolt::Place(Here);
+		Flat(Now.GetRotation(), Limb.Own);
+		if (Limb.Parent >= 0) { Flat(Body->Joint(static_cast<EBLBone>(Limb.Parent))->GetComponentQuat(), Limb.Parents); }
+		const FVector Joint = Now.GetLocation();
+		for (int32 Axis = 0; Axis < 3; ++Axis) { Limb.Joint[Axis] = Joint[Axis]; }
+		if (Bone == BLMan::Gun && !Soldier.IsValid()) { Limb.Parent = -1; } // the gun of a dead man flies free
+
 		UBoxComponent* Box = NewObject<UBoxComponent>(this);
 		Box->SetMobility(EComponentMobility::Movable);
-		Box->InitBoxExtent(Info.Half);
-		Box->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		Box->InitBoxExtent(Limb.bRound ? FVector(Limb.Half[0], Limb.Half[1], Limb.Half[1]) : FVector(Limb.Half[0], Limb.Half[1], Limb.Half[2]));
+		Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 		Box->SetCollisionObjectType(ECC_PhysicsBody);
 		Box->SetCollisionResponseToAllChannels(ECR_Ignore);
-		Box->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
-		Box->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block); // bullets still push it
+		Box->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 		Box->SetupAttachment(GetRootComponent());
 		Box->RegisterComponent();
-		Box->SetWorldLocationAndRotation(Places[Bone].TransformPositionNoScale(Info.Middle), Places[Bone].GetRotation() * FRotationMatrix::MakeFromX(Info.Along).ToQuat());
+		Box->SetWorldTransform(Here);
 		Boxes[Bone] = Box;
 	}
 	for (int32 Bone = 0; Bone < Count; ++Bone)
 	{
 		if (Boxes[Bone]) { Body->Joint(static_cast<EBLBone>(Bone))->AttachToComponent(Boxes[Bone], FAttachmentTransformRules::KeepWorldTransform); }
 	}
-	for (int32 Bone = 0; Bone < Count; ++Bone)
-	{
-		UBoxComponent* Box = Boxes[Bone];
-		if (!Box) { continue; }
-		Box->SetSimulatePhysics(true);
-		Box->SetMassOverrideInKg(NAME_None, Describe(Bone).Mass, true);
-		Box->SetAngularDamping(2.f);
-		Box->SetLinearDamping(0.1f);
-	}
-	for (int32 Bone = 0; Bone < Count; ++Bone)
-	{
-		const int32 Parent = UBLBody::ParentOf(Bone);
-		if (!Boxes[Bone] || Parent == INDEX_NONE || !Boxes[Parent] || (Bone == static_cast<int32>(EBLBone::Gun) && !Soldier.IsValid())) { continue; } // the gun of a dead man flies free
-		const bool bKnee = Bone == static_cast<int32>(EBLBone::ShinR) || Bone == static_cast<int32>(EBLBone::ShinL);
-		UPhysicsConstraintComponent* Link = NewObject<UPhysicsConstraintComponent>(this);
-		Link->SetupAttachment(GetRootComponent());
-		Link->RegisterComponent();
-		Link->SetWorldLocationAndRotation(Places[Bone].GetLocation(), Places[Parent].GetRotation());
-		Link->SetDisableCollision(true);
-		Link->SetAngularSwing1Limit(ACM_Limited, bKnee ? 8.f : 40.f);  // sideways
-		Link->SetAngularSwing2Limit(ACM_Limited, bKnee ? 70.f : 50.f); // forwards and back
-		Link->SetAngularTwistLimit(ACM_Limited, bKnee ? 5.f : 25.f);
-		Link->SetConstrainedComponents(Boxes[Parent], NAME_None, Boxes[Bone], NAME_None);
-		Link->SetAngularDriveMode(EAngularDriveMode::SLERP);
-		Link->SetOrientationDriveSLERP(true);
-		Link->SetAngularVelocityDriveSLERP(true);
-		Links.Add(Link);
-	}
-	Hold(1.f);
 
-	for (int32 Bone = 0; Bone < Count; ++Bone)
+	FBLPhysics& World = Jolt->Things();
+	First = World.AddMan(Limbs, Count);
+	World.Hold(First, 1.f);
+	float Going[3];
+	Flat(Velocity, Going);
+	for (int32 Bone = 0; Bone < Count; ++Bone) { if (Boxes[Bone]) { World.SetSpeed(First + Bone, Going); } }
+	float Turn[3];
+	Flat(FMath::VRand() * 1.9, Turn);
+	World.Spin(First + BLMan::Chest, Turn);
+	for (const int32 Shin : { BLMan::ShinR, BLMan::ShinL }) // the knees give
 	{
-		UBoxComponent* Box = Boxes[Bone];
-		if (!Box) { continue; }
-		const EBLBone Name = static_cast<EBLBone>(Bone);
-		Box->SetPhysicsLinearVelocity(Velocity);
-		if (Name == EBLBone::Chest) { Box->SetPhysicsAngularVelocityInDegrees(FMath::VRand() * 110.0); }
-		if (Name == EBLBone::ShinR || Name == EBLBone::ShinL) // the knees give
-		{
-			Box->SetPhysicsAngularVelocityInRadians(Places[UBLBody::ParentOf(Bone)].GetRotation().GetRightVector() * FMath::FRandRange(3.0, 7.0));
-		}
+		Flat(Body->Joint(static_cast<EBLBone>(Shin))->GetRightVector() * FMath::FRandRange(3.0, 7.0), Turn);
+		World.Spin(First + Shin, Turn);
 	}
-	this->Push(Push, HitAt);
+	Push(PushSpeed, HitAt);
 	return true;
 }
 
 void ABLRagdoll::Push(const FVector& Speed, const FVector& HitAt)
 {
-	int32 Struck = static_cast<int32>(EBLBone::Chest);
+	int32 Struck = BLMan::Chest;
 	double Nearest = TNumericLimits<double>::Max();
 	for (int32 Bone = 0; Bone < Boxes.Num(); ++Bone)
 	{
-		if (!Boxes[Bone] || Bone == static_cast<int32>(EBLBone::Gun)) { continue; }
+		if (!Boxes[Bone] || Bone == BLMan::Gun) { continue; }
 		const double Far = FVector::DistSquared(Boxes[Bone]->GetComponentLocation(), HitAt);
 		if (Far < Nearest) { Nearest = Far; Struck = Bone; }
 	}
 	for (int32 Bone = 0; Bone < Boxes.Num(); ++Bone)
 	{
-		const EBLBone Name = static_cast<EBLBone>(Bone);
-		const double Share = (Bone == Struck ? 1.2 : 0.0) + (Name == EBLBone::Chest ? 0.55 : Name == EBLBone::Hips ? 0.25 : 0.0);
-		if (Boxes[Bone] && Share > 0.0) { Boxes[Bone]->SetPhysicsLinearVelocity(Speed * Share, true); }
+		if (!Boxes[Bone] || (Bone == BLMan::Gun && !Soldier.IsValid())) { continue; }
+		float Change[3]; // the whole man goes, the struck limb first
+		Flat(Speed * ((Bone == Struck ? 0.9 : 0.0) + (Bone == BLMan::Chest ? 0.55 : 0.34)), Change);
+		Jolt->Things().Push(First + Bone, Change);
 	}
+	Still = 0.f;
+}
+
+void ABLRagdoll::Shot(const UPrimitiveComponent* Part, const FVector& Speed, const FVector& At)
+{
+	const int32 Bone = Boxes.IndexOfByPredicate([Part](const TObjectPtr<UBoxComponent>& Box) { return Box && Box.Get() == Part; });
+	if (Bone == INDEX_NONE) { return; }
+	float Change[3];
+	Flat(Speed, Change);
+	const double Here[3] = { At.X, At.Y, At.Z };
+	Jolt->Things().Push(First + Bone, Change, Here);
 	Still = 0.f;
 }
 
 bool ABLRagdoll::MayRise() const { return BLFall::MayRise(Age, Still); }
 
-FVector ABLRagdoll::HipsAt() const { return Boxes[static_cast<int32>(EBLBone::Hips)]->GetComponentLocation(); }
+FVector ABLRagdoll::HipsAt() const { return Boxes[BLMan::Hips]->GetComponentLocation(); }
 
-bool ABLRagdoll::IsHead(const UPrimitiveComponent* Part) const { return Part && Part == Boxes[static_cast<int32>(EBLBone::Head)].Get(); }
+bool ABLRagdoll::IsHead(const UPrimitiveComponent* Part) const { return Part && Part == Boxes[BLMan::Head].Get(); }
 
-void ABLRagdoll::Hold(float Strength)
+void ABLRagdoll::Follow()
 {
-	for (UPhysicsConstraintComponent* Link : Links) { if (Link) { Link->SetAngularDriveParams(HoldSpring * Strength * Strength, HoldDamp * Strength, 0.f); } }
+	for (int32 Bone = 0; Bone < Boxes.Num(); ++Bone)
+	{
+		if (!Boxes[Bone]) { continue; }
+		const FTransform Here = UBLJolt::Where(Jolt->Things().Where(First + Bone));
+		Boxes[Bone]->SetWorldLocationAndRotation(Here.GetLocation(), Here.GetRotation());
+	}
+}
+
+void ABLRagdoll::Tuck()
+{
+	bTucked = true;
+	const auto Turn = [this](int32 Bone, double Angle) // around the axis from left to right
+	{
+		float To[4];
+		Flat(FQuat(FVector::RightVector, Angle), To);
+		Jolt->Things().Brace(First, Bone, To);
+	};
+	Turn(BLMan::Chest, 0.45); Turn(BLMan::Head, 0.45);
+	Turn(BLMan::LegR, -1.05); Turn(BLMan::LegL, -0.8);
+	Turn(BLMan::ShinR, 1.35); Turn(BLMan::ShinL, 1.1);
 }
 
 void ABLRagdoll::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Age += DeltaSeconds;
-	const float Speed = static_cast<float>(Boxes[static_cast<int32>(EBLBone::Chest)]->GetPhysicsLinearVelocity().Size());
+	Follow();
+	float Going[3];
+	Jolt->Things().Speed(First + BLMan::Chest, Going);
+	const float Speed = static_cast<float>(FVector(Going[0], Going[1], Going[2]).Size());
 	Still = Speed < BLFall::CalmSpeed ? Still + DeltaSeconds : 0.f;
+	if (Soldier.IsValid() && !bTucked && Age > 0.2f && Speed > 300.f) { Tuck(); }
 	const float Wish = BLFall::Grip(Age, Speed, Soldier.IsValid());
-	if (FMath::Abs(Wish - Grip) > 0.02f || (Wish <= 0.f && Grip > 0.f)) { Grip = Wish; Hold(Grip); } // a body at rest is left alone, so it can sleep
+	if (FMath::Abs(Wish - Grip) > 0.03f || (Wish <= 0.f && Grip > 0.f)) { Grip = Wish; Jolt->Things().Hold(First, Grip); }
 	if (Soldier.IsValid()) { return; }
 	const float Lain = Age - AshFrom;
 	Body->SetGone(FMath::Clamp((Lain - BurnFrom) / BurnTime, 0.f, 1.f));
 	if (Lain > BurnFrom && !bAsh)
 	{
 		bAsh = true;
-		if (const UBoxComponent* Chest = Boxes[static_cast<int32>(EBLBone::Chest)]) { ABLFx::Burst(GetWorld(), EBLBurst::Ash, Chest->GetComponentLocation(), FVector::UpVector, Body->GetUniform().Glow); }
+		ABLFx::Burst(GetWorld(), EBLBurst::Ash, Boxes[BLMan::Chest]->GetComponentLocation(), FVector::UpVector, Body->GetUniform().Glow);
 	}
 	if (Lain > BurnFrom + BurnTime) { Destroy(); }
+}
+
+void ABLRagdoll::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (First >= 0 && Jolt && UBLJolt::Get(GetWorld()) == Jolt) { Jolt->Things().RemoveMan(First); }
+	First = -1;
+	Super::EndPlay(Reason);
 }

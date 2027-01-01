@@ -119,7 +119,7 @@ bool ABLBullets::Step(FRound& Round, float DeltaSeconds)
 	const FVector Way = Round.Velocity.GetSafeNormal();
 	const double Into = -FVector::DotProduct(Way, Hit.ImpactNormal);
 	const AActor* Struck = Hit.GetActor();
-	const bool bHard = Struck && !Struck->IsA<APawn>() && !Struck->IsA<ABLHazard>() && Hit.GetComponent() && !Hit.GetComponent()->IsSimulatingPhysics();
+	const bool bHard = Struck && !Struck->IsA<APawn>() && !Struck->IsA<ABLHazard>() && !Struck->IsA<ABLProp>() && !Struck->IsA<ABLRagdoll>() && Hit.GetComponent();
 	if (!bHard || Round.bBounced || Round.Stats.Gun.Pellets > 1 || Into > FlatEnough || FMath::FRand() > 0.6f) { return false; }
 	Round.bBounced = true; // goes on at a flat angle with half its force
 	Round.Keep *= 0.5f;
@@ -153,11 +153,15 @@ void ABLBullets::Land(FRound& Round, const FHitResult& Hit)
 			UGameplayStatics::ApplyPointDamage(Bot, Round.Damage * Round.Keep * Round.Flight.Left(Metres), Way, Hit, nullptr, By, nullptr);
 		}
 	}
-	else if (Hit.GetComponent() && Hit.GetComponent()->IsSimulatingPhysics())
+	else if (ABLProp* Prop = Cast<ABLProp>(Struck))
 	{
-		if (ABLProp* Prop = Cast<ABLProp>(Struck)) { Prop->Mover = By; }
-		Hit.GetComponent()->AddImpulseAtLocation((Way + FVector(0, 0, 0.25)) * (bPellet ? 900.0 : 3200.0) * Round.Keep, At);
+		Prop->Shove((Way + FVector(0, 0, 0.25)) * (bPellet ? 65.0 : 230.0) * Round.Keep, At, By);
 		ABLFx::Burst(GetWorld(), EBLBurst::Prop, At, Hit.ImpactNormal);
+	}
+	else if (ABLRagdoll* Dead = Cast<ABLRagdoll>(Struck))
+	{
+		Dead->Shot(Hit.GetComponent(), (Way + FVector(0, 0, 0.3)) * (bPellet ? 160.0 : 520.0) * Round.Keep, At);
+		ABLFx::Burst(GetWorld(), EBLBurst::Armor, At, Hit.ImpactNormal);
 	}
 	else { ABLFx::Burst(GetWorld(), bPellet || !Player ? EBLBurst::Pellet : EBLBurst::Wall, At, Hit.ImpactNormal); }
 }

@@ -167,12 +167,15 @@ private:
 	void UpdateView(float DeltaSeconds);
 	/** Tests and films only, see BLAutoPlay.cpp. */
 	void AutoPlay(float DeltaSeconds);
-	struct FAuto { float Think = 0.f, Jump = 0.5f, Hook = 2.f, Hang = 0.f, Top = 0.f, Way5 = 0.f, Clock = 0.f, Road = 0.f, Nade = 3.f; TArray<FVector> Path; double Way = 0.0, Next = 0.0; bool bSees = false, bDown = false; TWeakObjectPtr<class ABLBot> Foe; } Auto;
+	struct FAuto { float Think = 0.f, Jump = 0.5f, Hook = 2.f, Hang = 0.f, Top = 0.f, Way5 = 0.f, Clock = 0.f, Road = 0.f, Nade = 3.f, Yank = 5.f; TArray<FVector> Path; double Way = 0.0, Next = 0.0; bool bSees = false, bDown = false; TWeakObjectPtr<class ABLBot> Foe; } Auto;
 	/** Sounds and particles that follow from how he moves. */
 	void UpdateEffects(float DeltaSeconds);
 	FVector Feet() const;
 	void Respawn();
 	void Die();
+	void Tackle();
+	bool Yank(const FVector& Start, const FVector& Way);
+	double YankFrom = 0.0;
 	void Announce(int32 Points, const FString& Text);
 	void ScoreSpeed(float DeltaSeconds);
 	UStaticMeshComponent* AddGunPart(const TCHAR* Name, const FVector& Location, const FVector& SizeCm);

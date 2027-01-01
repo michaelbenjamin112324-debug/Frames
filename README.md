@@ -17,7 +17,7 @@ Only want to play? Double-click `PLAY THE GAME.bat`: it packs the finished game 
 2. Double-click BUILD AND OPEN.bat. It compiles the code, then opens the project. It needs Visual Studio 2022 with the
    workload "Game development with C++". It is set up for Unreal 5.9 and falls back to 5.8.
 3. In the editor, wait until the Output Log says "Frames look: ready". Do not press Play before that.
-4. Press Play in the editor. The main menu must say "Build 17" at the bottom. Then press Play and pick a frame.
+4. Press Play in the editor. The main menu must say "Build 18" at the bottom. Then press Play and pick a frame.
 
 If the build fails, the window stays open and the first errors are in build_errors.txt next to the .bat file.
 After changing any C++ file, close Unreal and run the .bat file again.

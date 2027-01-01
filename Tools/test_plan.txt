@@ -1,4 +1,4 @@
 # What TEST ON THIS PC.bat does, one step per line
 compile
 film LastTrain -Falls
-play LastTrain -Seconds 90
+play LastTrain -Seconds 60

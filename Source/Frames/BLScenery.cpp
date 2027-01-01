@@ -2,6 +2,7 @@
 #include "BLSounds.h"
 #include "BLBot.h"
 #include "BLGameMode.h"
+#include "BLJolt.h"
 #include "BLLook.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -143,11 +144,9 @@ ABLProp::ABLProp()
 	PrimaryActorTick.bCanEverTick = true;
 	Box = CreateDefaultSubobject<UBoxComponent>(TEXT("Box"));
 	SetRootComponent(Box);
-	Box->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly); // for bullets to find
 	Box->SetCollisionObjectType(ECC_PhysicsBody);
 	Box->SetCollisionResponseToAllChannels(ECR_Ignore); // never stops a runner
-	Box->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
-	Box->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Block);
 	Box->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 	Model = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Model"));
 	Model->SetupAttachment(Box);
@@ -157,47 +156,58 @@ ABLProp::ABLProp()
 void ABLProp::Drop(UWorld* World, const TCHAR* Name, const FVector& Location, float Yaw)
 {
 	const FBLModelFit* Fit = BLLook::FindFit(Name);
-	ABLProp* Prop = Fit && BLLook::FindMesh(Name) ? World->SpawnActor<ABLProp>(Location, FRotator(0.f, Yaw, 0.f)) : nullptr;
+	UBLJolt* Jolt = UBLJolt::Get(World);
+	ABLProp* Prop = Jolt && Fit && BLLook::FindMesh(Name) ? World->SpawnActor<ABLProp>(Location, FRotator(0.f, Yaw, 0.f)) : nullptr;
 	if (!Prop) { return; }
 	const bool bCase = FCString::Strcmp(Name, TEXT("SM_Case")) == 0;
+	const float Half[3] = { Fit->Size[0] * 0.5f, Fit->Size[1] * 0.5f, Fit->Size[2] * 0.5f };
 	Prop->Home = Location;
-	Prop->Box->SetBoxExtent(FVector(Fit->Size[0], Fit->Size[1], Fit->Size[2]) * 0.5);
+	Prop->Box->SetBoxExtent(FVector(Half[0], Half[1], Half[2]));
 	BLLook::PlaceModel(Prop->Model, Name);
 	BLLook::PaintArmor(Prop->Model, bCase ? Painted(FLinearColor(0.13f, 0.15f, 0.16f), FLinearColor(0.6f, 4.f, 5.f)) : Painted(FLinearColor(0.50f, 0.17f, 0.03f), FLinearColor(6.f, 2.f, 0.4f)));
-	Prop->Box->SetSimulatePhysics(true);
-	Prop->Box->SetMassOverrideInKg(NAME_None, 14.f, true);
-	Prop->Box->SetAngularDamping(0.6f);
-	Prop->Box->SetNotifyRigidBodyCollision(true);
+	Prop->Number = Jolt->Things().AddBox(UBLJolt::Place(Prop->GetActorTransform()), Half, 14.f, 0.22f);
 }
 
-void ABLProp::NotifyHit(UPrimitiveComponent* MyComp, AActor* Other, UPrimitiveComponent* OtherComp, bool bSelfMoved, FVector HitLocation, FVector HitNormal, FVector NormalImpulse, const FHitResult& Hit)
+void ABLProp::EndPlay(const EEndPlayReason::Type Reason)
 {
-	Super::NotifyHit(MyComp, Other, OtherComp, bSelfMoved, HitLocation, HitNormal, NormalImpulse, Hit);
-	const double Time = GetWorld()->GetTimeSeconds(), Hard = NormalImpulse.Size() / 14.0; // change of speed, cm/s
-	if (Time < NextClank || Hard < 160.0 || !Mover.IsValid()) { return; } // settling into place at the start is not worth a sound
-	NextClank = Time + 0.35;
-	UBLSounds::PlayAt(this, TEXT("Bounce"), HitLocation, FMath::Min(0.6f, static_cast<float>(Hard) / 900.f));
-	ABLBot::Noise(GetWorld(), HitLocation, 1400.f, Mover.Get(), EBLNoise::Clatter);
+	if (UBLJolt* Jolt = UBLJolt::Get(GetWorld()); Jolt && Number >= 0) { Jolt->Things().Remove(Number); }
+	Number = -1;
+	Super::EndPlay(Reason);
+}
+
+void ABLProp::Shove(const FVector& Speed, const FVector& At, AActor* By)
+{
+	UBLJolt* Jolt = UBLJolt::Get(GetWorld());
+	if (!Jolt || Number < 0) { return; }
+	Mover = By;
+	const float Change[3] = { static_cast<float>(Speed.X), static_cast<float>(Speed.Y), static_cast<float>(Speed.Z) };
+	const double Here[3] = { At.X, At.Y, At.Z };
+	Jolt->Things().Push(Number, Change, Here);
 }
 
 void ABLProp::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	const FVector Here = GetActorLocation();
-	if (Here.Z < -1500.0)
+	UBLJolt* Jolt = UBLJolt::Get(GetWorld());
+	if (!Jolt || Number < 0) { return; }
+	const FTransform Now = UBLJolt::Where(Jolt->Things().Where(Number));
+	if (!Now.GetLocation().Equals(GetActorLocation(), 0.05) || !Now.GetRotation().Equals(GetActorQuat(), 0.0005)) { SetActorLocationAndRotation(Now.GetLocation(), Now.GetRotation()); }
+	if (Now.GetLocation().Z < -1500.0)
 	{
-		Box->SetPhysicsLinearVelocity(FVector::ZeroVector);
-		SetActorLocation(Home, false, nullptr, ETeleportType::ResetPhysics);
+		const float Stop[3] = { 0.f, 0.f, 0.f };
+		Jolt->Things().SetSpeed(Number, Stop);
+		Jolt->Things().Put(Number, UBLJolt::Place(FTransform(Home)));
 		return;
 	}
-	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
+	const float Hard = Jolt->Things().Knock(Number); // cm/s
+	if (Hard < 110.f) { return; }
+	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It) // kicked?
 	{
-		const FVector Way = Here - It->GetActorLocation();
-		const FVector Going = It->GetVelocity();
-		if (Way.Size2D() < 62.0 && FMath::Abs(Way.Z) < 110.0 && FVector::DotProduct(Way, Going) > 0.0 && !It->IsHidden())
-		{
-			Mover = *It;
-			Box->SetPhysicsLinearVelocity(Way.GetSafeNormal2D() * FMath::Max(150.0, Going.Size2D() * 1.1) + FVector(0, 0, 90));
-		}
+		if (!It->IsHidden() && It->GetVelocity().Size2D() > 100.0 && FVector::Dist(It->GetActorLocation(), GetActorLocation()) < 130.0) { Mover = *It; }
 	}
+	const double Time = GetWorld()->GetTimeSeconds();
+	if (Time < NextClank || Hard < 160.f || !Mover.IsValid()) { return; } // settling into place at the start is not worth a sound
+	NextClank = Time + 0.35;
+	UBLSounds::PlayAt(this, TEXT("Bounce"), GetActorLocation(), FMath::Min(0.6f, Hard / 900.f));
+	ABLBot::Noise(GetWorld(), GetActorLocation(), 1400.f, Mover.Get(), EBLNoise::Clatter);
 }

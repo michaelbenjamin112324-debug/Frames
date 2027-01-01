@@ -1,3 +1,6 @@
+#if defined(_MSC_VER) && !defined(DLLEXPORT)
+#define DLLEXPORT __declspec(dllexport) // Unreal's word, which its build tool puts into FRAMESPHYSICS_API. Its headers stay out of here
+#endif
 #include "BLPhysics.h"
 
 #include "Jolt/Jolt.h"
@@ -76,18 +79,16 @@ struct FBLPhysics::FInside : FStarter
 	PhysicsSystem World;
 	Ref<FOwnLimbs> OwnLimbs = new FOwnLimbs;
 	std::vector<BodyID> Bodies;                               // by our numbers; invalid when gone
-	struct FMan { int Count = 0; std::vector<Ref<SwingTwistConstraint>> Joints; };
+	struct FMan { int Count = 0; std::vector<Ref<SwingTwistConstraint>> Joints; std::vector<Quat> Axes; };
 	std::map<int, FMan> Men;
 	uint32 NextGroup = 1;
 
 	BodyInterface& Do() { return World.GetBodyInterfaceNoLock(); }
 	int Keep(BodyID Body)
 	{
-		for (size_t I = 0; I < Bodies.size(); ++I) { if (Bodies[I].IsInvalid() && !bManNext) { Bodies[I] = Body; return static_cast<int>(I); } }
 		Bodies.push_back(Body);
 		return static_cast<int>(Bodies.size()) - 1;
 	}
-	bool bManNext = false; // the limbs of a man need numbers in a row
 	BodyID Id(int Body) const { return Body >= 0 && Body < static_cast<int>(Bodies.size()) ? Bodies[Body] : BodyID(); }
 	void Fix(const Shape* Form, const FBLPlace& Place)
 	{
@@ -199,6 +200,20 @@ void FBLPhysics::Spin(int Body, const float RadPerSecond[3])
 	if (!One.IsInvalid()) { In->Do().SetAngularVelocity(One, V(RadPerSecond)); }
 }
 
+void FBLPhysics::Blast(const double At[3], float Reach, float Cms)
+{
+	BodyInterface& Do = In->Do();
+	for (const BodyID One : In->Bodies)
+	{
+		if (One.IsInvalid() || Do.GetMotionType(One) != EMotionType::Dynamic) { continue; }
+		const Vec3 Away = Vec3(Do.GetCenterOfMassPosition(One) - Metres(At));
+		const float Far = Away.Length() / Cm, Left = 1.f - Far / Reach;
+		if (Left <= 0.f) { continue; }
+		Do.ActivateBody(One);
+		Do.AddLinearVelocity(One, (Away / std::max(0.2f, Away.Length()) + Vec3(0, 0, 0.5f)) * (Cms * Cm * Left));
+	}
+}
+
 float FBLPhysics::Knock(int Body)
 {
 	const auto Found = In->Blows.Hardest.find(In->Id(Body));
@@ -213,10 +228,10 @@ int FBLPhysics::AddMan(const FBLLimb* Limbs, int Count)
 	const CollisionGroup Group(In->OwnLimbs, In->NextGroup++, 0);
 	std::vector<BodyID> Made;
 	int First = -1;
-	In->bManNext = true;
 	for (int I = 0; I < Count; ++I)
 	{
 		const FBLLimb& Limb = Limbs[I];
+		if (Limb.Mass <= 0.f) { Made.push_back(BodyID()); In->Keep(BodyID()); continue; } // goes along with its parent
 		Ref<Shape> Form;
 		if (Limb.bRound) // Jolt's capsule stands along Y, ours lies along X
 		{
@@ -239,22 +254,23 @@ int FBLPhysics::AddMan(const FBLLimb* Limbs, int Count)
 		const int Number = In->Keep(One);
 		if (I == 0) { First = Number; }
 	}
-	In->bManNext = false;
 
 	FInside::FMan Man;
 	Man.Count = Count;
 	Man.Joints.resize(Count);
+	Man.Axes.resize(Count, Quat::sIdentity());
 	for (int I = 1; I < Count; ++I)
 	{
 		const FBLLimb& Limb = Limbs[I];
+		if (Limb.Parent < 0 || Limb.Mass <= 0.f) { continue; }
 		SwingTwistConstraintSettings Set;
 		Set.mSpace = EConstraintSpace::WorldSpace;
 		Set.mPosition1 = Set.mPosition2 = Metres(Limb.Joint);
 		const Quat Theirs = Q(Limb.Parents), Own = Q(Limb.Own);
 		Set.mTwistAxis1 = Theirs * V(Limb.Axis); Set.mPlaneAxis1 = Theirs * V(Limb.Side);
 		Set.mTwistAxis2 = Own * V(Limb.Axis);    Set.mPlaneAxis2 = Own * V(Limb.Side);
-		Set.mNormalHalfConeAngle = Limb.LeanSide;
-		Set.mPlaneHalfConeAngle = Limb.LeanOver;
+		Set.mNormalHalfConeAngle = Limb.LeanOver;
+		Set.mPlaneHalfConeAngle = Limb.LeanSide;
 		Set.mTwistMinAngle = Limb.TurnFrom;
 		Set.mTwistMaxAngle = Limb.TurnTo;
 		Set.mMaxFrictionTorque = 1.2f * Limb.Mass * 0.25f;
@@ -267,6 +283,8 @@ int FBLPhysics::AddMan(const FBLLimb* Limbs, int Count)
 		Joint->SetTargetOrientationCS(Joint->GetRotationInConstraintSpace());
 		In->World.AddConstraint(Joint);
 		Man.Joints[I] = Joint;
+		const Vec3 X = V(Limb.Axis).Normalized(), Z = V(Limb.Side).Normalized(); // the joint's own axes, as Jolt lays them
+		Man.Axes[I] = Mat44(Vec4(X, 0), Vec4(Z.Cross(X), 0), Vec4(Z, 0), Vec4(0, 0, 0, 1)).GetQuaternion().Normalized();
 	}
 	In->Men[First] = Man;
 	return First;
@@ -303,9 +321,8 @@ void FBLPhysics::Brace(int First, int Limb, const float Turn[4])
 {
 	const auto Found = In->Men.find(First);
 	if (Found == In->Men.end() || Limb <= 0 || Limb >= Found->second.Count) { return; }
-	SwingTwistConstraint* Joint = Found->second.Joints[Limb];
-	Joint->SetTargetOrientationBS(Joint->GetBody1()->GetRotation().Conjugated() * In->Do().GetRotation(In->Id(First)) * Quat::sIdentity()); // replaced below
-	Joint->SetTargetOrientationCS(Q(Turn));
+	const Quat& Axes = Found->second.Axes[Limb];
+	Found->second.Joints[Limb]->SetTargetOrientationCS(Axes.Conjugated() * Q(Turn) * Axes);
 }
 
 int FBLPhysics::AddWalker(float Radius, float HalfHeight)

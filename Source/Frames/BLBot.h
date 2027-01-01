@@ -41,6 +41,8 @@ public:
 	bool IsAlive() const { return DeadLeft <= 0.f; }
 	/** Knocked off his feet by a blast, or just getting up: alive, but he does nothing. */
 	bool IsDown() const;
+	/** Takes his feet away. Push in cm/s. */
+	void Knock(const FVector& Push, const FVector& HitAt);
 	void ResetForMatch();
 	/** Drops the planned route; the next step makes a new one from where the bot stands. */
 	void ForgetPath() { Path.Reset(); bRepath = true; }
@@ -171,7 +173,6 @@ private:
 	FVector Home = FVector::ZeroVector;
 	FRotator HomeRotation = FRotator::ZeroRotator;
 	float DeadLeft = 0.f;
-	void Knock(const FVector& Push, const FVector& HitAt);
 	void StandUp();
 	TWeakObjectPtr<class ABLRagdoll> Fallen; // where he lies while he is down
 	FVector KnockedFrom = FVector::ZeroVector;
