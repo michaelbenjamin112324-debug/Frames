@@ -115,7 +115,7 @@ switch ($Do) {
     }
     'tour' { Invoke-WithoutSaving { Start-Match '' 'bl.MapTest=1' 'map test done' 300 } }
     'package' {
-        $Level = 'all'; Invoke-InUnreal "$PSScriptRoot\build_look.py" 900  # with the latest models
+        $Level = 'all'; Invoke-InUnreal "$PSScriptRoot\build_look.py" 900; Invoke-InUnreal "$PSScriptRoot\make_cloth.py" 600  # with the latest models
         & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$Project" -noP4 -platform=Win64 -clientconfig=Development -build -cook -stage -pak -iostore -compressed -archive "-archivedirectory=$Game\Saved\Package" -unattended -utf8output > "$Logs\package.log"
         $bad = $LASTEXITCODE; Select-String "$Logs\package.log" -Pattern 'Error:|requires|BUILD |Target package' | Select-Object -Last 14 | ForEach-Object { $_.Line.Substring(0, [Math]::Min(220, $_.Line.Length)) }
         if ($bad) { Stop-Here 'Packaging failed. See Saved\Workflow\package.log' }

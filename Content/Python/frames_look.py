@@ -403,7 +403,7 @@ def _import_men(force):
         if (EAL.does_asset_exist(path) and not force) or not os.path.exists(_source("Humans/SK_{}.fbx".format(name))):
             continue
         options = unreal.FbxImportUI()
-        for key, value in (("import_mesh", True), ("import_as_skeletal", True), ("import_materials", False), ("import_textures", False), ("import_animations", False), ("create_physics_asset", name == "Coat"), ("automated_import_should_detect_type", False), ("mesh_type_to_import", unreal.FBXImportType.FBXIT_SKELETAL_MESH)):
+        for key, value in (("import_mesh", True), ("import_as_skeletal", True), ("import_materials", False), ("import_textures", False), ("import_animations", False), ("create_physics_asset", False), ("automated_import_should_detect_type", False), ("mesh_type_to_import", unreal.FBXImportType.FBXIT_SKELETAL_MESH)):
             options.set_editor_property(key, value)
         options.skeletal_mesh_import_data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
         task = unreal.AssetImportTask()

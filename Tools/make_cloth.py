@@ -1,6 +1,7 @@
 """The cloth of the long coat: builds the node graph (Dataflow) of /Game/Cloth/CA_CoatSkirt and runs it. Tools\\frames cloth, after look.
 Open CA_CoatSkirt in the editor to see the nodes and change them; this script builds them anew, so keep changes here.
-Mesh in > skin of the soldier > which corners the belt holds > how far the rest may swing > how it bends, falls and brakes > his legs push it > asset."""
+Mesh in > skin of the soldier > which corners the belt holds > how far the rest may swing > how it bends, falls and brakes > asset.
+It needs no collision with his legs: its skin goes along with the thighs, and it may only swing 18 cm away from there. Rough collision shapes blew it up like a tent."""
 import os, unreal
 EAL = unreal.EditorAssetLibrary; HOME = '/Game/Cloth'; LOOK = '/Game/Look'; NAME = HOME + '/CA_CoatSkirt'; BELT = 96.0                     # cm above the ground: what lies higher is held
 sub = unreal.get_editor_subsystem(unreal.DataflowScriptingSubsystem) or unreal.get_engine_subsystem(unreal.DataflowScriptingSubsystem)
@@ -11,9 +12,6 @@ for k, v in (('import_mesh', True), ('import_as_skeletal', False), ('import_mate
 for k, v in (('filename', source), ('destination_path', HOME), ('automated', True), ('replace_existing', True), ('save', True), ('options', o)): t.set_editor_property(k, v)
 unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([t]); cut = unreal.load_asset(HOME + '/SM_CoatSkirt'); cut.set_material(0, unreal.load_asset(LOOK + '/M_Man')); EAL.save_loaded_asset(cut)
 print('cut', cut.get_num_triangles(0), 'triangles', cut.get_bounding_box())
-coat = unreal.load_asset(LOOK + '/SK_Coat'); body = coat.get_editor_property('physics_asset')
-if not body: body = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem).create_physics_asset(coat); coat = unreal.load_asset(LOOK + '/SK_Coat'); body = body if isinstance(body, unreal.PhysicsAsset) else coat.get_editor_property('physics_asset')
-print('legs', body); body and EAL.save_loaded_asset(body); EAL.save_loaded_asset(coat)
 asset = sub.create_asset_with_dataflow(unreal.ChaosClothAsset, NAME, ''); flow = sub.get_dataflow_from_asset(asset); 
 at = [0]
 def node(kind, name, **what):
@@ -27,11 +25,10 @@ chain = [node('FChaosClothAssetStaticMeshImportNode_v2', 'Cut', StaticMesh=cut.g
          node('FChaosClothAssetSelectionNode_v2', 'Belt', OutputName='(StringValue="Belt")', Group='(Name="SimVertices3D")', Indices='(0)'),
          node('FChaosClothAssetSelectionToWeightMapNode', 'Loose', WeightMapName='MaxDistance', UnselectedValue=1.0, SelectedValue=0.0),
          node('FChaosClothAssetSimulationDefaultConfigNode', 'Cloth'),
-         node('FChaosClothAssetSimulationMaxDistanceConfigNode', 'Swing', MaxDistance='(bIsAnimatable=False,Low=0.0,High=26.0,WeightMap="MaxDistance")'),
-         node('FChaosClothAssetSetPhysicsAssetNode', 'Legs', PhysicsAsset=body.get_path_name() if body else 'None')]
+         node('FChaosClothAssetSimulationMaxDistanceConfigNode', 'Swing', MaxDistance='(bIsAnimatable=False,Low=0.0,High=18.0,WeightMap="MaxDistance")')]
 for a, b in zip(chain, chain[1:]): link(a + '.Collection', b + '.Collection')
 link('Belt.OutputName.StringValue', 'Loose.SelectionName')
-end = node('FChaosClothAssetTerminalNode_v2', 'Done'); link('Legs.Collection', end + '.CollectionLods[0]'); sub.set_dataflow_terminal(asset, end)
+end = node('FChaosClothAssetTerminalNode_v2', 'Done'); link('Swing.Collection', end + '.CollectionLods[0]'); sub.set_dataflow_terminal(asset, end)
 lib = unreal.DataflowBlueprintLibrary; print('can', [n for n in dir(lib) if not n.startswith('_') and ('evalu' in n or 'regen' in n)], [n for n in dir(unreal.DataflowEditorBlueprintLibrary) if not n.startswith('_') and n not in dir(unreal.Object)])
 lib.evaluate_terminal_node_by_name(flow, end, asset)            # runs the graph into the asset
 held = unreal.BLClothTools.corners_above(asset, BELT); print('held by the belt', len(held), list(held)[:60]); sub.set_node_properties(flow, 'Belt', {'Indices': '(' + ','.join(map(str, held)) + ')'}); lib.evaluate_terminal_node_by_name(flow, end, asset)   # now that the corners have numbers

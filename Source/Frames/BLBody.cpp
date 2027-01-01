@@ -120,7 +120,6 @@ bool UBLBody::Build(const FBLUniform& InUniform, int32 InKit)
 		{
 			UChaosClothComponent* Moving = NewObject<UChaosClothComponent>(Owner);
 			Moving->SetAsset(Cloth);
-			if (Mesh->GetPhysicsAsset()) { Moving->AddCollisionSource(Man, Mesh->GetPhysicsAsset()); } // his legs push it
 			Skirt = Moving;
 		}
 		else if (Stiff)
