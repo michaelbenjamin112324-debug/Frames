@@ -11,8 +11,8 @@ class SVerticalBox;
 class UBLLoadouts;
 
 /**
- * Shown before a match: pick a frame, any two guns, a trait, equipment and attachments, then deploy.
- * The code calls a frame a class. It is fixed until the match ends.
+ * Shown before a match: build the frame: any two guns, any trait, equipment, attachments and looks, then deploy.
+ * It is fixed until the match ends.
  */
 class SBLClassMenu : public SCompoundWidget
 {
@@ -29,16 +29,16 @@ public:
 
 private:
 	UBLLoadouts* Loadouts() const;
-	int32 ClassNow() const;
+	int32 ColorNow() const;
 	void ShowWeapon() const;
 	BLWeapons::FWeaponSetup WeaponNow() const;
 	BLWeapons::FStats StatsNow() const;
 
 	TSharedRef<SWidget> Words(TFunction<FString()> Get, int32 Size, bool bBold, const FLinearColor& Color) const;
-	/** A button that lights up in the class colour while its choice is the active one. */
+	/** A button that lights up in the frame's colour while its choice is the active one. */
 	TSharedRef<SButton> Card(TFunction<bool()> Active, TFunction<void()> Click, const TSharedRef<SWidget>& Content) const;
 	TSharedRef<SButton> PartCard(TFunction<bool()> Active, int32 Slot, int32 Choice, TFunction<void()> Click, const TSharedRef<SWidget>& Content) const;
-	TSharedRef<SWidget> ClassCards();
+	TSharedRef<SWidget> LookRow();
 	TSharedRef<SWidget> WeaponTabs();
 	TSharedRef<SWidget> PartGrid();
 	TSharedRef<SWidget> GearRows();

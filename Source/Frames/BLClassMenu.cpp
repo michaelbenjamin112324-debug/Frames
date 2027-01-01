@@ -25,16 +25,16 @@ UBLLoadouts* SBLClassMenu::Loadouts() const
 	return Game ? Game->GetSubsystem<UBLLoadouts>() : nullptr;
 }
 
-int32 SBLClassMenu::ClassNow() const
+int32 SBLClassMenu::ColorNow() const
 {
 	const UBLLoadouts* Data = Loadouts();
-	return Data ? Data->GetSelected() : 0;
+	return Data ? Data->Get().Color : 0;
 }
 
 BLWeapons::FWeaponSetup SBLClassMenu::WeaponNow() const
 {
 	const UBLLoadouts* Data = Loadouts();
-	return Data ? Data->Get(ClassNow()).Weapons[WeaponSlot] : BLWeapons::FWeaponSetup();
+	return Data ? Data->Get().Weapons[WeaponSlot] : BLWeapons::FWeaponSetup();
 }
 
 BLWeapons::FStats SBLClassMenu::StatsNow() const
@@ -62,7 +62,7 @@ TSharedRef<SButton> SBLClassMenu::Card(TFunction<bool()> Active, TFunction<void(
 {
 	return SNew(SButton)
 		.ContentPadding(FMargin(14.f, 9.f))
-		.ButtonColorAndOpacity_Lambda([this, Active]() { return FSlateColor(Active() ? ABLCharacter::ClassAccent(ClassNow()) * 0.8f : ClassCard); })
+		.ButtonColorAndOpacity_Lambda([this, Active]() { return FSlateColor(Active() ? ABLCharacter::FrameAccent(ColorNow()) * 0.8f : ClassCard); })
 		.OnClicked_Lambda([Click]() { Click(); return FReply::Handled(); })
 		[ Content ];
 }
@@ -71,25 +71,32 @@ TSharedRef<SButton> SBLClassMenu::Card(TFunction<bool()> Active, TFunction<void(
 TSharedRef<SButton> SBLClassMenu::PartCard(TFunction<bool()> Active, int32 Slot, int32 Choice, TFunction<void()> Click, const TSharedRef<SWidget>& Content) const
 {
 	TSharedRef<SButton> Button = Card(Active, Click, Content);
-	Button->SetEnabled(TAttribute<bool>::CreateLambda([this, Slot, Choice]() { const UBLLoadouts* Data = Loadouts(); return Data && Data->CanPart(ClassNow(), WeaponSlot, Slot, Choice); }));
+	Button->SetEnabled(TAttribute<bool>::CreateLambda([this, Slot, Choice]() { const UBLLoadouts* Data = Loadouts(); return Data && Data->CanPart(WeaponSlot, Slot, Choice); }));
 	return Button;
 }
 
-TSharedRef<SWidget> SBLClassMenu::ClassCards()
+TSharedRef<SWidget> SBLClassMenu::LookRow()
 {
 	TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
-	for (int32 Index = 0; Index < BLWeapons::NumClasses; ++Index)
+	Row->AddSlot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).WidthOverride(84.f)[ Words([]() { return FString(TEXT("Look")); }, 14, false, ClassGrey) ] ];
+	for (int32 Look = 0; Look < BLWeapons::NumLooks; ++Look)
 	{
-		const BLWeapons::FClassInfo& Info = BLWeapons::Classes[Index];
-		const FString Name = Info.Name, About = Info.About;
-		const TSharedRef<SButton> Button = Card(
-			[this, Index]() { return ClassNow() == Index; },
-			[this, Index]() { if (UBLLoadouts* Data = Loadouts()) { Data->Select(Index); } WeaponSlot = 0; ShowWeapon(); },
-			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[ Words([Name]() { return Name; }, 22, true, FLinearColor::White) ]
-			+ SVerticalBox::Slot().AutoHeight()[ Words([About]() { return About; }, 12, false, FLinearColor(0.85f, 0.86f, 0.87f)) ]);
-		if (Index == 0) { FirstButton = Button; }
-		Row->AddSlot().AutoWidth().Padding(0.f, 0.f, 12.f, 0.f)[ SNew(SBox).WidthOverride(296.f)[ Button ] ];
+		const TSharedRef<SButton> Button = Card([this, Look]() { const UBLLoadouts* Data = Loadouts(); return Data && Data->Get().Look == Look; },
+			[this, Look]() { if (UBLLoadouts* Data = Loadouts()) { Data->SetLook(Look); } },
+			Words([Look]() { return FString(BLWeapons::Looks[Look]); }, 12, true, FLinearColor::White));
+		if (Look == 0) { FirstButton = Button; }
+		Row->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[ SNew(SBox).WidthOverride(122.f)[ Button ] ];
+	}
+	for (int32 Color = 0; Color < BLWeapons::NumColors; ++Color) // a patch of each colour, the chosen one stands taller
+	{
+		Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(Color == 0 ? 18.f : 0.f, 0.f, 6.f, 0.f)
+		[
+			SNew(SBox).WidthOverride(44.f).HeightOverride_Lambda([this, Color]() { return FOptionalSize(ColorNow() == Color ? 40.f : 22.f); })
+			[
+				SNew(SButton).ButtonColorAndOpacity(ABLCharacter::FrameAccent(Color))
+				.OnClicked_Lambda([this, Color]() { if (UBLLoadouts* Data = Loadouts()) { Data->SetColor(Color); } return FReply::Handled(); })
+			]
+		];
 	}
 	return Row;
 }
@@ -112,8 +119,8 @@ TSharedRef<SWidget> SBLClassMenu::WeaponTabs()
 		for (int32 Gun = 0; Gun < BLWeapons::NumGuns; ++Gun)
 		{
 			const FString Name = BLWeapons::Guns[Gun].Name;
-			const TSharedRef<SButton> Button = Card([this, Slot, Gun]() { const UBLLoadouts* Data = Loadouts(); return Data && Data->Get(ClassNow()).Weapons[Slot].Gun == Gun; },
-				[this, Slot, Gun]() { WeaponSlot = Slot; if (UBLLoadouts* Data = Loadouts()) { Data->SetGun(ClassNow(), Slot, Gun); } ShowWeapon(); },
+			const TSharedRef<SButton> Button = Card([this, Slot, Gun]() { const UBLLoadouts* Data = Loadouts(); return Data && Data->Get().Weapons[Slot].Gun == Gun; },
+				[this, Slot, Gun]() { WeaponSlot = Slot; if (UBLLoadouts* Data = Loadouts()) { Data->SetGun(Slot, Gun); } ShowWeapon(); },
 				Words([Name]() { return Name; }, 12, true, FLinearColor::White));
 			Row->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[ SNew(SBox).WidthOverride(122.f)[ Button ] ];
 		}
@@ -136,8 +143,8 @@ TSharedRef<SWidget> SBLClassMenu::TraitCards()
 		for (int32 Trait = First; Trait < FMath::Min(First + 3, static_cast<int32>(BLWeapons::NumTraits)); ++Trait)
 		{
 			const FString Name = BLWeapons::Traits[Trait].Name, About = BLWeapons::Traits[Trait].About;
-			const TSharedRef<SButton> Button = Card([this, Trait]() { const UBLLoadouts* Data = Loadouts(); return Data && Data->Get(ClassNow()).Trait == Trait; },
-				[this, Trait]() { if (UBLLoadouts* Data = Loadouts()) { Data->SetTrait(ClassNow(), Trait); } },
+			const TSharedRef<SButton> Button = Card([this, Trait]() { const UBLLoadouts* Data = Loadouts(); return Data && Data->Get().Trait == Trait; },
+				[this, Trait]() { if (UBLLoadouts* Data = Loadouts()) { Data->SetTrait(Trait); } },
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()[ Words([Name]() { return Name; }, 15, true, FLinearColor::White) ]
 				+ SVerticalBox::Slot().AutoHeight()[ Words([About]() { return About; }, 9, false, FLinearColor(0.80f, 0.95f, 0.82f)) ]);
@@ -159,8 +166,8 @@ TSharedRef<SWidget> SBLClassMenu::GearRows()
 		{
 			const BLWeapons::FGear& Item = BLWeapons::Gears[Kind];
 			const FString Name = Item.Count > 1 ? FString::Printf(TEXT("%s x%d"), Item.Name, Item.Count) : FString(Item.Name), About = Item.About;
-			const TSharedRef<SButton> Button = Card([this, Place, Kind]() { const UBLLoadouts* Data = Loadouts(); return Data && Data->Get(ClassNow()).Gear[Place] == Kind; },
-				[this, Place, Kind]() { if (UBLLoadouts* Data = Loadouts()) { Data->SetGear(ClassNow(), Place, Kind); } },
+			const TSharedRef<SButton> Button = Card([this, Place, Kind]() { const UBLLoadouts* Data = Loadouts(); return Data && Data->Get().Gear[Place] == Kind; },
+				[this, Place, Kind]() { if (UBLLoadouts* Data = Loadouts()) { Data->SetGear(Place, Kind); } },
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()[ Words([Name]() { return Name; }, 15, true, FLinearColor::White) ]
 				+ SVerticalBox::Slot().AutoHeight()[ Words([About]() { return About; }, 9, false, FLinearColor(0.80f, 0.95f, 0.82f)) ]);
@@ -191,7 +198,7 @@ TSharedRef<SWidget> SBLClassMenu::PartGrid()
 				.Visibility_Lambda([this, Slot, Choice]() { return BLWeapons::Fits(WeaponNow().Gun, Slot, Choice) ? EVisibility::Visible : EVisibility::Hidden; })
 				[
 					PartCard([this, Slot, Choice]() { return WeaponNow().Parts[Slot] == Choice; }, Slot, Choice,
-						[this, Slot, Choice]() { if (UBLLoadouts* Data = Loadouts()) { Data->SetPart(ClassNow(), WeaponSlot, Slot, Choice); } },
+						[this, Slot, Choice]() { if (UBLLoadouts* Data = Loadouts()) { Data->SetPart(WeaponSlot, Slot, Choice); } },
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight()[ Words([Name]() { return Name; }, 15, true, FLinearColor::White) ]
 						+ SVerticalBox::Slot().AutoHeight()[ Words([Good]() { return Good; }, 10, false, FLinearColor(0.80f, 0.95f, 0.82f)) ]
@@ -215,7 +222,7 @@ void SBLClassMenu::AddBar(const TSharedRef<SVerticalBox>& Box, const FString& Na
 			SNew(SBox).WidthOverride(130.f).HeightOverride(9.f)
 			[
 				SNew(SProgressBar)
-				.FillColorAndOpacity_Lambda([this]() { return FSlateColor(ABLCharacter::ClassAccent(ClassNow())); })
+				.FillColorAndOpacity_Lambda([this]() { return FSlateColor(ABLCharacter::FrameAccent(ColorNow())); })
 				.Percent_Lambda([Fill]() { return TOptional<float>(FMath::Clamp(Fill(), 0.f, 1.f)); })
 			]
 		]
@@ -229,7 +236,7 @@ TSharedRef<SWidget> SBLClassMenu::StatSheet()
 	TSharedRef<SVerticalBox> Sheet = SNew(SVerticalBox);
 	Sheet->AddSlot().AutoHeight()[ Words([this]() { return FString(StatsNow().Gun.Name); }, 20, true, FLinearColor::White) ];
 	Sheet->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)[ Words([this]() { return FString(StatsNow().Gun.Role); }, 13, false, ClassGrey) ];
-	Sheet->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)[ Words([this]() { const UBLLoadouts* Data = Loadouts(); return FString(BLWeapons::Traits[Data ? Data->Get(ClassNow()).Trait : 0].Name); }, 13, true, FLinearColor(1.f, 0.45f, 0.12f)) ];
+	Sheet->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)[ Words([this]() { const UBLLoadouts* Data = Loadouts(); return FString(BLWeapons::Traits[Data ? Data->Get().Trait : 0].Name); }, 13, true, FLinearColor(1.f, 0.45f, 0.12f)) ];
 	Sheet->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f)[ Words([]() { return FString(TEXT("Time to kill, every shot on the body")); }, 14, true, FLinearColor::White) ];
 	for (const float Metres : { 4.f, 8.f, 20.f, 45.f })
 	{
@@ -260,7 +267,7 @@ void SBLClassMenu::Construct(const FArguments& InArgs)
 	};
 	const FOnClicked Deploy = FOnClicked::CreateLambda([this]() { if (ABLPlayerController* PC = Owner.Get()) { PC->StartMatch(); } return FReply::Handled(); });
 	const FOnClicked Back = FOnClicked::CreateLambda([this]() { if (ABLPlayerController* PC = Owner.Get()) { PC->CloseClasses(); } return FReply::Handled(); });
-	const FOnClicked Reset = FOnClicked::CreateLambda([this]() { if (UBLLoadouts* Data = Loadouts()) { Data->ResetClass(ClassNow()); } return FReply::Handled(); });
+	const FOnClicked Reset = FOnClicked::CreateLambda([this]() { if (UBLLoadouts* Data = Loadouts()) { Data->Reset(); } return FReply::Handled(); });
 
 	const FSlateBrush* Plain = FCoreStyle::Get().GetBrush("WhiteBrush");
 	const FLinearColor Dark(0.002f, 0.005f, 0.008f, 0.88f);
@@ -276,9 +283,9 @@ void SBLClassMenu::Construct(const FArguments& InArgs)
 				SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Left)
 				[
 					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight()[ Words([]() { return FString(TEXT("Choose your frame")); }, 34, true, FLinearColor::White) ]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)[ Words([]() { return FString(TEXT("Any two guns, any attachments, one trait. Every attachment has a drawback.")); }, 15, true, FLinearColor(1.f, 0.45f, 0.12f)) ]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)[ ClassCards() ]
+					+ SVerticalBox::Slot().AutoHeight()[ Words([]() { return FString(TEXT("Build your frame")); }, 34, true, FLinearColor::White) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)[ Words([]() { return FString(TEXT("Any two guns, any trait, any equipment. Every attachment has a drawback.")); }, 15, true, FLinearColor(1.f, 0.45f, 0.12f)) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)[ LookRow() ]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)[ WeaponTabs() ]
 					+ SVerticalBox::Slot().AutoHeight()[ TraitCards() ]
 					+ SVerticalBox::Slot().AutoHeight()[ GearRows() ]
@@ -303,7 +310,7 @@ void SBLClassMenu::Construct(const FArguments& InArgs)
 				SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 10.f, 0.f)[ Push(TEXT("Deploy"), FLinearColor(1.f, 0.28f, 0.03f), Deploy) ]
 				+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 10.f, 0.f)[ Push(TEXT("Back"), ClassCard, Back) ]
-				+ SHorizontalBox::Slot().AutoWidth()[ Push(TEXT("Reset this frame"), ClassCard, Reset) ]
+				+ SHorizontalBox::Slot().AutoWidth()[ Push(TEXT("Start over"), ClassCard, Reset) ]
 			]
 			]
 		]

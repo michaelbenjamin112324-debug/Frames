@@ -8,7 +8,8 @@
 namespace BLWeapons
 {
 	constexpr float FullHealth = 100.f;
-	constexpr int NumClasses = 3;   // the frames a player can pick. The code calls them classes
+	constexpr int NumLooks = 3;     // bodies to choose from. Only the looks differ: everyone plays by the same rules
+	constexpr int NumColors = 6;
 	constexpr int NumSlots = 8;
 	constexpr int NumGear = 2;      // equipment places per class
 
@@ -185,28 +186,21 @@ namespace BLWeapons
 	}
 
 	/** A frame: how he looks and what he starts with. Any frame can carry any two guns, any fitting attachments and any trait. */
-	struct FClassInfo
-	{
-		const TCHAR* Name;
-		const TCHAR* About;
-	};
-	constexpr FClassInfo Classes[NumClasses] =
-	{
-		{ TEXT("VANGUARD"), TEXT("Heavy plates. Starts with a rifle and a shotgun") },
-		{ TEXT("RUSHER"),   TEXT("Light and quick. Starts with an SMG and a sniper") },
-		{ TEXT("MARKSMAN"), TEXT("Long coat. Starts with a DMR and a compact SMG") },
-	};
+	constexpr const TCHAR* Looks[NumLooks] = { TEXT("Plated"), TEXT("Runner"), TEXT("Long coat") };
 
 	struct FWeaponSetup
 	{
 		int Gun = AR;
 		int Parts[NumSlots] = {};
 	};
-	struct FClassSetup
+	/** The one frame, as the player built it: any guns, any trait, any equipment, any look. */
+	struct FFrameSetup
 	{
 		FWeaponSetup Weapons[2];
 		int Gear[NumGear] = { 1, 2 };
 		int Trait = SecondWind;
+		int Look = 0;
+		int Color = 0;
 	};
 
 	/** Equipment. Damage at the centre and at the edge; Radius in metres. */
@@ -231,12 +225,7 @@ namespace BLWeapons
 		{ TEXT("Claymore"),       TEXT("Goes off when an enemy walks in front"),    1, 170.f, 40.f, 5.f, 0.f,  0.f,  30.f },
 	};
 
-	constexpr FClassSetup Defaults[NumClasses] =
-	{
-		{ { { AR, { 0, 1, 0, 0, 0 } }, { Shotgun, { 0, 0, 0, 0, 0 } } }, { Knife, Grenade }, SecondWind },
-		{ { { SMG, { 0, 0, 0, 2, 0 } }, { Sniper, { 2, 0, 0, 0, 0 } } }, { Knife, Grenade }, Runner },
-		{ { { DMR, { 1, 0, 0, 1, 0 } }, { Compact, { 0, 0, 0, 0, 0 } } }, { Claymore, Grenade }, SteadyHand },
-	};
+	constexpr FFrameSetup Default{ { { AR, { 0, 1, 0, 0, 0 } }, { Shotgun, { 0, 0, 0, 0, 0 } } }, { Knife, Grenade }, SecondWind, 0, 0 };
 
 	/** How many attachments a gun carries. There is no budget: every one pays for itself with its drawback. */
 	constexpr int Fitted(const FWeaponSetup& Weapon)
@@ -247,9 +236,9 @@ namespace BLWeapons
 	}
 
 	/** Makes any setup legal: two different guns, parts they take, two different pieces of equipment, a trait that exists. */
-	constexpr FClassSetup Repair(int ClassIndex, FClassSetup Setup)
+	constexpr FFrameSetup Repair(FFrameSetup Setup)
 	{
-		const FClassSetup& Own = Defaults[ClassIndex];
+		const FFrameSetup& Own = Default;
 		for (int W = 0; W < 2; ++W)
 		{
 			FWeaponSetup& Weapon = Setup.Weapons[W];
@@ -267,6 +256,8 @@ namespace BLWeapons
 		}
 		if (Setup.Gear[0] == Setup.Gear[1]) { Setup.Gear[1] = Setup.Gear[0] == Knife ? Grenade : Knife; }
 		if (Setup.Trait < 0 || Setup.Trait >= NumTraits) { Setup.Trait = Own.Trait; }
+		if (Setup.Look < 0 || Setup.Look >= NumLooks) { Setup.Look = Own.Look; }
+		if (Setup.Color < 0 || Setup.Color >= NumColors) { Setup.Color = Own.Color; }
 		return Setup;
 	}
 

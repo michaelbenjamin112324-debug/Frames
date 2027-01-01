@@ -66,30 +66,27 @@ int main()
 		if (!(bPro && bCon)) { bTrade = false; std::printf("      one-sided: %s\n", P.Name); }
 	}
 	Check(bTrade, "Every attachment has an upside and a downside");
-	const auto Legal = [](const FClassSetup& S)
+	const auto Legal = [](const FFrameSetup& S)
 	{
-		bool b = S.Weapons[0].Gun != S.Weapons[1].Gun && S.Gear[0] != S.Gear[1] && S.Trait >= 0 && S.Trait < NumTraits;
+		bool b = S.Weapons[0].Gun != S.Weapons[1].Gun && S.Gear[0] != S.Gear[1] && S.Trait >= 0 && S.Trait < NumTraits && S.Look >= 0 && S.Look < NumLooks && S.Color >= 0 && S.Color < NumColors;
 		for (const FWeaponSetup& Weapon : S.Weapons) { b = b && Weapon.Gun >= 0 && Weapon.Gun < NumGuns; for (int Slot = 0; b && Slot < NumSlots; ++Slot) b = Fits(Weapon.Gun, Slot, Weapon.Parts[Slot]); }
 		for (const int Kind : S.Gear) b = b && Kind > NoGear && Kind < NumGearKinds;
 		return b;
 	};
-	const auto Same = [](const FClassSetup& A, const FClassSetup& B)
+	const auto Same = [](const FFrameSetup& A, const FFrameSetup& B)
 	{
 		bool b = A.Trait == B.Trait && std::equal(A.Gear, A.Gear + NumGear, B.Gear);
 		for (int W = 0; W < 2; ++W) b = b && A.Weapons[W].Gun == B.Weapons[W].Gun && std::equal(A.Weapons[W].Parts, A.Weapons[W].Parts + NumSlots, B.Weapons[W].Parts);
 		return b;
 	};
-	for (int K = 0; K < NumClasses; ++K)
+	bRepair &= Legal(Default) && Same(Repair(Default), Default);
+	// Everything a file could say, right or wrong
+	for (int A = -1; A <= NumGuns; ++A) for (int B = -1; B <= NumGuns; ++B) for (int P = -3; P <= 9; ++P) for (int G = -1; G <= 9; ++G) for (int H = -1; H <= 9; ++H)
 	{
-		bRepair &= Legal(Defaults[K]) && Same(Repair(K, Defaults[K]), Defaults[K]);
-		// Everything a file could say, right or wrong
-		for (int A = -1; A <= NumGuns; ++A) for (int B = -1; B <= NumGuns; ++B) for (int P = -3; P <= 9; ++P) for (int G = -1; G <= 9; ++G) for (int H = -1; H <= 9; ++H)
-		{
-			FClassSetup Try; Try.Weapons[0].Gun = A; Try.Weapons[1].Gun = B; Try.Gear[0] = G; Try.Gear[1] = H; Try.Trait = P;
-			for (int Slot = 0; Slot < NumSlots; ++Slot) { Try.Weapons[0].Parts[Slot] = P; Try.Weapons[1].Parts[Slot] = 3 - P; }
-			const FClassSetup Fixed = Repair(K, Try);
-			bRepair &= Legal(Fixed) && Same(Repair(K, Fixed), Fixed) && (A < 0 || A >= NumGuns || Fixed.Weapons[0].Gun == A);
-		}
+		FFrameSetup Try; Try.Weapons[0].Gun = A; Try.Weapons[1].Gun = B; Try.Gear[0] = G; Try.Gear[1] = H; Try.Trait = P; Try.Look = G; Try.Color = P;
+		for (int Slot = 0; Slot < NumSlots; ++Slot) { Try.Weapons[0].Parts[Slot] = P; Try.Weapons[1].Parts[Slot] = 3 - P; }
+		const FFrameSetup Fixed = Repair(Try);
+		bRepair &= Legal(Fixed) && Same(Repair(Fixed), Fixed) && (A < 0 || A >= NumGuns || Fixed.Weapons[0].Gun == A) && (P < 0 || P >= NumTraits || Fixed.Trait == P);
 	}
 	Check(bRepair, "Broken save files are repaired, legal setups stay as they are");
 	return Failed;

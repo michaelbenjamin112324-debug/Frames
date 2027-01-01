@@ -60,7 +60,8 @@ struct FBLUniform
 
 	static FBLUniform Enemy() { return FBLUniform(); }
 	static FBLUniform Friend();
-	static FBLUniform ForClass(int32 Index);
+	/** Shell and trim come with the look, paint and glow with the colour. */
+	static FBLUniform ForFrame(int32 Look, int32 Color);
 };
 
 /**

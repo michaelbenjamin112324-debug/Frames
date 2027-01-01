@@ -115,16 +115,19 @@ FBLUniform FBLUniform::Friend()
 	return Out;
 }
 
-FBLUniform FBLUniform::ForClass(int32 Index)
+FBLUniform FBLUniform::ForFrame(int32 Look, int32 Color)
 {
+	static const FLinearColor Shells[] = { FLinearColor(0.52f, 0.49f, 0.42f), FLinearColor(0.085f, 0.09f, 0.105f), FLinearColor(0.24f, 0.235f, 0.20f) }; // bone, graphite, ash
+	static const FLinearColor Trims[] = { FLinearColor(0.75f, 0.40f, 0.02f), FLinearColor(0.85f, 0.015f, 0.20f), FLinearColor(0.45f, 0.62f, 0.03f) };
+	// In the order of GFrameAccents in BLCharacter.cpp: red, cyan, green, violet, yellow, white
+	static const FLinearColor Paints[] = { FLinearColor(0.52f, 0.030f, 0.022f), FLinearColor(0.010f, 0.33f, 0.42f), FLinearColor(0.10f, 0.26f, 0.05f), FLinearColor(0.16f, 0.075f, 0.30f), FLinearColor(0.62f, 0.38f, 0.01f), FLinearColor(0.50f, 0.52f, 0.54f) };
+	static const FLinearColor Glows[] = { FLinearColor(6.f, 0.9f, 0.2f), FLinearColor(0.2f, 3.4f, 4.f), FLinearColor(2.4f, 4.4f, 0.4f), FLinearColor(2.6f, 0.7f, 5.5f), FLinearColor(5.2f, 3.2f, 0.2f), FLinearColor(3.4f, 3.7f, 4.f) };
 	FBLUniform Out;
 	Out.Rim = 0.008f; // seen up close in the menu
-	switch (Index)
-	{
-	case 0: Out.Paint = FLinearColor(0.52f, 0.030f, 0.022f); Out.Shell = FLinearColor(0.52f, 0.49f, 0.42f); Out.Glow = FLinearColor(6.f, 0.9f, 0.2f);  Out.Trim = FLinearColor(0.75f, 0.40f, 0.02f);   break; // lacquer red and bone
-	case 1: Out.Paint = FLinearColor(0.010f, 0.33f, 0.42f); Out.Shell = FLinearColor(0.085f, 0.09f, 0.105f); Out.Glow = FLinearColor(0.2f, 3.4f, 4.f);  Out.Trim = FLinearColor(0.85f, 0.015f, 0.20f);  break; // cyan and graphite
-	default: Out.Paint = FLinearColor(0.16f, 0.075f, 0.30f); Out.Shell = FLinearColor(0.24f, 0.235f, 0.20f); Out.Glow = FLinearColor(2.4f, 4.4f, 0.4f); Out.Trim = FLinearColor(0.45f, 0.62f, 0.03f);   break; // violet and ash
-	}
+	Out.Shell = Shells[FMath::Clamp(Look, 0, 2)];
+	Out.Trim = Trims[FMath::Clamp(Look, 0, 2)];
+	Out.Paint = Paints[FMath::Clamp(Color, 0, 5)];
+	Out.Glow = Glows[FMath::Clamp(Color, 0, 5)];
 	return Out;
 }
 

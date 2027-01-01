@@ -6,18 +6,18 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "BLLoadouts.generated.h"
 
-/** What is written to disk: for each frame two weapons (a gun and its attachments), the equipment and the trait. The last number is the selected frame. */
+/** What is written to disk: two weapons (a gun and its attachments), the equipment, the trait, the look and the colour. */
 UCLASS()
 class FRAMES_API UBLLoadoutSave : public USaveGame
 {
 	GENERATED_BODY()
 
 public:
-	UPROPERTY() int32 Version = 4; // 3 had no trait
+	UPROPERTY() int32 Version = 5; // 3 and 4 held three frames and which one was picked; 3 had no trait
 	UPROPERTY() TArray<int32> Numbers;
 };
 
-/** Holds the player's three frames and keeps them between sessions. */
+/** Holds the player's frame and keeps it between sessions. */
 UCLASS()
 class FRAMES_API UBLLoadouts : public UGameInstanceSubsystem
 {
@@ -26,21 +26,20 @@ class FRAMES_API UBLLoadouts : public UGameInstanceSubsystem
 public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 
-	const BLWeapons::FClassSetup& Get(int32 ClassIndex) const { return Setups[FMath::Clamp(ClassIndex, 0, BLWeapons::NumClasses - 1)]; }
-	int32 GetSelected() const { return Selected; }
-	void Select(int32 ClassIndex);
+	const BLWeapons::FFrameSetup& Get() const { return Setup; }
 	/** The gun that is already in the other hand changes places with this one. */
-	void SetGun(int32 ClassIndex, int32 WeaponSlot, int32 Gun);
-	void SetTrait(int32 ClassIndex, int32 Trait);
-	void SetPart(int32 ClassIndex, int32 WeaponSlot, int32 Slot, int32 Choice);
+	void SetGun(int32 WeaponSlot, int32 Gun);
+	void SetTrait(int32 Trait);
+	void SetLook(int32 Look);
+	void SetColor(int32 Color);
+	void SetPart(int32 WeaponSlot, int32 Slot, int32 Choice);
 	/** False when it does not fit this gun. */
-	bool CanPart(int32 ClassIndex, int32 WeaponSlot, int32 Slot, int32 Choice) const;
-	void SetGear(int32 ClassIndex, int32 Place, int32 Kind);
-	void ResetClass(int32 ClassIndex);
+	bool CanPart(int32 WeaponSlot, int32 Slot, int32 Choice) const;
+	void SetGear(int32 Place, int32 Kind);
+	void Reset();
 
 private:
-	void Save() const;
+	void Keep(const BLWeapons::FFrameSetup& New);
 
-	BLWeapons::FClassSetup Setups[BLWeapons::NumClasses];
-	int32 Selected = 0;
+	BLWeapons::FFrameSetup Setup = BLWeapons::Default;
 };

@@ -6,6 +6,7 @@
 #include "BLBody.generated.h"
 
 class UMaterialInstanceDynamic;
+class UStaticMeshComponent;
 
 enum class EBLBone : uint8 { Hips, Chest, Head, ArmR, ForeR, ArmL, ForeL, LegR, ShinR, FootR, LegL, ShinL, FootL, Gun, Num };
 
@@ -40,6 +41,8 @@ public:
 	/** Stands up from where the other body lies: Pose() blends from there to the walk for a second. */
 	void RiseFrom(const UBLBody* Lying);
 	bool IsRising() const;
+	/** Other colours on the same man. */
+	void Wear(const FBLUniform& InUniform);
 	/** 0 whole, 1 burnt away. */
 	void SetGone(float Value);
 
@@ -56,6 +59,7 @@ private:
 
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Joints;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Skins;
 	FBLUniform Uniform;
 	int32 Kit = 0;
 	float Gone = 0.f;

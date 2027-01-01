@@ -28,7 +28,6 @@ bool UBLBody::Build(const FBLUniform& InUniform, int32 InKit)
 		Made->RegisterComponent();
 		Joints.Add(Made);
 	}
-	TMap<FName, UMaterialInstanceDynamic*> Shared;
 	for (const FBLBodyPart& Part : BLLook::BodyParts())
 	{
 		if (Part.Kit != Kit) { continue; }
@@ -39,10 +38,22 @@ bool UBLBody::Build(const FBLUniform& InUniform, int32 InKit)
 		if (BLLook::Place(Skin, Part.Name, Part.Low, Part.Size))
 		{
 			Skin->RegisterComponent();
-			for (UMaterialInstanceDynamic* Mat : BLLook::PaintArmor(Skin, Uniform, Uniform.Rim, &Shared)) { Paints.Add(Mat); }
+			Skins.Add(Skin);
 		}
 	}
+	Wear(Uniform);
 	return true;
+}
+
+void UBLBody::Wear(const FBLUniform& InUniform)
+{
+	Uniform = InUniform;
+	Paints.Reset();
+	TMap<FName, UMaterialInstanceDynamic*> Shared;
+	for (UStaticMeshComponent* Skin : Skins)
+	{
+		for (UMaterialInstanceDynamic* Mat : BLLook::PaintArmor(Skin, Uniform, Uniform.Rim, &Shared)) { Paints.Add(Mat); }
+	}
 }
 
 /** Angles as in the browser version: X rolls to the right, Y turns, Z tips the front upwards. */

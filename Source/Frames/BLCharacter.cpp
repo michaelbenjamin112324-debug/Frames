@@ -33,11 +33,14 @@
 #include "Misc/PackageName.h"
 #include "UObject/ConstructorHelpers.h"
 
-static const FLinearColor GClassAccents[BLWeapons::NumClasses] =
+static const FLinearColor GFrameAccents[BLWeapons::NumColors] =
 {
 	FLinearColor(1.00f, 0.28f, 0.03f),
 	FLinearColor(0.02f, 0.65f, 0.75f),
 	FLinearColor(0.55f, 0.85f, 0.10f),
+	FLinearColor(0.50f, 0.16f, 0.95f),
+	FLinearColor(1.00f, 0.66f, 0.04f),
+	FLinearColor(0.72f, 0.76f, 0.80f),
 };
 
 static constexpr float StandEye = 64.f;
@@ -147,7 +150,7 @@ void ABLCharacter::BeginPlay()
 		else { BLLook::Paint(Part, FLinearColor(0.045f, 0.05f, 0.056f), EBLSurface::Steel, 0.55f); }
 	}
 	BLLook::Glow(SightDot, FLinearColor(1.f, 0.08f, 0.02f), 20.f);
-	EquipClass();
+	EquipFrame();
 	if (UMaterialInterface* Rush = BLLook::FindMaterial(TEXT("M_Rush")))
 	{
 		Lens = UMaterialInstanceDynamic::Create(Rush, this);
@@ -361,18 +364,16 @@ void ABLCharacter::Reload()
 	}
 }
 
-const TCHAR* ABLCharacter::ClassName(int32 Index) { return BLWeapons::Classes[FMath::Clamp(Index, 0, BLWeapons::NumClasses - 1)].Name; }
-FLinearColor ABLCharacter::ClassAccent(int32 Index) { return GClassAccents[FMath::Clamp(Index, 0, BLWeapons::NumClasses - 1)]; }
+FLinearColor ABLCharacter::FrameAccent(int32 Color) { return GFrameAccents[FMath::Clamp(Color, 0, BLWeapons::NumColors - 1)]; }
 
-void ABLCharacter::EquipClass()
+void ABLCharacter::EquipFrame()
 {
 	const UGameInstance* Game = GetGameInstance();
 	const UBLLoadouts* Data = Game ? Game->GetSubsystem<UBLLoadouts>() : nullptr;
-	const int32 Index = Data ? Data->GetSelected() : 0;
-	const BLWeapons::FClassSetup Setup = Data ? Data->Get(Index) : BLWeapons::Defaults[0];
+	const BLWeapons::FFrameSetup Setup = Data ? Data->Get() : BLWeapons::Default;
 
-	Current.Name = ClassName(Index);
-	Current.Accent = ClassAccent(Index);
+	Current.Name = BLWeapons::Traits[Setup.Trait].Name; // the trait is what he is
+	Current.Accent = FrameAccent(Setup.Color);
 	Current.Health = BLWeapons::FullHealth;
 	Trait = Setup.Trait;
 	LoaderUntil = RunnerUntil = -10.0;
@@ -518,8 +519,8 @@ void ABLCharacter::ShapeGun()
 	if (UStaticMeshComponent* Part = FindGunPart(TEXT("ArmL"))) { Part->SetRelativeLocation(Hand + FVector(-21, -12, -10)); }
 
 	// Armoured gloves instead of blocks, once the models are there
-	const int32 ClassIndex = GetGameInstance() && GetGameInstance()->GetSubsystem<UBLLoadouts>() ? GetGameInstance()->GetSubsystem<UBLLoadouts>()->GetSelected() : 0;
-	FBLUniform Uniform = FBLUniform::ForClass(ClassIndex);
+	const UBLLoadouts* Worn = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBLLoadouts>() : nullptr;
+	FBLUniform Uniform = FBLUniform::ForFrame(Worn ? Worn->Get().Look : 0, Worn ? Worn->Get().Color : 0);
 	Uniform.Paint = Current.Accent * 0.42f;
 	Uniform.Glow = Current.Accent * 1.1f;
 	bool bGloves = true;
@@ -1127,6 +1128,6 @@ void ABLCharacter::Respawn()
 	Kit->SetMovementMode(MOVE_Falling); // also ends a wall run or a mantle
 	SetActorLocation(SpawnTransform.GetLocation(), false, nullptr, ETeleportType::ResetPhysics);
 	if (Controller) { Controller->SetControlRotation(SpawnTransform.Rotator()); }
-	EquipClass();
+	EquipFrame();
 	Momentum = 0.f;
 }

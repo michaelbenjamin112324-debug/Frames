@@ -53,12 +53,12 @@ UStaticMeshComponent* ABLStage::AddPart(const TCHAR* Name)
 void ABLStage::BeginPlay()
 {
 	Super::BeginPlay();
-	for (int32 Index = 0; Index < BLWeapons::NumClasses; ++Index)
+	for (int32 Index = 0; Index < BLWeapons::NumLooks; ++Index)
 	{
 		UBLBody* Body = NewObject<UBLBody>(this);
 		Body->SetupAttachment(Camera);
 		Body->RegisterComponent();
-		Body->Build(FBLUniform::ForClass(Index), Index);
+		Body->Build(FBLUniform::ForFrame(Index, Index), Index);
 		Squad.Add(Body);
 	}
 	Show(Showing); // the menu may have asked before this ran
@@ -89,14 +89,14 @@ void ABLStage::Show(EShow What)
 void ABLStage::ShapeGun()
 {
 	const UBLLoadouts* Data = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBLLoadouts>() : nullptr;
-	const int32 Class = Data ? Data->GetSelected() : 0;
-	const BLWeapons::FWeaponSetup Setup = Data ? Data->Get(Class).Weapons[WeaponSlot] : BLWeapons::Defaults[0].Weapons[0];
-	FString Now = FString::Printf(TEXT("%d %d"), Class, static_cast<int32>(Setup.Gun));
+	const int32 Color = Data ? Data->Get().Color : 0;
+	const BLWeapons::FWeaponSetup Setup = Data ? Data->Get().Weapons[WeaponSlot] : BLWeapons::Default.Weapons[0];
+	FString Now = FString::Printf(TEXT("%d %d"), Color, static_cast<int32>(Setup.Gun));
 	for (const int32 Part : Setup.Parts) { Now += FString::Printf(TEXT(" %d"), Part); }
 	if (Now == Built) { return; }
 	Built = Now;
 
-	const FLinearColor Accent = ABLCharacter::ClassAccent(Class);
+	const FLinearColor Accent = ABLCharacter::FrameAccent(Color);
 	const FBLGunFit& Fit = GGunFits[Setup.Gun];
 	UStaticMesh* Mesh = BLLook::FindMesh(FString::Printf(TEXT("SM_%s"), BLWeapons::Guns[Setup.Gun].Model));
 	Turntable->SetVisibility(Mesh != nullptr, true);
@@ -149,7 +149,8 @@ void ABLStage::Tick(float DeltaSeconds)
 	Age += DeltaSeconds;
 	const bool bClass = Showing == EShow::Class;
 	const UBLLoadouts* Data = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBLLoadouts>() : nullptr;
-	const int32 Chosen = Data ? Data->GetSelected() : 0;
+	const int32 Chosen = Data ? Data->Get().Look : 0, Color = Data ? Data->Get().Color : 0;
+	if (bClass && Squad.IsValidIndex(Chosen) && Worn[Chosen] != Color) { Worn[Chosen] = Color; Squad[Chosen]->Wear(FBLUniform::ForFrame(Chosen, Color)); }
 	for (int32 Index = 0; Index < Squad.Num(); ++Index)
 	{
 		UBLBody* Body = Squad[Index];

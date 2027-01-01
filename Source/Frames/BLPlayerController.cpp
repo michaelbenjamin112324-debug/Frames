@@ -94,7 +94,7 @@ void ABLPlayerController::StartMatch()
 	bOver = false;
 	MatchTime = 0.f;
 	const UBLLoadouts* Data = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBLLoadouts>() : nullptr;
-	if (UBLProgress* Progress = UBLProgress::Get(this); Progress && Data && FMath::Max(BLWeapons::Fitted(Data->Get(Data->GetSelected()).Weapons[0]), BLWeapons::Fitted(Data->Get(Data->GetSelected()).Weapons[1])) >= 5) { Progress->Add(EBLCount::Builds); }
+	if (UBLProgress* Progress = UBLProgress::Get(this); Progress && Data && FMath::Max(BLWeapons::Fitted(Data->Get().Weapons[0]), BLWeapons::Fitted(Data->Get().Weapons[1])) >= 5) { Progress->Add(EBLCount::Builds); }
 	CloseMenu();
 }
 

@@ -69,8 +69,7 @@ public:
 	void ResetForMatch();
 	/** Lets go of every held key, used when a menu opens. */
 	void ReleaseAllInput();
-	static const TCHAR* ClassName(int32 Index);
-	static FLinearColor ClassAccent(int32 Index);
+	static FLinearColor FrameAccent(int32 Color);
 
 	// Read by the HUD
 	UBLMovementComponent* GetKit() const { return Kit; }
@@ -154,7 +153,7 @@ private:
 	void TakeOther() { SwapTo(1 - InHand); }
 	void SwapTo(int32 Slot);
 	/** Loads the class chosen before the match. It stays the same until the match is over. */
-	void EquipClass();
+	void EquipFrame();
 	void TakeInHand(int32 Slot);
 	void ShapeGun();
 	void Turn(float Value);
