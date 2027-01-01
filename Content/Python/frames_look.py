@@ -121,8 +121,8 @@ def _import_all(force):
 
 
 # What changed since an older build, so it is made again once. The number is kept in Saved/frames_look.txt.
-STAMP = 30
-CHANGED = ("SM_Hand", "T_HandL")  # every name that begins like this
+STAMP = 31
+CHANGED = ("M_Ink", "M_Style")  # every name that begins like this
 GONE = ("S_Music_Pads", "S_Music_Pulse", "S_Music_Arp", "S_Music_Drums", "S_Music_Horn")  # the game has no music any more
 
 
@@ -398,7 +398,7 @@ def _import_men_pictures(force):
 def _import_men(force):
     """The soldiers on the bones of Manny and Quinn, and the lower half of the long coat. The game moves the bones (BLBody.cpp)."""
     tools = unreal.AssetToolsHelpers.get_asset_tools()
-    for name in MEN + ("CoatSkirt",):
+    for name in MEN + ("CoatSkirt", "HandR", "HandL"):
         path = "{}/SK_{}".format(LOOK, name)
         if (EAL.does_asset_exist(path) and not force) or not os.path.exists(_source("Humans/SK_{}.fbx".format(name))):
             continue
@@ -468,6 +468,26 @@ def _build_rush():
         ("Clock", _node(material, unreal.MaterialExpressionTime, -900, 200))])
     MEL.connect_material_property(lens, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     _finish(material, "M_Rush")
+
+
+def _build_style():
+    """Two passes that give the whole picture another style (BLLook::SetStyle). M_Ink draws on the raw picture, M_Style on the finished one."""
+    ids = unreal.SceneTextureId
+    for name, code, needs, numbers, place in (
+            ("M_Ink", "ink.hlsl", (ids.PPI_POST_PROCESS_INPUT0, ids.PPI_SCENE_DEPTH, ids.PPI_WORLD_NORMAL), (("Ink", 1.0), ("Width", 1.0), ("Toon", 0.0)), "BL_SCENE_COLOR_AFTER_DOF"),
+            ("M_Style", "style.hlsl", (ids.PPI_POST_PROCESS_INPUT0,), (("Paint", 0.0), ("Dots", 0.0), ("Keep", 0.0), ("Print", 0.0)), None)):
+        material = _new_material(name)
+        material.set_editor_property("material_domain", unreal.MaterialDomain.MD_POST_PROCESS)
+        if place:
+            material.set_editor_property("blendable_location", getattr(unreal.BlendableLocation, place))
+        inputs = []
+        for index, which in enumerate(needs):  # their presence lets the code read them
+            scene = _node(material, unreal.MaterialExpressionSceneTexture, -900, -300 * index)
+            scene.set_editor_property("scene_texture_id", which)
+            inputs.append(("Scene{}".format(index), scene))
+        inputs += [(key, _scalar(material, key, value, 100 * index)) for index, (key, value) in enumerate(numbers)]
+        MEL.connect_material_property(_custom(material, code, inputs), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+        _finish(material, name)
 
 
 def _build_particles():
@@ -588,7 +608,7 @@ def _repair():
 
 
 MATERIALS = (("M_Glow", _build_glow), ("M_Gun", _build_gun), ("M_Surface", _build_surface), ("M_Sky", _build_sky),
-             ("M_Armor", _build_armor), ("M_Rush", _build_rush), ("M_Spark", _build_particles))
+             ("M_Armor", _build_armor), ("M_Rush", _build_rush), ("M_Ink", _build_style), ("M_Spark", _build_particles))
 PAINT = (("M_Paint", _build_paint), ("M_EmblemUI", _build_emblem), ("M_Man", _build_man))  # these need their pictures first
 
 
@@ -597,7 +617,7 @@ def build(force=False):
         return EAL.does_asset_exist("{}/{}".format(LOOK, name))
 
     _drop_outdated()
-    names = [name for name, _maker in MATERIALS] + ["M_Puff", "M_Flare", "M_Paint", "M_Emblem", "M_EmblemUI", "M_Man"] + ["SK_" + name for name in MEN] + ["T_{}_C".format(name) for name in MEN + GUNS] + [item[0] for item in _wanted()]
+    names = [name for name, _maker in MATERIALS] + ["M_Style", "M_Puff", "M_Flare", "M_Paint", "M_Emblem", "M_EmblemUI", "M_Man"] + ["SK_" + name for name in MEN + ("HandR", "HandL")] + ["T_{}_C".format(name) for name in MEN + GUNS] + [item[0] for item in _wanted()]
     if all(there(name) for name in names) and not force:
         _repair()
         return

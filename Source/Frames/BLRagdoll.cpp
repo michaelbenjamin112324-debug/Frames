@@ -32,11 +32,44 @@ ABLRagdoll* ABLRagdoll::Drop(UWorld* World, const UBLBody* From, const FVector& 
 	return nullptr;
 }
 
+void ABLRagdoll::ClearWalls(const AActor* Of)
+{
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BLClear), false, Of);
+	Params.AddIgnoredActor(this);
+	const FCollisionObjectQueryParams Solid(ECC_WorldStatic);
+	const auto End = [this](int32 Bone)
+	{
+		const BLMan::FPart& Part = BLMan::Parts[Bone];
+		return Body->Joint(static_cast<EBLBone>(Bone))->GetComponentTransform().TransformPositionNoScale(FVector(Part.End[0] - Part.Joint[0], Part.End[1] - Part.Joint[1], Part.End[2] - Part.Joint[2]));
+	};
+	FHitResult Wall;
+	for (int32 Try = 0; Try < 3; ++Try) // a corner has two walls
+	{
+		const FVector Hips = Body->Joint(EBLBone::Hips)->GetComponentLocation();
+		FVector Out = FVector::ZeroVector;
+		for (int32 Bone = BLMan::Chest; Bone < BLMan::Gun; ++Bone)
+		{
+			if (BLMan::Parts[Bone].Mass <= 0.f) { continue; }
+			const FVector Tip = End(Bone);
+			if (!GetWorld()->LineTraceSingleByObjectType(Wall, Hips, Tip, Solid, Params) || Wall.bStartPenetrating) { continue; }
+			const FVector Push = Wall.ImpactNormal * (FVector::DotProduct(Wall.ImpactPoint - Tip, Wall.ImpactNormal) + BLMan::Parts[Bone].Half[1] + 1.0);
+			if (Push.SizeSquared() > Out.SizeSquared()) { Out = Push; }
+		}
+		if (Out.IsNearlyZero()) { break; }
+		Out = Out.GetClampedToMaxSize(40.0);
+		if (GetWorld()->LineTraceSingleByObjectType(Wall, Hips, Hips + Out * 1.6, Solid, Params)) { Out *= 0.5; } // a narrow gap
+		Body->AddWorldOffset(Out);
+	}
+	const FVector Hold = Body->Joint(EBLBone::Gun)->GetComponentLocation();
+	bGunFree = !GetWorld()->LineTraceSingleByObjectType(Wall, Body->Joint(EBLBone::Chest)->GetComponentLocation(), Hold + Body->Joint(EBLBone::Gun)->GetForwardVector() * 48.0, Solid, Params);
+}
+
 bool ABLRagdoll::Assemble(const UBLBody* From, const FVector& Velocity, const FVector& PushSpeed, const FVector& HitAt)
 {
 	Jolt = UBLJolt::Get(GetWorld());
 	if (!Jolt || !Body->Build(From->GetUniform(), From->GetKit())) { return false; }
 	Body->CopyPose(From);
+	ClearWalls(From->GetOwner());
 
 	constexpr int32 Count = BLMan::NumLimbs;
 	FBLLimb Limbs[Count];
@@ -46,6 +79,7 @@ bool ABLRagdoll::Assemble(const UBLBody* From, const FVector& Velocity, const FV
 		const FTransform Now = Body->Joint(static_cast<EBLBone>(Bone))->GetComponentTransform();
 		FBLLimb& Limb = Limbs[Bone];
 		Limb = BLMan::AtRest(Bone);
+		if (Bone == BLMan::Gun && !bGunFree) { Limb.Mass = 0.f; } // in the wall: it stays on his chest
 		if (Limb.Mass <= 0.f) { continue; } // feet stay on the shins
 		const FTransform Rest = UBLJolt::Where(Limb.Place); // the limb in the pose of rest, where every bone is unturned
 		const FVector Off = Rest.GetLocation() - FVector(BLMan::Parts[Bone].Joint[0], BLMan::Parts[Bone].Joint[1], BLMan::Parts[Bone].Joint[2]);

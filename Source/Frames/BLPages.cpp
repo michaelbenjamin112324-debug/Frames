@@ -1,6 +1,7 @@
 #include "BLPages.h"
 #include "BLFont.h"
 #include "BLMaps.h"
+#include "BLLook.h"
 #include "BLProgress.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
@@ -258,6 +259,16 @@ TSharedRef<SWidget> SBLPages::Settings()
 		Looks->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[ Push(Words(Levels[Index], 15, PageInk), [Weak, Control, Index]() { if (UBLProgress* Progress = Weak.Get()) { Progress->Graphics = Index; } if (ABLPlayerController* PC = Control.Get()) { PC->ApplyGraphics(); } }, [Weak, Index]() { const UBLProgress* Progress = Weak.Get(); return Progress && Progress->Graphics == Index; }) ];
 	}
 	Left->AddSlot().AutoHeight().Padding(0.f, 4.f)[ Looks ];
+	for (int32 Row = 0; Row < 2; ++Row)
+	{
+		TSharedRef<SHorizontalBox> Styles = SNew(SHorizontalBox);
+		Styles->AddSlot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).WidthOverride(260.f)[ Words(Row ? TEXT("") : TEXT("Art style (F6)"), 16, PageInk) ] ];
+		for (int32 Index = Row * 3; Index < Row * 3 + 3; ++Index)
+		{
+			Styles->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[ Push(Words(BLLook::StyleNames[Index], 15, PageInk), [Weak, Control, Index]() { if (UBLProgress* Progress = Weak.Get()) { Progress->Style = Index; } if (ABLPlayerController* PC = Control.Get()) { BLLook::SetStyle(PC->GetWorld()); } }, [Weak, Index]() { const UBLProgress* Progress = Weak.Get(); return Progress && Progress->Style == Index; }) ];
+		}
+		Left->AddSlot().AutoHeight().Padding(0.f, 4.f)[ Styles ];
+	}
 	Left->AddSlot().AutoHeight().Padding(0.f, 18.f, 0.f, 0.f)[ Words(TEXT("Holding or tapping"), 26, PageInk, true) ];
 	AddSwitch(Left, TEXT("Tap to aim"), Switch(&UBLProgress::bToggleAim));
 	AddSwitch(Left, TEXT("Tap to sprint"), Switch(&UBLProgress::bToggleSprint));

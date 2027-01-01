@@ -37,6 +37,6 @@ private:
 
 	TUniquePtr<FBLPhysics> Physics;
 	TMap<TWeakObjectPtr<ACharacter>, int32> Walkers;
-	int32 Blocks = 0;
+	int32 Blocks = 0, Airy = 0;
 	bool bGathered = false;
 };

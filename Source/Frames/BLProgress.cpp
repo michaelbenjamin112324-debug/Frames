@@ -93,6 +93,7 @@ static const FBLControl GControls[] =
 	{ TEXT("Spray emblem"), TEXT("Spray"), 0.f },
 	{ TEXT("Scoreboard"), TEXT("Scoreboard"), 0.f },
 	{ TEXT("Pause"), TEXT("PauseMenu"), 0.f },
+	{ TEXT("Take cover"), TEXT("Cover"), 0.f }, // new ones last, or saved keys move to other actions
 };
 
 TArrayView<const FBLAchievement> UBLProgress::Achievements() { return MakeArrayView(GAchievements); }
@@ -122,6 +123,7 @@ void UBLProgress::Initialize(FSubsystemCollectionBase& Collection)
 	Ensure(TEXT("Gear1"), { EKeys::G, EKeys::ThumbMouseButton, EKeys::Gamepad_RightShoulder });
 	Ensure(TEXT("Gear2"), { EKeys::F, EKeys::ThumbMouseButton2, EKeys::Gamepad_RightThumbstick });
 	Ensure(TEXT("Spray"), { EKeys::T, EKeys::Gamepad_DPad_Up });
+	Ensure(TEXT("Cover"), { EKeys::E, EKeys::Gamepad_DPad_Down });
 	Input->ForceRebuildKeymaps();
 	ReadKeys();
 	FirstKeys = Keys;
@@ -130,6 +132,7 @@ void UBLProgress::Initialize(FSubsystemCollectionBase& Collection)
 	for (int32 Index = 0; Index < FMath::Min(File->Counts.Num(), static_cast<int32>(EBLCount::Num)); ++Index) { Counts[Index] = FMath::Max(0.f, File->Counts[Index]); }
 	const TArray<float>& N = File->Numbers;
 	if (N.IsValidIndex(12)) { Graphics = FMath::Clamp(FMath::RoundToInt32(N[12]), 0, 2); }
+	if (N.IsValidIndex(13)) { Style = FMath::Clamp(FMath::RoundToInt32(N[13]), 0, 5); }
 	if (N.Num() >= 12)
 	{
 		MouseSpeed = FMath::Clamp(N[0], 0.1f, 4.f); PadSpeedX = FMath::Clamp(N[1], 0.2f, 3.f); PadSpeedY = FMath::Clamp(N[2], 0.2f, 3.f); FieldOfView = FMath::Clamp(N[3], 80.f, 120.f);
@@ -138,9 +141,10 @@ void UBLProgress::Initialize(FSubsystemCollectionBase& Collection)
 	}
 	if (OwnsEmblem(File->Emblem)) { Emblem = File->Emblem; }
 	if (OwnsPalette(File->Palette)) { Palette = File->Palette; }
-	if (File->Keys.Num() == Keys.Num())
+	if (!File->Keys.IsEmpty() && File->Keys.Num() <= Keys.Num())
 	{
-		for (int32 Index = 0; Index < Keys.Num(); ++Index) { Keys[Index] = FKey(FName(*File->Keys[Index])); }
+		for (int32 Index = 0; Index < File->Keys.Num(); ++Index) { Keys[Index] = FKey(FName(*File->Keys[Index])); }
+		for (int32 Index = File->Keys.Num(); Index < Keys.Num(); ++Index) { if (File->Keys.Contains(Keys[Index].GetFName().ToString())) { Keys[Index] = EKeys::Invalid; } } // he uses that key for something else
 		WriteKeys();
 	}
 }
@@ -150,7 +154,7 @@ void UBLProgress::Save() const
 	UBLProgressSave* File = Cast<UBLProgressSave>(UGameplayStatics::CreateSaveGameObject(UBLProgressSave::StaticClass()));
 	if (!File) { return; }
 	for (const float Count : Counts) { File->Counts.Add(Count); }
-	File->Numbers = { MouseSpeed, PadSpeedX, PadSpeedY, FieldOfView, Effects, 0.f /* was the music */, static_cast<float>(Skill), bInvert ? 1.f : 0.f, bAssist ? 1.f : 0.f, bToggleAim ? 1.f : 0.f, bToggleSprint ? 1.f : 0.f, bAlwaysSprint ? 1.f : 0.f, static_cast<float>(Graphics) };
+	File->Numbers = { MouseSpeed, PadSpeedX, PadSpeedY, FieldOfView, Effects, 0.f /* was the music */, static_cast<float>(Skill), bInvert ? 1.f : 0.f, bAssist ? 1.f : 0.f, bToggleAim ? 1.f : 0.f, bToggleSprint ? 1.f : 0.f, bAlwaysSprint ? 1.f : 0.f, static_cast<float>(Graphics), static_cast<float>(Style) };
 	for (const FKey& Key : Keys) { File->Keys.Add(Key.GetFName().ToString()); }
 	File->Emblem = Emblem;
 	File->Palette = Palette;

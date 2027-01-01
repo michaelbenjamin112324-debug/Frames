@@ -108,6 +108,7 @@ public:
 	bool bToggleSprint = false;
 	bool bAlwaysSprint = false;
 	int32 Graphics = 0; // 0 for 120 pictures a second, 1 balanced, 2 best picture
+	int32 Style = 0;    // how the picture is drawn, BLLook::StyleNames
 	void Save() const;
 
 	// Controls

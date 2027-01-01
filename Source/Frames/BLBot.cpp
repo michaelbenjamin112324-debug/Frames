@@ -7,6 +7,7 @@
 #include "BLGear.h"
 #include "BLGameMode.h"
 #include "BLLook.h"
+#include "BLManShape.h"
 #include "BLRagdoll.h"
 #include "BLFall.h"
 #include "BLProgress.h"
@@ -127,10 +128,33 @@ void ABLBot::BeginPlay()
 	if (Body->Build(bAlly ? FBLUniform::Friend() : FBLUniform::Enemy(), bHoldPosition ? 2 : static_cast<int32>(GetUniqueID() % 2)))
 	{
 		for (UStaticMeshComponent* Part : Parts) { Part->SetVisibility(false); } // they still stop bullets
+		FitBlocks();
 	}
 	ThinkLeft = FMath::FRandRange(0.f, 0.3f); // spread the thinking over frames
 	LookLeft = FMath::FRandRange(0.f, 0.1f);
 	Bold = FMath::FRandRange(0.8f, 1.2f);
+}
+
+void ABLBot::FitBlocks()
+{
+	static const struct { const TCHAR* Name; int32 Bone; } Blocks[] =
+	{
+		{ TEXT("GearBelt"), BLMan::Hips }, { TEXT("Torso"), BLMan::Chest }, { TEXT("Head"), BLMan::Head },
+		{ TEXT("UpperArmR"), BLMan::ArmR }, { TEXT("ForearmR"), BLMan::ForeR }, { TEXT("UpperArmL"), BLMan::ArmL }, { TEXT("ForearmL"), BLMan::ForeL },
+		{ TEXT("ThighR"), BLMan::LegR }, { TEXT("ShinR"), BLMan::ShinR }, { TEXT("ThighL"), BLMan::LegL }, { TEXT("ShinL"), BLMan::ShinL },
+	};
+	for (UStaticMeshComponent* Part : Parts)
+	{
+		int32 Bone = INDEX_NONE;
+		for (const auto& Block : Blocks) { if (Part->GetName() == Block.Name) { Bone = Block.Bone; } }
+		if (Bone == INDEX_NONE) { Part->SetCollisionEnabled(ECollisionEnabled::NoCollision); continue; } // pouches and plates are part of the model now
+		const FBLLimb Limb = BLMan::AtRest(Bone);
+		const BLMan::FPart& Shape = BLMan::Parts[Bone];
+		const FTransform Rest(FQuat(Limb.Place.Turn[0], Limb.Place.Turn[1], Limb.Place.Turn[2], Limb.Place.Turn[3]), FVector(Limb.Place.At[0] - Shape.Joint[0], Limb.Place.At[1] - Shape.Joint[1], Limb.Place.At[2] - Shape.Joint[2]));
+		const double Long = Shape.Half[0], Thick = Shape.bRound ? Shape.Half[1] : Shape.Half[2];
+		Part->AttachToComponent(Body->Joint(static_cast<EBLBone>(Bone)), FAttachmentTransformRules::KeepRelativeTransform);
+		Part->SetRelativeTransform(FTransform(Rest.GetRotation(), Rest.GetLocation(), FVector(Long, Shape.Half[1], Thick) * 2.1 / 100.0)); // a little more than the bone: clothes and plates
+	}
 }
 
 bool ABLBot::IsHead(const UPrimitiveComponent* Part) const
@@ -228,7 +252,7 @@ void ABLBot::Shoot(float DeltaSeconds)
 	if (!CanSee(Other)) { return; }
 
 	// He aims at where the target will be when the bullet gets there. A change of direction makes him miss.
-	FVector Aim = Shortcut.IsValid() ? Shortcut->GetActorLocation() + FVector(0, 0, 45) : Other->GetActorLocation() + FVector(0, 0, HeadOnly(Other) ? (Other->IsA<ABLBot>() ? 78 : 54) : Other->IsA<ABLBot>() ? 35 : 12);
+	FVector Aim = Shortcut.IsValid() ? Shortcut->GetActorLocation() + FVector(0, 0, 45) : Shows(Other, Other->IsA<ABLBot>() ? 35.0 : 12.0);
 	const float Metres = static_cast<float>(FVector::Dist(Aim, Muzzle)) / 100.f;
 	if (!Shortcut.IsValid()) { Aim += Other->GetVelocity() * (Rifle.Time(Metres) * FMath::FRandRange(0.75f, 1.05f)); }
 	// Speed is armour: the faster the target moves, the farther away it is and the more he has been shot at, the wider he shoots.
@@ -265,7 +289,7 @@ void ABLBot::Tick(float DeltaSeconds)
 	if (ABLRagdoll* Lying = Fallen.Get())
 	{
 		SetActorLocation(Lying->HipsAt() + FVector(0, 0, 5)); // everyone who looks for him finds him there
-		if (Lying->MayRise()) { StandUp(); }
+		if (Lying->MayRise()) { StandUp(); } // not in the air
 		return;
 	}
 	if (Body->IsRising()) { Animate(DeltaSeconds); return; }
@@ -308,12 +332,25 @@ void ABLBot::Animate(float DeltaSeconds)
 	const FVector To = Other && bSeesTarget ? Other->GetActorLocation() - GetActorLocation() : FVector::ZeroVector;
 	ShownAim = FMath::FInterpTo(ShownAim, To.IsNearlyZero() ? 0.f : FMath::Clamp(static_cast<float>(FMath::Atan2(To.Z, To.Size2D())), -0.7f, 0.7f), DeltaSeconds, 8.f);
 
+	AirFor = GetCharacterMovement()->IsFalling() ? AirFor + DeltaSeconds : 0.f;
+	if (DeltaSeconds > 0.f)
+	{
+		const FVector Pull = ((Going - WasGoing) / DeltaSeconds).GetClampedToMaxSize2D(3000.0);
+		ShownPull = FMath::VInterpTo(ShownPull, AirFor > 0.f ? FVector::ZeroVector : FVector(Pull.X, Pull.Y, 0.0), DeltaSeconds, 7.f);
+		WasGoing = Going;
+	}
+	const FVector Lean = GetActorRotation().UnrotateVector(ShownPull);
+
 	FBLStance Stance;
 	Stance.Speed = ShownSpeed;
+	Stance.Tilt = FVector2f(static_cast<float>(Lean.X) * 0.00007f, static_cast<float>(Lean.Y) * 0.00006f);
+	Stance.Up = static_cast<float>(Going.Z) / 100.f;
+	Stance.Crouch = Deed == EBLDeed::Cover && Path.IsEmpty() && Speed < 0.6f ? 1.f : 0.f; // keeps his head down
 	Stance.Way = ShownWay;
 	Stance.Stride = Stride;
 	Stance.Aim = ShownAim;
-	Stance.bAir = GetCharacterMovement()->IsFalling();
+	Stance.Reload = ReloadLeft > 0.f ? 1.f - ReloadLeft / ReloadTime : -1.f;
+	Stance.bAir = AirFor > 0.09f; // a kerb is not a jump
 	Stance.Time = static_cast<float>(GetWorld()->GetTimeSeconds()) + static_cast<float>(GetUniqueID() % 7);
 	const APlayerCameraManager* View = UGameplayStatics::GetPlayerCameraManager(this, 0);
 	Stance.bGround = GetCharacterMovement()->IsMovingOnGround() && View && FVector::DistSquared(View->GetCameraLocation(), GetActorLocation()) < FeetSeen * FeetSeen;
@@ -391,7 +428,15 @@ float ABLBot::TakeDamage(float Damage, const FDamageEvent& Event, AController* E
 	{
 		Knock(Blow * 180.0 + FVector(0, 0, 190.0), HitAt); // the blast itself adds to it, UBLJolt::Blast
 	}
+	else if (bBlast && !bHoldPosition) { Stagger(Blow * (Taken * 16.0) + FVector(0, 0, 130.0 + Taken * 9.0)); }
 	return Taken;
+}
+
+void ABLBot::Stagger(const FVector& Push)
+{
+	if (!IsAlive() || IsDown()) { return; }
+	LaunchCharacter(Push, false, true);
+	ForgetPath();
 }
 
 bool ABLBot::IsDown() const { return Fallen.IsValid() || Body->IsRising(); }
@@ -405,28 +450,57 @@ void ABLBot::Knock(const FVector& Push, const FVector& HitAt)
 	if (Fallen.IsValid()) { SetAlive(false); } // hides him and lets go of the floor; the lying body takes the bullets
 }
 
-void ABLBot::StandUp()
+bool ABLBot::StandUp()
 {
 	ABLRagdoll* Lying = Fallen.Get();
+	const float Half = GetCapsuleComponent()->GetScaledCapsuleHalfHeight(), Round = GetCapsuleComponent()->GetScaledCapsuleRadius();
+	const FVector Lies = Lying->HipsAt();
+	const FCollisionObjectQueryParams Solid(ECC_WorldStatic);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BLStandUp), false, this);
+	Params.AddIgnoredActor(Lying);
+	FHitResult Floor;
+	if (!GetWorld()->LineTraceSingleByObjectType(Floor, Lies + FVector(0, 0, 30), Lies - FVector(0, 0, 90), Solid, Params) && !Lying->MustRise()) { return false; } // still in the air
+
+	// Room for a whole man: where he lies, or the closest place around him that he could roll to
+	FVector Place = KnockedFrom;
+	bool bRoom = false;
+	for (const double Far : { 0.0, 35.0, 70.0, 110.0, 150.0 })
+	{
+		for (int32 Turn = 0; Turn < (Far > 0.0 ? 8 : 1) && !bRoom; ++Turn)
+		{
+			const FVector Over = Lies + FRotator(0.0, Turn * 45.0, 0.0).Vector() * Far + FVector(0, 0, 30);
+			FHitResult Hit;
+			if (Far > 0.0 && GetWorld()->LineTraceSingleByObjectType(Hit, Lies + FVector(0, 0, 15), Over, Solid, Params)) { continue; } // not through a wall
+			if (!GetWorld()->LineTraceSingleByObjectType(Hit, Over, Over - FVector(0, 0, 160), Solid, Params) || Hit.bStartPenetrating || Hit.ImpactNormal.Z < 0.7) { continue; }
+			const FVector Middle = Hit.ImpactPoint + FVector(0, 0, Half + 3.0);
+			if (GetWorld()->OverlapAnyTestByObjectType(Middle, FQuat::Identity, Solid, FCollisionShape::MakeCapsule(Round, Half), Params)) { continue; }
+			Place = Middle;
+			bRoom = true;
+		}
+		if (bRoom) { break; }
+	}
+
+	// Lies on what everybody else stands on? If not, physics and Unreal do not agree about the map
+	const double Above = GetWorld()->LineTraceSingleByObjectType(Floor, Lies, Lies - FVector(0, 0, 400), Solid, Params) ? Floor.Distance : 400.0;
+	if (Above > 45.0) { UE_LOG(LogTemp, Display, TEXT("BOTLOG fall %s lay %.0f cm above %s at %s"), *Label, Above, *GetNameSafe(Floor.GetActor()), *Lies.ToCompactString()); }
+
 	const USceneComponent *Chest = Lying->GetBody()->Joint(EBLBone::Chest), *Hips = Lying->GetBody()->Joint(EBLBone::Hips);
 	FVector Facing = (Chest->GetComponentLocation() - Hips->GetComponentLocation()).GetSafeNormal2D();
 	if (Chest->GetForwardVector().Z > 0.0) { Facing *= -1.0; } // on his back he sits up towards his feet
 	const double Yaw = Facing.IsNearlyZero() ? GetActorRotation().Yaw : Facing.Rotation().Yaw;
-	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BLStandUp), false, this);
-	const float Half = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-	const FVector Lies = Lying->HipsAt();
-	FHitResult Floor;
-	const bool bFloor = GetWorld()->LineTraceSingleByObjectType(Floor, Lies + FVector(0, 0, 30), Lies - FVector(0, 0, 250), FCollisionObjectQueryParams(ECC_WorldStatic), Params);
 	Body->RiseFrom(Lying->GetBody());
 	Lying->Destroy();
 	Fallen = nullptr;
 	SetAlive(true);
-	const bool bRoom = bFloor && TeleportTo(Floor.ImpactPoint + FVector(0, 0, Half + 2.0), FRotator(0.0, Yaw, 0.0));
-	if (!bRoom) { SetActorLocationAndRotation(KnockedFrom, FRotator(0.0, Yaw, 0.0), false, nullptr, ETeleportType::ResetPhysics); } // under a stair, or off the map
+	SetActorLocationAndRotation(Place, FRotator(0.0, Yaw, 0.0), false, nullptr, ETeleportType::ResetPhysics);
+	GetCharacterMovement()->SetMovementMode(MOVE_Walking); // he lies on it: no frame of falling
+	AirFor = 0.f;
+	WasGoing = ShownPull = FVector::ZeroVector;
 	ForgetPath();
 	ShotLeft = ReactionTime;
 	Animate(0.f);
-	UE_LOG(LogTemp, Display, TEXT("BOTLOG fall %s stood up %.0f cm from where he was hit, room %d"), *Label, FVector::Dist(KnockedFrom, GetActorLocation()), bRoom ? 1 : 0);
+	UE_LOG(LogTemp, Display, TEXT("BOTLOG fall %s stood up %.0f cm from where he was hit, %.0f cm from where he lay, room %d"), *Label, FVector::Dist(KnockedFrom, GetActorLocation()), FVector::Dist2D(Lies, GetActorLocation()), bRoom ? 1 : 0);
+	return true;
 }
 
 void ABLBot::SetAlive(bool bAlive)

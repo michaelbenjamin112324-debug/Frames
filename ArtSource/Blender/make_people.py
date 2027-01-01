@@ -216,12 +216,16 @@ def first_person(s):
         cut = lambda w, p: w_(w, 'foreL') > .5 and (V(p) - a).dot((b - a).normalized()) > (b - a).length * .74; basic(k, {'Glove': cut, 'Suit': lambda w, p: w_(w, 'foreL', 'armL') > .5 and not cut(w, p)}, dec=.7)
         k.panel('foreL', 'foreL', 'Plate', a + (b - a) * .5, (.2, 1, .6), a - b, .09, .17, off=.010, thick=.011, shape=lambda t: .75 + .25 * t, nx=6, ny=6); [k.wrap('foreL', 'foreL', 'Webbing', a, b, t, t + .07, (0, 1, 0), 0, 360, off=.006, thick=.005, n=18, rows=1) for t in (.24, .72)]; k.wrap('foreL', 'foreL', 'Rubber', a, b, .88, .97, (0, 1, 0), 0, 360, off=.007, thick=.006, n=18, rows=1)
     for o in parts: to_epic(o)
-    n = 'Hand' + s; o = H.finish('SM_' + n, bones=KEEP); H.bake(o, n); H.plain(o, n, 0); at = aiming(k); e = '_' + s.lower(); home = lambda q: V(k.at[q]); long = home('middle_01' + e) - home('hand' + e); curl = home('middle_03' + e) - home('middle_01' + e); out = long.cross(home('index_01' + e) - home('pinky_01' + e)).normalized(); out = out if out.dot(curl) > 0 else -out
+    n = 'Hand' + s; o = H.finish('SM_' + n, bones=KEEP); '--bones' in ARGS or H.bake(o, n); H.plain(o, n, 0); at = aiming(k); e = '_' + s.lower(); home = lambda q: V(k.at[q]); long = home('middle_01' + e) - home('hand' + e); curl = home('middle_03' + e) - home('middle_01' + e); out = long.cross(home('index_01' + e) - home('pinky_01' + e)).normalized(); out = out if out.dot(curl) > 0 else -out
     elbow = at['lowerarm' + e][1]; along = (elbow - at['hand' + e][1]).normalized(); bone = home('upperarm' + e) - home('lowerarm' + e); at['upperarm' + e] = (bone.normalized().rotation_difference(along), elbow + along * bone.length)   # straight on past the elbow and out of the picture, or its sleeve hangs before your eyes
-    palm = at['hand' + e][1] + at['hand' + e][0] @ (long * .85 + out * .032); names = {g.index: g.name for g in o.vertex_groups}; import bmesh; gone = []
+    palm = at['hand' + e][1] + at['hand' + e][0] @ (long * .85 + out * .032); names = {g.index: g.name for g in o.vertex_groups}; import bmesh; gone = []; was = [v.co.copy() for v in o.data.vertices]
     for v in o.data.vertices:
         w = [(names[g.group], g.weight) for g in v.groups if g.weight > 0]; t = sum(x for _, x in w); up_ = sum(x for q, x in w if q.startswith(('clavicle', 'spine'))); up_ > .5 * t and gone.append(v.index); v.co = sum(((at[q][1] + at[q][0] @ (v.co - home(q))) * (x / t) for q, x in w), V()) - palm
+    if '--bones' in ARGS:                                       # on its bones, unposed: the game moves it (BLHands.cpp). Uses the pictures that are there
+        for v in o.data.vertices: v.co = was[v.index]
     b_ = bmesh.new(); b_.from_mesh(o.data); b_.verts.ensure_lookup_table(); bmesh.ops.delete(b_, geom=[b_.verts[i] for i in gone], context='VERTS'); b_.to_mesh(o.data); b_.free()
+    if '--bones' in ARGS:
+        'draw' in o.data.uv_layers and o.data.uv_layers.remove(o.data.uv_layers['draw']); r = rig([o], k.at); export(r, [o], n); print(n, len(o.data.vertices), 'on bones', [tuple(round(x * 100, 1) for x in k.at[b]) for b in ('upperarm' + e, 'lowerarm' + e, 'hand' + e)]); return
     import make_guns as G, json; lo, hi = G.export(o, n); path = f'{G.OUT}/gun_fits.json'; fits = json.load(open(path)) if os.path.exists(path) else {}; fits[n] = dict(Low=lo, High=hi); json.dump(fits, open(path, 'w'), indent=1); print(n, lo, hi)
     H.picture(f'{OUT}/{n}_0.png', (-1, -.5 if s == 'R' else .5, .7), (-.1, 0, 0), .6, (700, 700), 20); H.picture(f'{OUT}/{n}_1.png', (.3, -1 if s == 'R' else 1, .3), (-.1, 0, 0), .6, (700, 700), 20)
 if __name__ == '__main__':

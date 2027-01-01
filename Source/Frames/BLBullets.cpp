@@ -101,7 +101,13 @@ bool ABLBullets::Step(FRound& Round, float DeltaSeconds)
 		const FVector Tall(0.0, 0.0, Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - 30.0), Middle = Player->GetActorLocation();
 		FVector A, B;
 		FMath::SegmentDistToSegmentSafe(From, To, Middle - Tall, Middle + Tall, A, B);
-		if (FVector::Dist(A, B) < 33.0)
+		bool bStruck = FVector::Dist(A, B) < 33.0;
+		if (!bStruck && Player->IsLeaningOut()) // what he sticks out of his cover
+		{
+			FMath::SegmentDistToSegmentSafe(From, To, Player->EyeAt() - FVector(0, 0, 34), Player->EyeAt() - FVector(0, 0, 4), A, B);
+			bStruck = FVector::Dist(A, B) < 17.0;
+		}
+		if (bStruck)
 		{
 			Round.Gone += FVector::Dist(From, A);
 			Round.At = A;

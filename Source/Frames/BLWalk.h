@@ -23,16 +23,20 @@ namespace BLWalk
 		FQuat4f Turn[NumBones]; // the bone's own turn, seen from the man who faces +X
 		FVector3f Hips = FVector3f::ZeroVector; // where the pelvis is, against Manny standing still
 	};
+	constexpr int32 NumClips = 19, FirstStep = 2, AfterSteps = 18; // standing, falling, eight ways to walk, eight to run, rising
 	struct FMood // what he is doing, smoothed
 	{
-		float Weight[18] = { 1.f };
+		float Weight[NumClips] = { 1.f };
 		float Phase = 0.f; // 0 to 1, one step right and one left
 	};
 	/** False when the animations are not there. */
 	bool Ready();
-	/** Way: direction of travel against the facing, radians. Metres walked since the last call move the legs. */
-	void Advance(FMood& Mood, float Speed, float Way, float Metres, bool bAir, float DeltaSeconds);
+	/** Way: direction of travel against the facing, radians. Metres walked since the last call move the legs. Up: m/s, tells rising from falling. */
+	void Advance(FMood& Mood, float Speed, float Way, float Metres, bool bAir, float Up, float DeltaSeconds);
 	void Blend(const FMood& Mood, float Time, FPose& Out);
+	enum class EAct : uint8 { Reload, Num }; // things done once, from 0 to 1
+	/** False when that animation is not there. */
+	bool Act(EAct What, float Part, FPose& Out);
 	/** Manny (0) and Quinn (1) as they were modelled: what has to be taken off before a turn fits our own mesh. */
 	const FQuat4f& Modelled(int32 Who, int32 Bone);
 }

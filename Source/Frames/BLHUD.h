@@ -33,6 +33,8 @@ private:
 	void DrawSight(const ABLCharacter& Player);
 	void DrawPanels(const ABLCharacter& Player);
 	void DrawMoves(const ABLCharacter& Player);
+	/** Whether they know about him, while he hides, and the key for the wall he stands at. */
+	void DrawStealth(const ABLCharacter& Player);
 	void DrawPopup(const ABLCharacter& Player);
 	void DrawBoard(const ABLCharacter& Player);
 	/** Frames per second, top right, in the style of the logo. */

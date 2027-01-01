@@ -33,6 +33,8 @@ public:
 	/** He will not stand up again. */
 	void Die() { Soldier = nullptr; AshFrom = Age; }
 	bool MayRise() const;
+	/** Has been falling or lying for so long that he has to get up whatever is under him. */
+	bool MustRise() const { return Age > 9.f; }
 	AActor* GetSoldier() const { return Soldier.Get(); }
 	const UBLBody* GetBody() const { return Body; }
 	FVector HipsAt() const;
@@ -40,6 +42,8 @@ public:
 
 private:
 	bool Assemble(const UBLBody* From, const FVector& Velocity, const FVector& PushSpeed, const FVector& HitAt);
+	/** An arm or a leg that reached through a wall as he was hit would throw him about: the whole man moves out of it first. */
+	void ClearWalls(const AActor* Of);
 	/** Brings the limbs to where Jolt has them. */
 	void Follow();
 	/** Knees in, chin down: what a man does who knows he is going to land. */
@@ -51,5 +55,5 @@ private:
 	int32 First = -1; // his hips' number over there
 	TWeakObjectPtr<AActor> Soldier; // still alive
 	float Age = 0.f, AshFrom = 0.f, Still = 0.f, Grip = -1.f;
-	bool bAsh = false, bTucked = false;
+	bool bAsh = false, bTucked = false, bGunFree = true;
 };

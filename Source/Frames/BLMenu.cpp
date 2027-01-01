@@ -72,6 +72,7 @@ void SBLMenu::Construct(const FArguments& InArgs)
 		AddRow(Side, TEXT("Sprint"), TEXT("Shift"));
 		AddRow(Side, TEXT("Jump, double jump"), TEXT("Space"));
 		AddRow(Side, TEXT("Slide"), TEXT("Ctrl or C"));
+		AddRow(Side, TEXT("Take cover, aim to peek"), TEXT("E at a wall"));
 		AddRow(Side, TEXT("Wall run, then kick off"), TEXT("Jump at a wall, tap Space"));
 		AddRow(Side, TEXT("Equipment"), TEXT("G and F"));
 		AddRow(Side, TEXT("Spray your emblem"), TEXT("T"));

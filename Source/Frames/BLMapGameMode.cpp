@@ -102,9 +102,10 @@ void ABLMapGameMode::PhotoMode()
 void ABLMapGameMode::Tour()
 {
 	FString Text = CVarTour.GetValueOnGameThread();
-	const bool bEyes = Text == TEXT("eyes"); // through the player's eyes, with bl.AutoPlay 1
+	const bool bEyes = Text == TEXT("eyes") || Text == TEXT("styles"); // through the player's eyes, with bl.AutoPlay 1
 	const bool bFalls = Text == TEXT("falls"); // soldiers knocked down and standing up, one after the other
 	const bool bMenu = Text == TEXT("menu"); // the frame screen, while somebody tries everything on
+	const bool bStyles = Text == TEXT("styles"); // the player's eyes again, in another style with every picture: each moment once in all of them
 	const bool bFilm = bEyes || bFalls || bMenu || Text == TEXT("film"); // film: a camera path from Saved/Workflow/film.txt, one stop per picture, while the world crawls along
 	if (bEyes || bFalls || bMenu) { static FString All; if (All.IsEmpty()) { for (int32 Index = 0; Index < 420; ++Index) { All += FString::Printf(TEXT("%04d;"), Index); } } Text = All; }
 	else if (bFilm) { static FString Path; if (Path.IsEmpty()) { FFileHelper::LoadFileToString(Path, *(FPaths::ProjectSavedDir() / TEXT("Workflow/film.txt"))); } Text = Path; }
@@ -131,6 +132,11 @@ void ABLMapGameMode::Tour()
 	{
 		UGameplayStatics::SetGlobalTimeDilation(this, 0.055f); // writing a picture takes 0.6 s, so about a thirtieth of a second between two pictures
 		if (APlayerController* Control = GetWorld()->GetFirstPlayerController(); Control && Control->MyHUD) { Control->MyHUD->bShowHUD = false; }
+	}
+	if (bStyles)
+	{
+		BLLook::SetStyle(GetWorld(), Stop % BLLook::NumStyles);
+		for (TActorIterator<APostProcessVolume> It(GetWorld()); It; ++It) { It->Settings.AutoExposureSpeedUp = It->Settings.AutoExposureSpeedDown = 2000.f; } // time crawls here, his eyes must not
 	}
 	if (bFalls) { FilmFall(); return; }
 	if (bMenu) { FilmMenu(); return; }
@@ -279,7 +285,7 @@ void ABLMapGameMode::Prepare()
 		Bounce->Set(CVarTracedBounce.GetValueOnGameThread(), ECVF_SetByCode);
 	}
 	World->SpawnActor<ABLMapGraffiti>();
-	for (TActorIterator<APostProcessVolume> It(World); It; ++It) { BLLook::Grade(It->Settings); }
+	BLLook::SetStyle(World);
 
 	const bool bEast = CVarSide.GetValueOnGameThread() == 1;
 	const FString Ours = bEast ? TEXT("East") : TEXT("West"), Theirs = bEast ? TEXT("West") : TEXT("East");

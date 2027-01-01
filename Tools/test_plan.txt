@@ -1,3 +1,7 @@
 # What TEST ON THIS PC.bat does, one step per line
-package
-play HighWire -Packaged
+compile
+look
+play HighWire
+film HighWire -Eyes
+film HighWire -Falls
+film HighWire -Styles

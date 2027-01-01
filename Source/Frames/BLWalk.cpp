@@ -13,7 +13,7 @@ namespace BLWalk
 		TArray<FPose> Poses; // evenly over one step right and one left
 		float Seconds = 1.f, Metres = 1.f;
 	};
-	static FClip GClips[18]; // standing, falling, eight ways to walk, eight to run
+	static FClip GClips[NumClips], GActs[static_cast<int32>(EAct::Num)];
 	static FQuat4f GModelled[2][NumBones];
 	static const TCHAR* GWays[8] = { TEXT("Fwd"), TEXT("Fwd_Right"), TEXT("Right"), TEXT("Bwd_Right"), TEXT("Bwd"), TEXT("Bwd_Left"), TEXT("Left"), TEXT("Fwd_Left") };
 	static const TCHAR* GBase = TEXT("/Game/Characters/Mannequins/");
@@ -72,7 +72,7 @@ namespace BLWalk
 		return FQuat4f(Round * Theirs);
 	}
 
-	static bool Read(FClip& To, const FString& Path, bool bSteps, FVector& Stood)
+	static bool Read(FClip& To, const FString& Path, bool bSteps, FVector& Stood, int32 Looks = BLWalk::Looks)
 	{
 		const UAnimSequence* Clip = LoadObject<UAnimSequence>(nullptr, *(GBase + Path + TEXT(".") + FPaths::GetBaseFilename(Path)));
 		if (!Clip || !Clip->GetSkeleton()) { UE_LOG(LogTemp, Warning, TEXT("BOTLOG no animation %s"), *Path); return false; }
@@ -112,7 +112,7 @@ namespace BLWalk
 		To.Poses.SetNum(Looks);
 		for (int32 Look = 0; Look < Looks; ++Look)
 		{
-			Sample(Clip, Skeleton, Needed, FMath::Fmod(Start + Cycle * Look / Looks, Length), All);
+			Sample(Clip, Skeleton, Needed, bSteps || Looks == BLWalk::Looks ? FMath::Fmod(Start + Cycle * Look / Looks, Length) : Length * Look / (Looks - 1), All);
 			for (int32 Bone = 0; Bone < NumBones; ++Bone) { To.Poses[Look].Turn[Bone] = Ours(All[Where[Bone]].GetRotation()); }
 			const FVector Hips = All[Where[Pelvis]].GetLocation() - Stood;
 			To.Poses[Look].Hips = FVector3f(static_cast<float>(Hips.Y), static_cast<float>(-Hips.X), static_cast<float>(Hips.Z));
@@ -149,18 +149,33 @@ namespace BLWalk
 		{
 			if (!Read(GClips[2 + Way], FString::Printf(TEXT("Anims/Rifle/Walk/MF_Rifle_Walk_%s"), GWays[Way]), true, Stood) || !Read(GClips[10 + Way], FString::Printf(TEXT("Anims/Rifle/Jog/MF_Rifle_Jog_%s"), GWays[Way]), true, Stood)) { return false; }
 		}
+		if (!Read(GClips[AfterSteps], TEXT("Anims/Rifle/Jump/MM_Rifle_Jump_Start_Loop"), false, Stood)) { GClips[AfterSteps] = GClips[1]; } // falls upwards, then
+		Read(GActs[static_cast<int32>(EAct::Reload)], TEXT("Anims/Rifle/MM_Rifle_Reload"), false, Stood, 100);
 		State = 1;
 		return true;
 	}
 
-	void Advance(FMood& Mood, float Speed, float Way, float Metres, bool bAir, float DeltaSeconds)
+	bool Act(EAct What, float Part, FPose& Out)
 	{
-		float Want[18] = {};
+		const TArray<FPose>& Poses = GActs[static_cast<int32>(What)].Poses;
+		if (!Ready() || Poses.Num() < 2) { return false; }
+		const float At = FMath::Clamp(Part, 0.f, 1.f) * (Poses.Num() - 1);
+		const int32 One = FMath::Min(static_cast<int32>(At), Poses.Num() - 2);
+		const FPose &A = Poses[One], &B = Poses[One + 1];
+		for (int32 Bone = 0; Bone < NumBones; ++Bone) { Out.Turn[Bone] = FQuat4f::FastLerp(A.Turn[Bone], B.Turn[Bone], At - One).GetNormalized(); }
+		Out.Hips = FMath::Lerp(A.Hips, B.Hips, At - One);
+		return true;
+	}
+
+	void Advance(FMood& Mood, float Speed, float Way, float Metres, bool bAir, float Up, float DeltaSeconds)
+	{
+		float Want[NumClips] = {};
 		const float Going = FMath::Clamp(Speed / 1.3f, 0.f, 1.f), Run = FMath::Clamp((Speed - 2.2f) / 1.8f, 0.f, 1.f);
 		const float Turned = FMath::Fmod(Way / UE_TWO_PI * 8.f + 16.f, 8.f);
 		const int32 One = static_cast<int32>(Turned) % 8;
 		const float Part = Turned - FMath::FloorToFloat(Turned);
-		Want[bAir ? 1 : 0] = bAir ? 1.f : 1.f - Going;
+		const float Rising = FMath::SmoothStep(-1.5f, 2.5f, Up);
+		if (bAir) { Want[AfterSteps] = Rising; Want[1] = 1.f - Rising; } else { Want[0] = 1.f - Going; }
 		if (!bAir)
 		{
 			for (const bool bNext : { false, true })
@@ -172,12 +187,12 @@ namespace BLWalk
 		}
 		const float Alpha = 1.f - FMath::Exp(-DeltaSeconds * 11.f);
 		float Sum = 0.f, Long = 0.f, Legs = 0.f;
-		for (int32 Clip = 0; Clip < 18; ++Clip)
+		for (int32 Clip = 0; Clip < NumClips; ++Clip)
 		{
 			Mood.Weight[Clip] += (Want[Clip] - Mood.Weight[Clip]) * Alpha;
 			if (Mood.Weight[Clip] < 0.004f) { Mood.Weight[Clip] = 0.f; }
 			Sum += Mood.Weight[Clip];
-			if (Clip > 1) { Long += GClips[Clip].Metres * Mood.Weight[Clip]; Legs += Mood.Weight[Clip]; }
+			if (Clip >= FirstStep && Clip < AfterSteps) { Long += GClips[Clip].Metres * Mood.Weight[Clip]; Legs += Mood.Weight[Clip]; }
 		}
 		if (Sum < 0.01f) { Mood.Weight[0] = 1.f; }
 		if (Legs > 0.01f) { Mood.Phase = FMath::Frac(Mood.Phase + Metres * Legs / FMath::Max(0.2f, Long)); }
@@ -186,12 +201,12 @@ namespace BLWalk
 	void Blend(const FMood& Mood, float Time, FPose& Out)
 	{
 		float Sum = 0.f;
-		for (int32 Clip = 0; Clip < 18; ++Clip)
+		for (int32 Clip = 0; Clip < NumClips; ++Clip)
 		{
 			const float Weight = Mood.Weight[Clip];
 			if (Weight <= 0.f) { continue; }
 			const FClip& It = GClips[Clip];
-			const float At = (Clip > 1 ? Mood.Phase : FMath::Frac(Time / It.Seconds)) * Looks;
+			const float At = (Clip >= FirstStep && Clip < AfterSteps ? Mood.Phase : FMath::Frac(Time / It.Seconds)) * Looks;
 			const FPose &A = It.Poses[static_cast<int32>(At) % Looks], &B = It.Poses[(static_cast<int32>(At) + 1) % Looks];
 			const float Between = At - FMath::FloorToFloat(At);
 			Sum += Weight;

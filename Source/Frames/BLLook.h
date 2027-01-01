@@ -8,6 +8,7 @@ class UMaterialInterface;
 class UTexture2D;
 class UStaticMesh;
 class UStaticMeshComponent;
+class UWorld;
 
 enum class EBLSurface : uint8 { Concrete, Panel, Steel, Glow };
 
@@ -68,8 +69,13 @@ namespace BLLook
 	void Paint(UStaticMeshComponent* Part, const FLinearColor& Color, EBLSurface Surface, float Wear = 0.6f);
 	void Glow(UStaticMeshComponent* Part, const FLinearColor& Color, float Strength = 6.f);
 
-	/** The colour, grain, bloom and exposure of the whole game. Every map gets it when it starts, so it is tuned in this one place. */
-	void Grade(FPostProcessSettings& Look);
+	/** How the whole picture is drawn. Every map gets it when it starts, so it is tuned in this one place. Settings, F6 in a match, or bl.Style */
+	constexpr int32 NumStyles = 6;
+	extern const TCHAR* const StyleNames[NumStyles];
+	/** -1: what the player picked. */
+	void SetStyle(UWorld* World, int32 Style = -1);
+	/** The colour, grain, bloom and exposure of one style. */
+	void Grade(FPostProcessSettings& Look, int32 Style);
 
 	/** Anything in /Game/Look, or null when it has not been imported. */
 	UMaterialInterface* FindMaterial(const TCHAR* Name);

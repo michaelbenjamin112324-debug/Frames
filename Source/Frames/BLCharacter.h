@@ -5,6 +5,8 @@
 #include "GameFramework/Character.h"
 #include "BLCharacter.generated.h"
 
+class UBLBody;
+class UBLHands;
 class UBLMovementComponent;
 class UCRRecoilComponent;
 class UCRRecoilPattern;
@@ -112,6 +114,14 @@ public:
 	bool WasHeadHit() const { return bHeadHit; }
 	/** Where the last damage came from, as a yaw in the world. */
 	float GetHurtYaw() const { return HurtYaw; }
+	/** His own eyes. The camera may be behind his shoulder while he is in cover. */
+	FVector EyeAt() const { return GetActorLocation() + EyeOff; }
+	/** Leaning out of cover: his head can be seen and hit there. */
+	bool IsLeaningOut() const { return PeekShown.SizeSquared() > 600.0; }
+	/** 0 through his eyes, 1 from behind his shoulder. */
+	float GetCoverView() const { return CoverView; }
+	/** How sure the surest enemy is of him: 0 nobody knows, 1 recognised, 2 somebody is looking at him. */
+	float GetNoticed() const { return Noticed; }
 	float GetViewRoll() const { return ViewRoll; }
 	float GetReloadFraction() const { return 1.f - ReloadLeft / FMath::Max(0.1f, ReloadLong); }
 	float GetHipSpread() const { return Weapon.Gun.HipSpread; }
@@ -139,6 +149,11 @@ private:
 	void UpdateGear(float DeltaSeconds);
 	void ThrowGear(int32 Slot, float Fuse);
 	void SprayPressed();
+	void CoverPressed();
+	/** Where the camera is: in his head, leaning out of cover, or behind his shoulder. */
+	void PlaceCamera(float DeltaSeconds);
+	/** His own body, seen from behind while he is in cover. */
+	void ShowSelf(float DeltaSeconds);
 	void AddHitNote(AActor* Target, float Damage, bool bHead);
 	float BaseFov() const;
 	/** With a controller the view slows down while the sight is on an enemy. */
@@ -167,7 +182,8 @@ private:
 	void UpdateView(float DeltaSeconds);
 	/** Tests and films only, see BLAutoPlay.cpp. */
 	void AutoPlay(float DeltaSeconds);
-	struct FAuto { float Think = 0.f, Jump = 0.5f, Hook = 2.f, Hang = 0.f, Top = 0.f, Way5 = 0.f, Clock = 0.f, Road = 0.f, Nade = 3.f, Yank = 5.f; TArray<FVector> Path; double Way = 0.0, Next = 0.0; bool bSees = false, bDown = false; TWeakObjectPtr<class ABLBot> Foe; } Auto;
+	void SneakPlay(float DeltaSeconds);
+	struct FAuto { float Think = 0.f, Jump = 0.5f, Hook = 2.f, Hang = 0.f, Top = 0.f, Way5 = 0.f, Clock = 0.f, Road = 0.f, Nade = 3.f, Yank = 5.f; TArray<FVector> Path; double Way = 0.0, Next = 0.0; bool bSees = false, bDown = false; TWeakObjectPtr<class ABLBot> Foe; int32 Phase = 0, Covers = 0, Ends = 0; float Since = 0.f; double Side = 1.0; } Auto;
 	/** Sounds and particles that follow from how he moves. */
 	void UpdateEffects(float DeltaSeconds);
 	FVector Feet() const;
@@ -195,6 +211,8 @@ private:
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> GloveR;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> GloveL;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UBLBody> Self;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UBLHands> Hands;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Lens; // speed streaks and the red edge
 
 	FTransform SpawnTransform;
@@ -246,6 +264,13 @@ private:
 	float Kick = 0.f;
 	float CameraZ = 64.f;
 	float ViewRoll = 0.f;
+
+	// Cover
+	FVector EyeOff = FVector(0, 0, 64), PeekShown = FVector::ZeroVector;
+	float CoverView = 0.f, Noticed = 0.f, NoticeLeft = 0.f, CoverShoulder = 1.f;
+	bool bCoverClear = true; // far enough out to shoot
+	int32 SelfLook = -1, SelfColor = -1, SelfGun = -1;
+	float SelfYaw = 0.f, SelfSide = 1.f, SelfStride = 0.f;
 	double LastHitTime = -10.0;
 	double LastHurtTime = -10.0;
 	bool bHeadHit = false;

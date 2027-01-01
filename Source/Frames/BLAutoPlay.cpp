@@ -9,13 +9,14 @@
 
 // Plays the player's part in tests and films: runs, hops, slides, grapples and shoots with the same functions the keys call.
 // A match where the player stands still says little about speed, and nothing about the moves.
-static TAutoConsoleVariable<int32> CVarAutoPlay(TEXT("bl.AutoPlay"), 0, TEXT("1: the player runs and fights by himself, for tests and films"));
+static TAutoConsoleVariable<int32> CVarAutoPlay(TEXT("bl.AutoPlay"), 0, TEXT("1: the player runs and fights by himself, for tests and films. 2: he sneaks from cover to cover"));
 
 void ABLCharacter::AutoPlay(float DeltaSeconds)
 {
 	const ABLPlayerController* Control = Cast<ABLPlayerController>(GetController());
 	if (CVarAutoPlay.GetValueOnGameThread() == 0 || !Control || !Control->IsMatchRunning() || Control->IsMenuOpen() || Health <= 0.f || IsHidden()) { return; }
-	const FVector Here = GetActorLocation(), Eye = Camera->GetComponentLocation();
+	if (CVarAutoPlay.GetValueOnGameThread() == 2) { SneakPlay(DeltaSeconds); return; }
+	const FVector Here = GetActorLocation(), Eye = EyeAt();
 	const float Speed = static_cast<float>(GetVelocity().Size());
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BLAutoPlay), false, this);
 	const FCollisionObjectQueryParams Walls(ECC_WorldStatic);
@@ -109,5 +110,80 @@ void ABLCharacter::AutoPlay(float DeltaSeconds)
 	{
 		UE_LOG(LogTemp, Display, TEXT("BOTLOG me average %.0f km/h  top %.0f km/h  kills %d  deaths %d  at %s  road %d to %s"), Auto.Way5 / Auto.Clock * 0.036f, Auto.Top * 0.036f, Stats.Kills, Stats.Deaths, *Here.ToCompactString(), Auto.Path.Num(), Auto.Path.IsEmpty() ? TEXT("-") : *Auto.Path[0].ToCompactString());
 		Auto.Top = Auto.Way5 = Auto.Clock = 0.f;
+	}
+}
+
+/** From cover to cover: walks to a wall, slides along it to its end, leans out, shoots if somebody is there, and goes on. */
+void ABLCharacter::SneakPlay(float DeltaSeconds)
+{
+	const FVector Here = GetActorLocation();
+	Auto.Since += DeltaSeconds;
+	if (Auto.Phase > 0 && Auto.Phase < 5 && !Kit->IsInCover()) { AimReleased(); FireReleased(); Auto.Phase = 0; Auto.Since = 0.f; }
+	const auto Next = [this](int32 Phase) { Auto.Phase = Phase; Auto.Since = 0.f; };
+	FVector Look = GetControlRotation().Vector();
+	const FVector Normal = Kit->GetCoverNormal(), Along = Kit->GetCoverRight() * Auto.Side;
+	switch (Auto.Phase)
+	{
+	case 0:
+	{
+		Auto.Road -= DeltaSeconds;
+		if (Auto.Road <= 0.f)
+		{
+			Auto.Road = 1.5f;
+			const ABLBot* Near = nullptr;
+			for (TActorIterator<ABLBot> It(GetWorld()); It; ++It) { if (!It->bAlly && It->IsAlive() && (!Near || FVector::DistSquared(It->GetActorLocation(), Here) < FVector::DistSquared(Near->GetActorLocation(), Here))) { Near = *It; } }
+			const ABLGameMode* Mode = GetWorld()->GetAuthGameMode<ABLGameMode>();
+			if (Near && Mode) { Mode->FindPath(Here, Near->GetActorLocation(), Auto.Path); }
+		}
+		while (!Auto.Path.IsEmpty() && FVector::Dist2D(Auto.Path[0], Here) < 90.0) { Auto.Path.RemoveAt(0); }
+		if (Auto.Path.IsEmpty()) { break; }
+		Look = (Auto.Path[0] - Here).GetSafeNormal2D();
+		AddMovementInput(Look);
+		if (Auto.Since > 1.6f && Kit->MayTakeCover()) { CoverPressed(); if (Kit->IsInCover()) { ++Auto.Covers; Auto.Side = FMath::RandBool() ? 1.0 : -1.0; Next(1); } }
+		break;
+	}
+	case 1: // along the wall
+		Look = Along * 0.9 - Normal * 0.45 - FVector(0, 0, 0.12);
+		AddMovementInput(Along);
+		if (Auto.Since > 0.5f && Kit->GetCoverEnd(Along) != 0) { ++Auto.Ends; Next(2); }
+		else if (Auto.Since > 3.5f) { Next(2); }
+		break;
+	case 2:
+		Look = -Normal + Along * 0.35;
+		if (Auto.Since > 0.9f) { AimPressed(); Next(3); }
+		break;
+	case 3:
+	{
+		Look = -Normal;
+		FHitResult Wall;
+		for (TActorIterator<ABLBot> It(GetWorld()); It; ++It)
+		{
+			if (!It->bAlly && It->IsAlive() && !GetWorld()->LineTraceSingleByObjectType(Wall, EyeAt(), It->GetActorLocation() + FVector(0, 0, 30), FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(SCENE_QUERY_STAT(BLSneak), false, this)))
+			{
+				Look = (It->GetActorLocation() + FVector(0, 0, 30) - EyeAt()).GetSafeNormal();
+				if (!bFiring && Auto.Since > 0.6f) { FirePressed(); }
+				break;
+			}
+		}
+		if (Auto.Since > 1.8f) { FireReleased(); AimReleased(); Next(4); }
+		break;
+	}
+	case 4:
+		Look = Along * 0.7 - Normal * 0.6 - FVector(0, 0, 0.1);
+		if (Auto.Since > 1.1f) { Next(5); }
+		break;
+	default:
+		Look = Normal;
+		AddMovementInput(Normal);
+		if (Auto.Since > 0.7f) { Next(0); }
+		break;
+	}
+	GetController()->SetControlRotation(FMath::RInterpTo(GetControlRotation(), Look.Rotation(), DeltaSeconds, 4.f));
+	if (Ammo == 0) { Reload(); }
+	Auto.Clock += DeltaSeconds;
+	if (Auto.Clock >= 5.f)
+	{
+		Auto.Clock = 0.f;
+		UE_LOG(LogTemp, Display, TEXT("BOTLOG me covers %d  ends reached %d  now %s%s  noticed %.1f  kills %d  deaths %d  at %s"), Auto.Covers, Auto.Ends, Kit->IsInCover() ? (Kit->IsCoverLow() ? TEXT("behind a low wall") : TEXT("behind a wall")) : TEXT("walking"), IsLeaningOut() ? TEXT(", leaning out") : TEXT(""), Noticed, Stats.Kills, Stats.Deaths, *Here.ToCompactString());
 	}
 }

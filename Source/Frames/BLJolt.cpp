@@ -63,8 +63,10 @@ void UBLJolt::Solid(UPrimitiveComponent* Part, const FTransform& At)
 		}
 		if (Points.Num() >= 12) { Physics->AddRock(Place(FTransform(At.GetRotation(), At.GetLocation())), Points.GetData(), Points.Num() / 3); ++Blocks; }
 	}
-	if (Shapes.GetElementCount() == 0) // only its triangles stop bullets: its box will do for a falling body
+	if (Shapes.GetElementCount() == 0)
 	{
+		// Banners, cables, laundry: people walk through them in Unreal, so bodies fall through them too, and do not lie in the air on a box nobody sees
+		if (Setup->GetCollisionTraceFlag() != CTF_UseComplexAsSimple) { ++Airy; return; }
 		const FBox Bounds = Part->CalcBounds(FTransform::Identity).GetBox();
 		Box(Bounds.GetCenter(), FQuat::Identity, Bounds.GetSize());
 	}
@@ -93,7 +95,7 @@ void UBLJolt::Gather()
 		}
 	}
 	Physics->Ready();
-	UE_LOG(LogTemp, Display, TEXT("BOTLOG jolt %d blocks in %.1f ms"), Blocks, (FPlatformTime::Seconds() - Began) * 1000.0);
+	UE_LOG(LogTemp, Display, TEXT("BOTLOG jolt %d blocks, %d things without a body, in %.1f ms"), Blocks, Airy, (FPlatformTime::Seconds() - Began) * 1000.0);
 }
 
 void UBLJolt::Tick(float DeltaSeconds)

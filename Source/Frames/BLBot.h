@@ -55,6 +55,8 @@ public:
 	bool IsHead(const UPrimitiveComponent* Part) const;
 	const TCHAR* GetDeedName() const { return Info(Deed).Name; }
 	float GetStress() const { return Stress; }
+	/** 0 knows nothing of Who, 1 has recognised him, 2 is looking at him. */
+	float SureOf(const AActor* Who) const;
 	// Read by the HUD
 	FString Label = TEXT("Soldier");
 	int32 Score = 0;
@@ -77,8 +79,10 @@ private:
 	float Notice(const AActor* Other) const;
 	void Hear(const FVector& At, float Range, const AActor* By, EBLNoise Kind);
 	bool CanSee(const AActor* Other) const;
-	/** Hanging at an edge: only his head and gun are over it. */
+	/** Hanging at an edge or leaning out of cover: only his head and gun show. */
 	static bool HeadOnly(const AActor* Other);
+	/** The part of him to look at and to aim for, Up cm above his middle when he stands free. */
+	static FVector Shows(const AActor* Other, double Up);
 	/** An enemy is about here. */
 	void Learn(const FVector& At);
 	void Forget();
@@ -173,7 +177,12 @@ private:
 	FVector Home = FVector::ZeroVector;
 	FRotator HomeRotation = FRotator::ZeroRotator;
 	float DeadLeft = 0.f;
-	void StandUp();
+	/** False while there is no floor under him. */
+	bool StandUp();
+	/** Puts the blocks that stop bullets on the joints, so they are where the body is. */
+	void FitBlocks();
+	/** A gust that does not take his feet away: he is lifted, sails and lands. */
+	void Stagger(const FVector& Push);
 	TWeakObjectPtr<class ABLRagdoll> Fallen; // where he lies while he is down
 	FVector KnockedFrom = FVector::ZeroVector;
 	float ThinkLeft = 0.f;
@@ -195,5 +204,7 @@ private:
 	float ShownSpeed = 0.f;
 	float ShownWay = 0.f;
 	float ShownAim = 0.f;
+	float AirFor = 0.f;
+	FVector WasGoing = FVector::ZeroVector, ShownPull = FVector::ZeroVector; // cm/s and cm/s2
 	float Gone = 0.f;
 };

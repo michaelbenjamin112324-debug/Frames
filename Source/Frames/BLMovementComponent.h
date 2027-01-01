@@ -110,7 +110,33 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Kit|Ledge") float LaunchUp = 500.f;
 	UPROPERTY(EditAnywhere, Category = "Kit|Ledge") float LaunchLate = 0.28f;
 
+	// Cover: his back against a wall, low behind a low one. He slides along it to its end, and looks around or over it while he aims.
+	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverReach = 130.f;     // from his middle to the wall
+	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverLeast = 70.f;      // a wall lower than this hides nobody
+	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverTall = 150.f;      // higher than this he may stand behind it
+	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverSpeed = 260.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverGap = 4.f;         // between capsule and wall
+	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverEnd = 14.f;        // how far in front of the end of the wall he stops
+	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverOut = 62.f;        // how far he leans out of it
+	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverLetGo = 0.22f;     // seconds of walking away from the wall
+
 	// Called by the character
+	/** Takes cover at the closest wall, the one he looks at first. */
+	bool TakeCover();
+	void LeaveCover();
+	bool IsInCover() const { return bCover; }
+	/** A wall is close enough, and he is slow enough. Looked up a few times a second. */
+	bool MayTakeCover() const { return bCoverNear; }
+	/** The wall is too low to stand behind. */
+	bool IsCoverLow() const { return bCoverLow; }
+	/** Away from the wall. */
+	FVector GetCoverNormal() const { return CoverNormal; }
+	/** To the right of somebody who looks at the wall. */
+	FVector GetCoverRight() const { return FVector::CrossProduct(CoverNormal, FVector::UpVector); }
+	/** The wall ends here: +1 on that right, -1 on the left, 0 nowhere close. At the end of a narrow pillar, the side Wish points to. */
+	int32 GetCoverEnd(const FVector& Wish) const;
+	/** Top of a low wall, in the world. */
+	double GetCoverTop() const { return CoverTop; }
 	void SetSprinting(bool bOn) { bSprinting = bOn; }
 	void SetSlideHeld(bool bOn);
 	bool HandleJump();
@@ -181,6 +207,15 @@ private:
 	void MoveAndSlide(const FVector& Delta, FHitResult& OutHit);
 	void LeaveToFalling(float RemainingTime, int32 Iterations);
 	double Now() const;
+	bool FindCover(FHitResult& OutWall) const;
+	/** One step behind cover: sticks to the wall, keeps the keys along it, stops at its ends. */
+	void StepCover(float DeltaSeconds);
+
+	bool bCover = false, bCoverLow = false, bCoverNear = false;
+	bool bCoverEnds[2] = {}; // left and right
+	FVector CoverNormal = FVector::ForwardVector;
+	double CoverTop = 0.0, CoverLookAt = 0.0;
+	float CoverAway = 0.f;
 
 	bool bSprinting = false;
 	bool bSlideHeld = false;

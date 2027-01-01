@@ -6,6 +6,7 @@
 #include "BLGear.h"
 #include "BLMovementComponent.h"
 #include "BLPlayerController.h"
+#include "BLLook.h"
 #include "BLProgress.h"
 #include "BLSounds.h"
 #include "CanvasItem.h"
@@ -141,6 +142,11 @@ void ABLHUD::DrawHUD()
 	DrawSight(*Player);
 	DrawPanels(*Player);
 	DrawMoves(*Player);
+	DrawStealth(*Player);
+	if (PC && FPlatformTime::Seconds() < PC->StyleShownUntil)
+	{
+		if (const UBLProgress* Progress = UBLProgress::Get(this)) { Scrawl(FString::Printf(TEXT("%d  %s"), Progress->Style + 1, BLLook::StyleNames[Progress->Style]), W * 0.5f, 150.f * S, 54.f, HudWhite, EFace::Spray, EAlign::Center); }
+	}
 	DrawPopup(*Player);
 	DrawFps();
 	DrawGear(*Player);
@@ -362,7 +368,7 @@ void ABLHUD::DrawSight(const ABLCharacter& Player)
 	const float X = W * 0.5f, Y = H * 0.5f;
 	const double Time = GetWorld()->GetTimeSeconds();
 	// Aimed in, the sight on the gun or the scope does the job
-	if (!Player.IsAiming())
+	if (!Player.IsAiming() && Player.GetCoverView() < 0.5f)
 	{
 		const float Gap = (8.f + 0.009f * static_cast<float>(Player.GetVelocity().Size()) + 4.f * Player.GetHipSpread()) * S;
 		Stroke(X - Gap - 13.f * S, Y, X - Gap, Y, HudWhite, 2.4f * S);
@@ -492,6 +498,32 @@ void ABLHUD::DrawMoves(const ABLCharacter& Player)
 		Stroke(At, Y, 15.f * S, Move.Icon, Ink);
 		Write(Move.Key, At, Y + 52.f * S, 22.f, HudWhite, EAlign::Center, true, true);
 		Write(bWait ? FString::Printf(TEXT("%.1f"), Cool) : FString(Move.Name), At, Y + 76.f * S, 18.f, HudSoft, EAlign::Center, false, true);
+	}
+}
+
+void ABLHUD::DrawStealth(const ABLCharacter& Player)
+{
+	const UBLMovementComponent* Kit = Player.GetKit();
+	const float X = W * 0.5f, Y = H - 262.f * S;
+	const bool bHiding = Kit->IsInCover() || (Kit->IsCrouching() && !Kit->IsSliding());
+	if (!bHiding)
+	{
+		if (!Kit->MayTakeCover() || Player.GetVelocity().Size2D() > 330.0) { return; }
+		Write(TEXT("E"), X - 8.f * S, Y, 24.f, Player.GetOperator().Accent, EAlign::Right, true, true);
+		Write(TEXT("Take cover"), X + 2.f * S, Y, 22.f, HudSoft, EAlign::Left, false, true);
+		return;
+	}
+	const float Sure = Player.GetNoticed();
+	const bool bSeen = Sure > 1.5f;
+	const FLinearColor Ink = bSeen ? HudRed : Sure > 0.3f ? BLBrand::Orange : HudWhite;
+	Write(bSeen ? TEXT("Seen") : Sure >= 1.f ? TEXT("They know you are near") : Sure > 0.3f ? TEXT("Somebody noticed something") : TEXT("Hidden"), X, Y - 14.f * S, 24.f, Ink, EAlign::Center, true, true);
+	const float Long = 190.f * S;
+	DrawRect(HudGlass, X - Long * 0.5f, Y + 6.f * S, Long, 5.f * S);
+	DrawRect(Ink, X - Long * 0.5f, Y + 6.f * S, Long * FMath::Clamp(Sure, 0.f, 1.f), 5.f * S);
+	if (Kit->IsInCover() && !Player.IsLeaningOut() && !Player.IsAiming())
+	{
+		const int32 End = Kit->GetCoverEnd(Player.GetControlRotation().Vector());
+		if (End != 0 || Kit->IsCoverLow()) { Write(End != 0 ? TEXT("Aim to lean out") : TEXT("Aim to look over"), X, Y + 30.f * S, 20.f, HudSoft, EAlign::Center, false, true); }
 	}
 }
 

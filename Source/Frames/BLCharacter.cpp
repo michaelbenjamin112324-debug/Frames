@@ -1,10 +1,12 @@
 #include "BLCharacter.h"
 #include "BLAir.h"
+#include "BLBody.h"
 #include "BLBot.h"
 #include "BLBullets.h"
 #include "BLFx.h"
 #include "BLGear.h"
 #include "BLGraffiti.h"
+#include "BLHands.h"
 #include "BLGunFit.h"
 #include "BLLoadouts.h"
 #include "BLLook.h"
@@ -117,6 +119,12 @@ ABLCharacter::ABLCharacter(const FObjectInitializer& ObjectInitializer)
 	AddGunPart(TEXT("HandL"), FVector(27, -1.2, -4.2), FVector(9, 8, 5.5));
 	AddGunPart(TEXT("ArmL"), FVector(6, -13, -14), FVector(40, 9, 9))->SetRelativeRotation(FRotator(24.f, 32.f, 0.f));
 
+	Hands = CreateDefaultSubobject<UBLHands>(TEXT("Hands"));
+	Hands->SetupAttachment(Camera);
+	Self = CreateDefaultSubobject<UBLBody>(TEXT("Self"));
+	Self->SetupAttachment(GetRootComponent());
+	Self->SetAbsolute(true, true, true);
+
 	Air = CreateDefaultSubobject<UBLAir>(TEXT("Air"));
 	Air->SetupAttachment(GetRootComponent());
 	MuzzleFlash = CreateDefaultSubobject<UPointLightComponent>(TEXT("MuzzleFlash"));
@@ -215,6 +223,7 @@ void ABLCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindAction("Gear2", IE_Pressed, this, &ABLCharacter::Gear2Pressed);
 	Input->BindAction("Gear2", IE_Released, this, &ABLCharacter::Gear2Released);
 	Input->BindAction("Spray", IE_Pressed, this, &ABLCharacter::SprayPressed);
+	Input->BindAction("Cover", IE_Pressed, this, &ABLCharacter::CoverPressed);
 	Input->BindAction("Weapon1", IE_Pressed, this, &ABLCharacter::TakeWeapon1);
 	Input->BindAction("Weapon2", IE_Pressed, this, &ABLCharacter::TakeWeapon2);
 	Input->BindAction("OtherWeapon", IE_Pressed, this, &ABLCharacter::TakeOther);
@@ -250,7 +259,7 @@ float ABLCharacter::PadSlow() const
 {
 	const UBLProgress* Progress = UBLProgress::Get(this);
 	if (!Progress || !Progress->bAssist) { return 1.f; }
-	const FVector Eye = Camera->GetComponentLocation(), Way = GetControlRotation().Vector();
+	const FVector Eye = EyeAt(), Way = GetControlRotation().Vector();
 	for (TActorIterator<ABLBot> It(GetWorld()); It; ++It)
 	{
 		if (It->bAlly || !It->IsAlive()) { continue; }
@@ -339,6 +348,15 @@ void ABLCharacter::SprintReleased()
 void ABLCharacter::SlidePressed() { Kit->SetSlideHeld(true); }
 void ABLCharacter::SlideReleased() { Kit->SetSlideHeld(false); }
 
+void ABLCharacter::CoverPressed()
+{
+	if (Kit->IsInCover()) { Kit->LeaveCover(); return; }
+	if (!Kit->TakeCover()) { return; }
+	PeekShown = FVector::ZeroVector;
+	SelfYaw = static_cast<float>(Kit->GetCoverNormal().Rotation().Yaw);
+	UBLSounds::Play(this, TEXT("Mantle"), 0.25f, 0.85f);
+}
+
 /** What the movement does to people: a fast slide sweeps them off their feet. */
 void ABLCharacter::Tackle()
 {
@@ -374,8 +392,8 @@ bool ABLCharacter::Yank(const FVector& Start, const FVector& Way)
 
 void ABLCharacter::GrapplePressed()
 {
-	if (Yank(Camera->GetComponentLocation(), GetControlRotation().Vector())) { return; }
-	const FVector Start = Camera->GetComponentLocation();
+	if (Yank(EyeAt(), GetControlRotation().Vector())) { return; }
+	const FVector Start = EyeAt();
 	const FVector End = Start + GetControlRotation().Vector() * Kit->GrappleRange;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BLGrapple), false, this);
 	FHitResult Hit;
@@ -437,6 +455,10 @@ void ABLCharacter::EquipFrame()
 	}
 	TakeInHand(0);
 	SwapLeft = 0.f;
+
+	if (SelfLook != Setup.Look) { Self->Strip(); Self->Build(FBLUniform::ForFrame(Setup.Look, Setup.Color), Setup.Look); SelfLook = Setup.Look; SelfColor = Setup.Color; SelfGun = -1; Self->SetVisibility(false, true); }
+	else if (SelfColor != Setup.Color) { Self->Wear(FBLUniform::ForFrame(Setup.Look, Setup.Color)); SelfColor = Setup.Color; }
+	if (SelfGun != Held[InHand].Setup.Gun) { SelfGun = Held[InHand].Setup.Gun; Self->Carry(SelfGun); }
 }
 
 void ABLCharacter::SwapTo(int32 Slot)
@@ -463,6 +485,7 @@ void ABLCharacter::TakeInHand(int32 Slot)
 	Kit->MobilityScale = Weapon.Gun.Mobility;
 	Recoil->SetRecoilPattern(RecoilPatterns[Slot]);
 	ShapeGun();
+	if (SelfLook >= 0) { SelfGun = Held[Slot].Setup.Gun; Self->Carry(SelfGun); }
 	GunPlace = FVector(36, 17, -42); // comes up from below
 	GunTurn = FRotator(-35.f, 0.f, 0.f);
 	HeadRow = 0;
@@ -576,11 +599,16 @@ void ABLCharacter::ShapeGun()
 		Glove->SetRelativeLocation(Glove->GetRelativeLocation() + Place);
 		BLLook::PaintMan(Glove, Name + 3, Uniform); // without the SM_
 	};
+	const FVector LeftPalm(Fit.GripX, 0.0, Fit.Under - (Grip == 1 ? 5.5 : Grip == 2 ? 2.4 : 0.6));
+	const bool bArms = Hands->Build(); // real arms; the stiff gloves only while those are missing
+	if (bArms) { Hands->Wear(Uniform); Hands->Hold(LeftPalm); }
+	GloveR->SetVisibility(!bArms);
+	GloveL->SetVisibility(!bArms);
 	Wear(GloveR, TEXT("SM_HandR"), FVector(-12.0, 0.0, -6.6));
-	Wear(GloveL, TEXT("SM_HandL"), FVector(Fit.GripX, 0.0, Fit.Under - (Grip == 1 ? 5.5 : Grip == 2 ? 2.4 : 0.6)));
+	Wear(GloveL, TEXT("SM_HandL"), LeftPalm);
 	for (const TCHAR* Name : { TEXT("HandR"), TEXT("ArmR"), TEXT("HandL"), TEXT("ArmL") })
 	{
-		if (UStaticMeshComponent* Part = FindGunPart(Name)) { Part->SetVisibility(!bGloves); }
+		if (UStaticMeshComponent* Part = FindGunPart(Name)) { Part->SetVisibility(!bGloves && !bArms); }
 	}
 
 	// Optic: an open frame with a dot, or a scope
@@ -643,7 +671,7 @@ void ABLCharacter::Tick(float DeltaSeconds)
 			if (bFiring) { Recoil->StartShooting(); }
 		}
 	}
-	else if (bFiring && ShotCooldown <= 0.f && Throwing <= 0.f && CookSlot < 0)
+	else if (bFiring && bCoverClear && ShotCooldown <= 0.f && Throwing <= 0.f && CookSlot < 0)
 	{
 		if (Ammo > 0) { FireShot(); }
 		else { Reload(); }
@@ -653,7 +681,7 @@ void ABLCharacter::Tick(float DeltaSeconds)
 	{
 		Health = FMath::Min(GetOperator().Health, Health + 40.f * DeltaSeconds);
 	}
-	AimAlpha = FMath::Clamp(AimAlpha + (bAiming && ReloadLeft <= 0.f && SwapLeft <= 0.f ? 1.f : -1.4f) * DeltaSeconds / Weapon.Gun.AimTime, 0.f, 1.f);
+	AimAlpha = FMath::Clamp(AimAlpha + (bAiming && CoverView < 0.4f && ReloadLeft <= 0.f && SwapLeft <= 0.f ? 1.f : -1.4f) * DeltaSeconds / Weapon.Gun.AimTime, 0.f, 1.f);
 	if (GetActorLocation().Z < -1500.0) { Die(); }
 	ScoreSpeed(DeltaSeconds);
 
@@ -734,7 +762,7 @@ void ABLCharacter::UpdateEffects(float DeltaSeconds)
 	if ((Kit->IsMovingOnGround() && !bSliding) || bWall)
 	{
 		StepLeft -= static_cast<float>(Going.Size()) * DeltaSeconds / 100.f;
-		if (StepLeft <= 0.f) { StepLeft = 2.3f; UBLSounds::Play(this, TEXT("Step"), Going.Size() > 700.0 ? 0.22f : 0.13f, FMath::FRandRange(0.92f, 1.08f)); ABLBot::Noise(World, Low, Kit->IsCrouching() ? 0.f : static_cast<float>(Going.Size()) * 1.5f, this, EBLNoise::Step); }
+		if (StepLeft <= 0.f) { StepLeft = 2.3f; UBLSounds::Play(this, TEXT("Step"), Going.Size() > 700.0 ? 0.22f : 0.13f, FMath::FRandRange(0.92f, 1.08f)); ABLBot::Noise(World, Low, Kit->IsCrouching() || Kit->IsInCover() ? 0.f : static_cast<float>(Going.Size()) * 1.5f, this, EBLNoise::Step); }
 	}
 
 	if (Lens)
@@ -756,7 +784,7 @@ void ABLCharacter::FireShot()
 	const FVector Tip = MuzzleFlash->GetComponentLocation();
 	FBLShot Shot;
 	Shot.By = this;
-	Shot.From = Camera->GetComponentLocation();
+	Shot.From = EyeAt();
 	Shot.Tip = Tip;
 	Shot.Stats = Weapon;
 	Shot.Gun = Held[InHand].Setup.Gun;
@@ -867,7 +895,7 @@ void ABLCharacter::GearPressed(int32 Slot)
 	// A claymore stands on the floor in front of him
 	const FCollisionObjectQueryParams Solid(ECC_WorldStatic);
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BLPlant), false, this);
-	const FVector Eye = Camera->GetComponentLocation(), Way = GetActorForwardVector();
+	const FVector Eye = EyeAt(), Way = GetActorForwardVector();
 	FHitResult Hit;
 	const FVector Over = Eye + Way * (GetWorld()->LineTraceSingleByObjectType(Hit, Eye, Eye + Way * 110.0, Solid, Params) ? 20.0 : 90.0);
 	if (!GetWorld()->LineTraceSingleByObjectType(Hit, Over, Over - FVector(0, 0, 300), Solid, Params) || Hit.ImpactNormal.Z < 0.9)
@@ -896,7 +924,7 @@ void ABLCharacter::ThrowGear(int32 Slot, float Fuse)
 	const FVector Speed = (Way + FVector(0, 0, bGrenade ? 0.16 : 0.025)).GetSafeNormal() * (BLWeapons::Gears[Item.Kind].Speed * 100.0) + GetVelocity() * (bGrenade ? 0.6 : 0.35);
 	--Item.Left;
 	Throwing = 0.35f;
-	ABLGear::Throw(GetWorld(), Item.Kind, this, Camera->GetComponentLocation() + Way * 30.0, Speed, Fuse);
+	ABLGear::Throw(GetWorld(), Item.Kind, this, EyeAt() + Way * 30.0, Speed, Fuse);
 	UBLSounds::Play(this, TEXT("Throw"), 0.5f);
 }
 
@@ -945,7 +973,7 @@ void ABLCharacter::HurtWith(AActor* Target, float Damage, int32 Kind, bool bHead
 void ABLCharacter::SprayPressed()
 {
 	const double Time = GetWorld()->GetTimeSeconds();
-	const FVector Eye = Camera->GetComponentLocation();
+	const FVector Eye = EyeAt();
 	FHitResult Hit;
 	if (Time < SprayedAt + 1.0 || !GetWorld()->LineTraceSingleByObjectType(Hit, Eye, Eye + GetControlRotation().Vector() * 450.0, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(SCENE_QUERY_STAT(BLSpray), false, this))) { return; }
 	SprayedAt = Time;
@@ -968,11 +996,89 @@ void ABLCharacter::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdj
 	if (Kit->bCrouchMaintainsBaseLocation) { CameraZ -= HalfHeightAdjust; }
 }
 
+void ABLCharacter::PlaceCamera(float DeltaSeconds)
+{
+	const FRotator Turn = GetControlRotation();
+	const FVector Way = Turn.Vector(), Up = FVector::UpVector, Head = GetActorLocation() + Up * CameraZ;
+	const bool bCovered = Kit->IsInCover(), bOut = bCovered && (bAiming || bFiring || CookSlot >= 0 || Throwing > 0.f);
+	const FVector Normal = Kit->GetCoverNormal();
+	CoverView = FMath::FInterpTo(CoverView, bCovered && !bOut ? 1.f : 0.f, DeltaSeconds, bOut ? 15.f : 8.f);
+	if (CoverView < 0.004f) { CoverView = 0.f; }
+
+	FVector Want = FVector::ZeroVector;
+	if (bOut && FVector::DotProduct(Way, Normal) < 0.35) // away from the wall there is nothing to look around
+	{
+		if (const int32 End = Kit->GetCoverEnd(Way)) { Want = Kit->GetCoverRight() * (End * Kit->CoverOut) + Normal * 8.0; }
+		else if (Kit->IsCoverLow()) { Want = Up * FMath::Clamp(Kit->GetCoverTop() + 22.0 - Head.Z, 0.0, 100.0); }
+	}
+	PeekShown = FMath::VInterpTo(PeekShown, Want, DeltaSeconds, bCovered ? 13.f : 18.f);
+	bCoverClear = !bCovered || (CoverView < 0.15f && FVector::Dist(PeekShown, Want) < 12.0);
+
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BLCoverView), false, this);
+	const FCollisionObjectQueryParams Solid(ECC_WorldStatic);
+	const auto Free = [&](const FVector& From, const FVector& To, double Round) // as far as the walls let him
+	{
+		FHitResult Wall;
+		return GetWorld()->SweepSingleByObjectType(Wall, From, To, FQuat::Identity, Solid, FCollisionShape::MakeSphere(static_cast<float>(Round)), Params) ? (Wall.bStartPenetrating ? From : Wall.Location) : To;
+	};
+	const FVector EyePlace = PeekShown.IsNearlyZero(0.1) ? Head : Free(Head, Head + PeekShown, 9.0);
+	EyeOff = EyePlace - GetActorLocation();
+	FVector Place = EyePlace;
+	if (CoverView > 0.f)
+	{
+		const FVector Right = FRotationMatrix(Turn).GetUnitAxis(EAxis::Y);
+		const double Side = FVector::DotProduct(Right, Normal); // the shoulder that is away from the wall
+		CoverShoulder = FMath::FInterpTo(CoverShoulder, FMath::Abs(Side) > 0.25 ? (Side > 0.0 ? 1.f : -1.f) : CoverShoulder > 0.f ? 1.f : -1.f, DeltaSeconds, 5.f);
+		const FVector Neck = Head + Up * 10.0 + Normal * 10.0;
+		const FVector Behind = Free(Neck, Neck - Way * 205.0 + Right * (42.0 * CoverShoulder) + Normal * 26.0 + Up * 6.0, 11.0);
+		Place = FMath::Lerp(EyePlace, Behind, static_cast<double>(FMath::SmoothStep(0.f, 1.f, CoverView)));
+	}
+	Camera->SetWorldLocation(Place);
+}
+
+void ABLCharacter::ShowSelf(float DeltaSeconds)
+{
+	NoticeLeft -= DeltaSeconds;
+	if (NoticeLeft <= 0.f)
+	{
+		NoticeLeft = 0.1f;
+		Noticed = 0.f;
+		for (TActorIterator<ABLBot> It(GetWorld()); It; ++It) { if (!It->bAlly && It->IsAlive()) { Noticed = FMath::Max(Noticed, It->SureOf(this)); } }
+	}
+	const bool bShow = CoverView > 0.35f && !IsHidden() && FVector::Dist(Camera->GetComponentLocation(), GetActorLocation() + FVector(0, 0, CameraZ)) > 62.0;
+	if (Self->IsVisible() != bShow) { Self->SetVisibility(bShow, true); }
+	if (!Kit->IsInCover() && CoverView <= 0.f) { return; }
+
+	const FVector Normal = Kit->GetCoverNormal(), Right = Kit->GetCoverRight(), Going = GetVelocity();
+	const double Along = FVector::DotProduct(Going, Right);
+	if (FMath::Abs(Along) > 30.0) { SelfSide = Along > 0.0 ? 1.f : -1.f; }
+	else if (const int32 End = Kit->GetCoverEnd(Right * SelfSide)) { SelfSide = static_cast<float>(End); }
+	const float Wish = static_cast<float>((Normal + Right * (SelfSide * 0.55)).Rotation().Yaw); // his back to the wall, a shoulder towards where he goes
+	SelfYaw += FMath::FindDeltaAngleDegrees(SelfYaw, Wish) * (1.f - FMath::Exp(-DeltaSeconds * 9.f));
+	const FVector Low = Feet() - Normal * 15.0;
+	Self->SetWorldLocationAndRotation(Low, FRotator(0.0, SelfYaw, 0.0));
+
+	const float Speed = static_cast<float>(Going.Size2D()) / 100.f;
+	SelfStride += Speed * DeltaSeconds;
+	FBLStance Stance;
+	Stance.Speed = Speed;
+	Stance.Way = Speed > 0.3f ? FMath::DegreesToRadians(FMath::FindDeltaAngleDegrees(SelfYaw, static_cast<float>(Going.Rotation().Yaw))) : 0.f;
+	Stance.Stride = SelfStride;
+	Stance.Time = static_cast<float>(GetWorld()->GetTimeSeconds());
+	Stance.bGround = true;
+	Stance.Crouch = Kit->IsCrouching() ? 1.f : 0.f;
+	Stance.Ready = 1.f;
+	Stance.Reload = IsReloading() ? GetReloadFraction() : -1.f;
+	Stance.Look = FMath::DegreesToRadians(FMath::Clamp(FMath::FindDeltaAngleDegrees(SelfYaw, static_cast<float>((Right * SelfSide - Normal * 0.1).Rotation().Yaw)), -58.f, 58.f));
+	Self->Pose(Stance);
+}
+
 void ABLCharacter::UpdateView(float DeltaSeconds)
 {
 	const bool bLow = GetCharacterMovement()->IsCrouching();
 	CameraZ = FMath::FInterpTo(CameraZ, bLow ? CrouchEye : StandEye, DeltaSeconds, 12.f);
-	Camera->SetRelativeLocation(FVector(0.0, 0.0, CameraZ));
+	PlaceCamera(DeltaSeconds);
+	ShowSelf(DeltaSeconds);
 
 	// Lean away from the wall, and a little into a slide.
 	float WantRoll = 0.f;
@@ -990,7 +1096,7 @@ void ABLCharacter::UpdateView(float DeltaSeconds)
 	const float Speed = GetVelocity().Size();
 	const float Rush = FMath::Clamp((Speed - 600.f) / 1200.f, 0.f, 1.f);
 	const float Free = FMath::Min(150.f, BaseFov() + (FovAtTopSpeed - FovBase) * Rush);
-	RunFov = FMath::FInterpTo(RunFov, Free, DeltaSeconds, 8.f);
+	RunFov = FMath::FInterpTo(RunFov, FMath::Lerp(Free, FMath::Min(Free, 84.f), CoverView), DeltaSeconds, 8.f);
 	const float Aimed = AimAlpha * AimAlpha * (3.f - 2.f * AimAlpha);
 	Camera->SetFieldOfView(FMath::Lerp(RunFov, Weapon.AimFov, Aimed));
 
@@ -1028,7 +1134,7 @@ void ABLCharacter::UpdateView(float DeltaSeconds)
 	if (bHandsBusy) { Want.Z -= 11.0; }
 	Want.Y += FMath::Sin(BobPhase) * 1.5 * Bob - SwayYaw * 0.5 * Hip;
 	Want.Z += -FMath::Abs(FMath::Sin(BobPhase)) * 1.1 * Bob - Busy * 9.0 - Dip * 5.0 * Hip - SwayRise * 0.28 * Hip + FMath::Sin(Time * 1.6) * 0.25 * Hip - SwayPitch * 0.28 * Hip;
-	GunRoot->SetHiddenInGame(GetScopeView() > 0, true); // the HUD draws the scope
+	GunRoot->SetHiddenInGame(GetScopeView() > 0 || CoverView > 0.35f, true); // the HUD draws the scope, his body the gun
 	const FRotator WantRot(
 		Busy * 24.0 - (bHandsBusy ? 14.0 : 0.0) + (bRun ? -11.0 : 0.0) - SwayPitch * 0.7 * Hip,
 		(bRun ? -28.0 : 0.0) - Busy * 12.0 - SwayYaw * 0.9 * Hip,
@@ -1037,6 +1143,9 @@ void ABLCharacter::UpdateView(float DeltaSeconds)
 	GunTurn = FMath::RInterpTo(GunTurn, WantRot, DeltaSeconds, 14.f);
 	GunRoot->SetRelativeLocation(GunPlace - FVector(BackPlace, 0.0, 0.0));
 	GunRoot->SetRelativeRotation(GunTurn + FRotator(FMath::RadiansToDegrees(TiltPlace), SidePlace * 1.f, SidePlace * 2.9f));
+	const bool bHands = GetScopeView() == 0 && CoverView <= 0.35f;
+	if (Hands->IsBuilt() && Hands->IsVisible() != bHands) { Hands->SetVisibility(bHands, true); }
+	if (bHands) { Hands->Pose(GunRoot->GetRelativeTransform(), IsReloading() ? GetReloadFraction() : -1.f, DeltaSeconds); }
 }
 
 // ---------------------------------------------------------------- score
@@ -1170,6 +1279,9 @@ float ABLCharacter::TakeDamage(float Damage, const FDamageEvent& Event, AControl
 
 void ABLCharacter::Respawn()
 {
+	Kit->LeaveCover();
+	CoverView = Noticed = 0.f;
+	PeekShown = FVector::ZeroVector;
 	Kit->StopGrapple();
 	Kit->StopMovementImmediately();
 	Kit->SetMovementMode(MOVE_Falling); // also ends a wall run or a mantle

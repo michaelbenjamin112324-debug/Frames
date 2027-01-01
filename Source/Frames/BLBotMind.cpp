@@ -46,12 +46,25 @@ static bool Clear(const AActor* Eyes, const FVector& From, const FVector& To)
 bool ABLBot::HeadOnly(const AActor* Other)
 {
 	const ABLCharacter* Player = Cast<ABLCharacter>(Other);
-	return Player && Player->GetKit()->IsPeeking();
+	return Player && (Player->GetKit()->IsPeeking() || Player->IsLeaningOut());
+}
+
+FVector ABLBot::Shows(const AActor* Other, double Up)
+{
+	const ABLCharacter* Player = HeadOnly(Other) ? Cast<ABLCharacter>(Other) : nullptr;
+	return Player ? Player->EyeAt() - FVector(0, 0, 7) : Other->GetActorLocation() + FVector(0, 0, Up);
+}
+
+float ABLBot::SureOf(const AActor* Who) const
+{
+	if (bSeesTarget && Target.Get() == Who) { return 2.f; }
+	const FSuspect* Suspect = Suspects.FindByPredicate([Who](const FSuspect& One) { return One.Who.Get() == Who; });
+	return Suspect ? FMath::Min(1.f, Suspect->Sure) : 0.f;
 }
 
 bool ABLBot::CanSee(const AActor* Other) const
 {
-	return Clear(this, GetActorLocation() + FVector(0, 0, 55), Other->GetActorLocation() + FVector(0, 0, HeadOnly(Other) ? (Other->IsA<ABLBot>() ? 76 : 60) : 30));
+	return Clear(this, GetActorLocation() + FVector(0, 0, 55), Shows(Other, 30.0));
 }
 
 float ABLBot::Notice(const AActor* Other) const
@@ -62,7 +75,7 @@ float ABLBot::Notice(const AActor* Other) const
 	const double Front = FVector::DotProduct(To.GetSafeNormal2D(), GetActorForwardVector());
 	const float Zone = Front > SharpCos ? 1.f : Front > DullCos ? DullShare : Far < FeelRange ? 0.6f : 0.f;
 	if (Zone <= 0.f) { return 0.f; }
-	const bool bTop = Clear(this, Eye, Other->GetActorLocation() + FVector(0, 0, HeadOnly(Other) ? (Other->IsA<ABLBot>() ? 76 : 60) : 40)), bLow = Clear(this, Eye, Other->GetActorLocation() - FVector(0, 0, 45));
+	const bool bTop = Clear(this, Eye, Shows(Other, 40.0)), bLow = Clear(this, Eye, Other->GetActorLocation() - FVector(0, 0, 45));
 	if (!bTop && !bLow) { return 0.f; }
 
 	const float Speed = static_cast<float>(Other->GetVelocity().Size());
@@ -70,6 +83,7 @@ float ABLBot::Notice(const AActor* Other) const
 	float Rate = Zone * FMath::Lerp(NoticeNear, NoticeFar, static_cast<float>(Far / SightRange));
 	Rate *= (bTop && bLow ? 1.f : 0.6f) * FMath::GetMappedRangeValueClamped(FVector2f(0.f, 700.f), FVector2f(0.75f, 1.4f), Speed);
 	if (Walker && Walker->GetCharacterMovement()->IsCrouching()) { Rate *= 0.6f; }
+	if (const ABLCharacter* Hidden = Cast<ABLCharacter>(Other); Hidden && Hidden->GetKit()->IsInCover()) { Rate *= Hidden->IsLeaningOut() ? 0.7f : 0.35f; } // flat against the wall he is hard to make out
 	if (Far > 700.0) { Rate *= ABLHazard::LightAt(GetWorld(), Other->GetActorLocation()); }
 	static const float Sharper[] = { 0.7f, 1.f, 1.4f };
 	return Rate * (Other->IsA<ABLCharacter>() ? Sharper[Skill()] : 1.f);
