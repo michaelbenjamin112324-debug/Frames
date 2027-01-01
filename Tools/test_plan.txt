@@ -1,8 +1,11 @@
 # What TEST ON THIS PC.bat does, one step per line
 compile
 play LowTide
-play LowTide -Try r.AllowOcclusionQueries=0
-play LowTide -Try sg.ShadowQuality=0
-play LowTide -Try r.Lumen.Reflections.Allow=0
+play DryDock
+play LastTrain
+play DeadAir
+play HighRent
+play LastRites
 package
 play LowTide -Packaged
+play LastTrain -Packaged

@@ -62,7 +62,7 @@ function Start-Match([string]$Level, [string]$Vars, [string]$Until, [int]$Limit)
     Select-String $log -Pattern 'BOTLOG map test|Fatal error|Ensure condition' | ForEach-Object { $_.Line -replace '^(\[.*?\])+', '' } | ForEach-Object { $_.Substring(0, [Math]::Min(150, $_.Length)) }
     "crashed: $crashed   finished: $done   frames per second: $($fps -join ' ')"
     Select-String $log -Pattern 'BOTLOG (fps|me)' | Select-Object -Last 6 | ForEach-Object { $_.Line -replace '^(\[.*?\])+', '' }
-    if ($Stats) { Select-String $log -Pattern 'LogStats' | ForEach-Object { $_.Line -replace '^(\[.*?\])+', '' } | Set-Content "$Logs\stats-$name.txt" -Encoding UTF8 }
+    if ($Stats) { Select-String $log -Pattern 'LogStats|LogRHI' | ForEach-Object { $_.Line -replace '^(\[.*?\])+', '' } | Set-Content "$Logs\stats-$name.txt" -Encoding UTF8 }
     if ($crashed -or -not $done) { Stop-Here "Something went wrong. See $log" }
 }
 

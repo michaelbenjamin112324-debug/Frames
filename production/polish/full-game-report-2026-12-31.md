@@ -21,11 +21,25 @@ in the editor's game mode with `Tools\frames play`. The player stands still in t
 | 4 | Particles and traffic | whole mesh set up again when one copy moved | about 0.15 ms | only changed places are sent |
 | 5 | Nanite | costs the processor time, the walls are simple | about 0.4 ms | off, except on "Best" |
 
-## Tried, and what it gave
-- Volumetric fog, film grain and bloom off: no change. They stay on.
-- Half the picture size: no change at 1080p. The processor sets the pace, so the picture is now drawn finer instead (80 % instead of 60 %).
-- Walls and floors in batches, 395 actors down to about 90: no change in frame rate, but smaller maps. They stay in batches.
+| 6 | TSR smoothing | kept its memory at 3840 x 2160 for a 1920 x 1080 picture | 1.15 of 6.3 ms on the card | `sg.AntiAliasingQuality 2` on "120 fps" |
+| 7 | HUD | 37 drawing passes, one for every change from box to line to word | measured 0.97 ms before; not measured after | shelves in `BLHUD.cpp` |
+| 8 | Import leftovers | 331 materials nobody saw, which also stopped the finished game from packing | not frame time | removed by `frames_look.py` |
+| 9 | Engine add-ons | 247 came along into the finished game | Frames.exe 368 to 222 MB | `TargetDenyList` in `Frames.uproject` |
 
-## Next
-1. Measure the finished build (`Tools\frames package`, then `play -Packaged`).
-2. Moving soldiers cost about 1 ms of rendering and 1.7 ms of game time: fewer parts, then parts moved in one go.
+## How to read the numbers
+The picture shrinks and grows by itself until a frame takes 8 ms. That is why every test landed near 128 fps, and why earlier tries
+("fog off: no change", "half the size: no change") said less than we thought. Since build 16 the log shows the size of the picture and the slowest
+frame. A saving shows up there first.
+
+## Tried on Low Tide, 1080p
+| Change | fps | Picture | Kept |
+|---|---|---|---|
+| as it was | 127 to 130 | 59 to 69 % | |
+| TSR memory at screen size | 129 to 136 | 75 %, the limit then | yes, limit now 100 % |
+| one step lower still | 135 to 141 | 75 % | no: expected to flicker more on thin lines, not compared by eye |
+| volumetric fog off | 127 to 128 | 65 to 69 % | no |
+| shadows one step lower | 126 to 127 | 68 to 69 % | no |
+| Lumen light one step lower | 128 to 131 | 67 to 75 % | no |
+| Lumen reflections off | 128 to 130 | 59 to 63 % | no |
+| no occlusion queries | 126 to 129, but stops of 100 ms | 57 to 60 % | no |
+| finished build at 960 x 540 | 154 to 167 | not logged | shows the card sets the pace at 1080p |

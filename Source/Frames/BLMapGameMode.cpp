@@ -265,6 +265,8 @@ void ABLMapGameMode::Prepare()
 		{
 			FTimerHandle Stats;
 			World->GetTimerManager().SetTimer(Stats, FTimerDelegate::CreateWeakLambda(this, [World] { GEngine->Exec(World, TEXT("stat dumpave -num=200 -ms=0.08 -depth=12")); }), 22.f, false);
+			FTimerHandle Card;
+			World->GetTimerManager().SetTimer(Card, FTimerDelegate::CreateWeakLambda(this, [World] { GEngine->Exec(World, TEXT("r.ProfileGPU.ShowUI 0")); GEngine->Exec(World, TEXT("ProfileGPU")); }), 18.f, false);
 		}
 		World->GetTimerManager().SetTimer(Once, FTimerDelegate::CreateWeakLambda(this, [World]
 		{
