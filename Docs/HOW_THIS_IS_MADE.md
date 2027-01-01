@@ -12,6 +12,20 @@ runs them on Mike's PC and reads the results. This page lists the prompts, the t
 
 The target: 120 frames per second at 1920 x 1080 on an RTX 3060 and a Ryzen 5 5600X.
 
+Measured on that PC on 2027-01-01 (build 19, bots and player playing by themselves for a minute):
+
+| Map | Frames per second | Size of the picture before it is scaled up |
+|---|---|---|
+| High Wire | 126 to 127 (finished game: 127) | 69 to 74 % |
+| Last Train | 127 to 128 | 68 to 75 % |
+| Dry Dock | 126 to 127 | 68 to 73 % |
+| Low Tide | 126 to 127 | 69 to 76 % |
+| Last Rites | 126 to 128 | 67 to 73 % |
+| High Rent | 125 to 127 | 61 to 72 % |
+| Dead Air | 127 to 128 | 72 to 73 % |
+
+Warmest graphics card 81 degrees, and back at 45 before the next match.
+
 ## The prompts
 Mike's own words where they are in quotation marks, spelling included. The older ones are shortened to what they asked for.
 
