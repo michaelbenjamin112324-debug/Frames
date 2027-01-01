@@ -139,7 +139,6 @@ UMaterialInstanceDynamic* BLLook::PaintMan(UMeshComponent* Man, const TCHAR* Nam
 	return Mat;
 }
 
-const FVector& BLLook::BoneRest(int32 Bone) { return GBoneRest[Bone]; }
 
 const FBLModelFit* BLLook::FindFit(const TCHAR* Name)
 {

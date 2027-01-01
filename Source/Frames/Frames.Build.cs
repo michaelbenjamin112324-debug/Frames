@@ -6,6 +6,6 @@ public class Frames : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		bUseUnity = false; // every file on its own: errors point at the right place
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "RenderCore", "RHI", "Slate", "SlateCore", "AudioMixer", "CrystalRecoil", "FramesPhysics" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "RenderCore", "RHI", "Slate", "SlateCore", "AudioMixer", "CrystalRecoil", "FramesPhysics", "ChaosClothAssetEngine" });
 	}
 }

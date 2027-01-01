@@ -10,7 +10,7 @@ that takes any trait, gun and look, bots. Bodies and loose things move in Jolt (
 - One step: `Tools\frames compile | look | kit | build <Map> | check <Map> | play <Map> [-Graphics 0..2] [-Width 2560] [-Try "r.X=1"] [-Packaged] [-Stats] | film <Map> [-Eyes] | package | tour`.
 - `PLAY THE GAME.bat` starts the finished game, and packs it first when it is not there. In tests the player plays by himself (`BLAutoPlay.cpp`).
 - Gun numbers: `Source/Frames/BLWeaponData.h`, then `g++ -std=c++20 Tests/balance_test.cpp -o balance && ./balance`.
-- Movement numbers: `Source/Frames/BLMovementComponent.h`. Hands, soldiers and guns: `ArtSource/Blender/make_humans.py` and
+- Movement numbers: `Source/Frames/BLMovementComponent.h`. Hands, soldiers and guns: `ArtSource/Blender/make_people.py` (on Manny and Quinn, `Tools\frames people` first; `make_humans.py` has the heads) and
   `make_guns.py` (need `pip install bpy` and MakeHuman's data, CC0). Murals: `ArtSource/ArenaKit/make_graffiti.py`.
 - The colour of the picture: `BLLook::Grade`, once for all maps. City, garrison and night: `ArtSource/ArenaKit/street.py`.
 - Maps are scripts in `ArtSource/ArenaKit`. Building one wipes changes made by hand in the editor.

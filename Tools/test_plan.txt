@@ -1,5 +1,6 @@
 # What TEST ON THIS PC.bat does, one step per line
 compile
-kit
-build HighWire
+look
+cloth
+play HighWire
 film HighWire -Falls

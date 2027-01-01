@@ -121,8 +121,8 @@ def _import_all(force):
 
 
 # What changed since an older build, so it is made again once. The number is kept in Saved/frames_look.txt.
-STAMP = 23
-CHANGED = tuple("SM_" + name for name in ("AR", "Shotgun", "SMG", "Sniper", "DMR", "Compact", "Pistol", "Scope2x", "Scope4x", "Hand"))  # every name that begins like this
+STAMP = 25
+CHANGED = ("M_Man", "SK_", "T_Plated", "T_Runner", "T_Coat")  # every name that begins like this
 GONE = ("S_Music_Pads", "S_Music_Pulse", "S_Music_Arp", "S_Music_Drums", "S_Music_Horn")  # the game has no music any more
 
 
@@ -142,7 +142,7 @@ def _drop_outdated():
         source = _source("Sound/" + name[2:] + ".wav")
         if os.path.exists(source):
             os.remove(source)
-    made = [name for name, _maker in MATERIALS + PAINT] + [item[0] for item in _wanted()]
+    made = [name for name, _maker in MATERIALS + PAINT] + [item[0] for item in _wanted()] + [name + end for name in ("SK_Plated", "SK_Runner", "SK_Coat", "SK_CoatSkirt") for end in ("", "_Skeleton")] + ["T_{}_{}".format(name, channel) for name in MEN + GUNS for channel in "CMN"]
     for name in [name for name in made if name.startswith(CHANGED)] + list(GONE):
         path = "{}/{}".format(LOOK, name)
         if EAL.does_asset_exist(path):
@@ -368,7 +368,7 @@ def _build_armor():
     _finish(material, "M_Armor")
 
 
-MEN = ("Plated", "Runner", "Coat")  # made by ArtSource/Blender/make_humans.py
+MEN = ("Plated", "Runner", "Coat")  # made by ArtSource/Blender/make_people.py
 GUNS = ("AR", "Shotgun", "SMG", "Sniper", "DMR", "Compact", "Pistol", "Scope2x", "Scope4x", "HandR", "HandL",
         "Suppressor", "Compensator", "Brake", "LongBarrel", "ForeGripV", "ForeGripA", "Laser")  # and by make_guns.py
 
@@ -396,14 +396,14 @@ def _import_men_pictures(force):
 
 
 def _import_men(force):
-    """The soldiers: one mesh on fourteen bones with three pictures each. The game moves the bones (BLBody.cpp)."""
+    """The soldiers on the bones of Manny and Quinn, and the lower half of the long coat. The game moves the bones (BLBody.cpp)."""
     tools = unreal.AssetToolsHelpers.get_asset_tools()
-    for name in MEN:
+    for name in MEN + ("CoatSkirt",):
         path = "{}/SK_{}".format(LOOK, name)
-        if EAL.does_asset_exist(path) and not force:
+        if (EAL.does_asset_exist(path) and not force) or not os.path.exists(_source("Humans/SK_{}.fbx".format(name))):
             continue
         options = unreal.FbxImportUI()
-        for key, value in (("import_mesh", True), ("import_as_skeletal", True), ("import_materials", False), ("import_textures", False), ("import_animations", False), ("create_physics_asset", False), ("automated_import_should_detect_type", False), ("mesh_type_to_import", unreal.FBXImportType.FBXIT_SKELETAL_MESH)):
+        for key, value in (("import_mesh", True), ("import_as_skeletal", True), ("import_materials", False), ("import_textures", False), ("import_animations", False), ("create_physics_asset", name == "Coat"), ("automated_import_should_detect_type", False), ("mesh_type_to_import", unreal.FBXImportType.FBXIT_SKELETAL_MESH)):
             options.set_editor_property(key, value)
         options.skeletal_mesh_import_data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
         task = unreal.AssetImportTask()
@@ -414,7 +414,8 @@ def _import_men(force):
         if not isinstance(mesh, unreal.SkeletalMesh):
             raise RuntimeError("no soldier in " + path)
         try:
-            unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem).regenerate_lod(mesh, 4, False, False)
+            if name in MEN:
+                unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem).regenerate_lod(mesh, 4, False, False)
         except Exception as error:
             unreal.log_warning("Frames look: no simpler copies of {}: {}".format(name, error))
         slots = mesh.get_editor_property("materials")
@@ -430,6 +431,7 @@ def _build_man():
     material = _new_material("M_Man")
     material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
     material.set_editor_property("used_with_skeletal_mesh", True)
+    material.set_editor_property("used_with_clothing", True)
     kind = unreal.MaterialSamplerType
     def picture(name, y, sampler):
         node = _picture(material, name, "T_Plated_" + name, y)

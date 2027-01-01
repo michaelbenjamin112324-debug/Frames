@@ -48,6 +48,34 @@ static FFall Fall(float PushX, float PushZ, float Grip, double Up = 0)
 	return Out;
 }
 
+/** Hips one way, chest the other, as a man does who runs sideways. How far does a joint open in the first half second? */
+static double Twisted(float Yaw)
+{
+	FBLPhysics World; Floor(World);
+	std::vector<FBLLimb> Man = Standing(1);
+	const float Turn[4] = { 0, 0, std::sin(Yaw / 2), std::cos(Yaw / 2) };
+	for (int I = 0; I < BLMan::NumLimbs; ++I) // the hips and legs turn, the rest stays
+	{
+		const bool bLow = I == 0 || (I >= BLMan::LegR && I <= BLMan::FootL);
+		if (!bLow) { if (Man[I].Parent == 0) { for (int K = 0; K < 4; ++K) { Man[I].Parents[K] = Turn[K]; } } continue; }
+		double At[3], Joint[3]; BLMan::Turned(Turn, Man[I].Place.At, At); BLMan::Turned(Turn, Man[I].Joint, Joint); float Q[4]; BLMan::Times(Turn, Man[I].Place.Turn, Q);
+		for (int K = 0; K < 3; ++K) { Man[I].Place.At[K] = At[K]; Man[I].Joint[K] = Joint[K]; }
+		for (int K = 0; K < 4; ++K) { Man[I].Place.Turn[K] = Q[K]; Man[I].Own[K] = Turn[K]; if (I) { Man[I].Parents[K] = Turn[K]; } }
+	}
+	const int First = World.AddMan(Man.data(), BLMan::NumLimbs); World.Hold(First, 1.f);
+	double Loosest = 0;
+	for (int Frame = 0; Frame < 100; ++Frame)
+	{
+		World.Step(0.005f);
+		for (int I = 1; I < BLMan::NumLimbs; ++I)
+		{
+			const int P = Man[I].Parent; if (Man[I].Mass <= 0 || P < 0) { continue; }
+			double A[3], B[3]; BLMan::Seen(Man[I].Place, Man[I].Joint, World.Where(First + I), A); BLMan::Seen(Man[P].Place, Man[I].Joint, World.Where(First + P), B); Loosest = std::fmax(Loosest, Dist(A, B));
+		}
+	}
+	return Loosest;
+}
+
 /** Somebody walks right through him as he falls. How far does a joint open? */
 static double Trampled(bool bKicked)
 {
@@ -76,6 +104,7 @@ int main()
 		std::printf("       push %.0f: lies still after %.1f s, %.1f m away, head at %.0f cm, joints open %.1f cm at most, lowest %.1f cm\n", Push, F.Settled, F.Far / 100, F.Head, F.Loosest, F.Lowest);
 		Check(F.bSound && F.Settled > 0 && F.Settled < 4.5, "falls and comes to rest"); Check(F.Lowest > 1, "never sinks into the floor"); Check(F.Loosest < 6, "his joints hold"); Check(F.Head < 60, "ends up lying down");
 	}
+	const double Strafing = Twisted(0.95f); std::printf("       hips turned by 54 degrees: joints open %.1f cm\n", Strafing); Check(Strafing < 3, "a man who runs sideways does not burst when he falls");
 	const double Friend = Trampled(false), Foe = Trampled(true); std::printf("       walked through: joints open %.1f cm, %.1f when he can be kicked\n", Friend, Foe); Check(Friend < 3 && Foe < 12, "a friend walking through him does not pull him apart");
 	const FFall High = Fall(1400, 200, 0.2f, 900); Check(High.bSound && High.Lowest > 0 && High.Loosest < 12, "survives a fall of nine metres at 50 km/h in one piece");
 

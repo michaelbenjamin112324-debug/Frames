@@ -160,7 +160,7 @@ void ABLStage::Tick(float DeltaSeconds)
 		const bool bShow = !bClass || Index == Chosen;
 		if (Body->IsVisible() != bShow) { Body->SetVisibility(bShow, true); }
 		const double Off = bClass ? 0.0 : Index - 1.0;
-		Body->SetRelativeLocationAndRotation(bClass ? FVector(235, 62, -122) : FVector(375 + FMath::Abs(Off) * 70, 62 + Off * 86, -102), FRotator(0.0, 180.0 + (bClass ? -24.0 : 16.0 - Off * 9.0), 0.0));
+		Body->SetRelativeLocationAndRotation(bClass ? FVector(262, 66, -134) : FVector(405 + FMath::Abs(Off) * 74, 64 + Off * 92, -112), FRotator(0.0, 180.0 + (bClass ? -24.0 : 16.0 - Off * 9.0), 0.0));
 		FBLStance Stance;
 		Stance.Time = Age + Index * 2.3f;
 		Stance.Aim = -0.42f; // gun lowered

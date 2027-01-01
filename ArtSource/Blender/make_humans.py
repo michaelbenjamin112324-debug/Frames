@@ -127,6 +127,7 @@ def loft(bone, m, rings, closed=True, bevel=0, uv=None, solid=0, caps=True):
 
 class Man:
     """The body, and ways to lay things on it."""
+    skin = None  # weights for more bones than our fourteen, see make_people.py
     def __init__(self, **k):
         v, faces, groups, w, raw = man(**k); self.v, self.faces, self.groups, self.w, self.raw = v, faces, groups, w, raw; self.n = len(v)
         self.body = [f for f, g in zip(faces, groups) if g == 'body']; self.trees = {}
@@ -176,6 +177,8 @@ class Man:
                     q = vs[i] = bm.verts.new(self.v[i]); q[fl] = self.finger[i]
                     for b in range(14):
                         if self.w[i, b] > .004: q[dl][b] = self.w[i, b]
+                    if self.skin is not None:
+                        for b in self.near[i]: q[dl][14 + b] = self.skin[i, b]
             try: bm.faces.new([vs[i] for i in f])
             except ValueError: pass
         for p, n, zone in cuts:                                # the side that n points to goes, where zone(weights) holds
@@ -192,6 +195,9 @@ class Man:
         if shrink: [setattr(v, 'co', shrink(v.co)) for v in bm.verts]
         bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4]); me = bpy.data.meshes.new('c'); bm.to_mesh(me); bm.free(); o = made(me, m, uv=uv)
         for b in BONES: o.vertex_groups.new(name=b)
+        if self.skin is not None:
+            for b in self.names: o.vertex_groups.new(name=b)
+            for b in BONES: o.vertex_groups.remove(o.vertex_groups[b])
         if decimate < 1: k = o.modifiers.new('d', 'DECIMATE'); k.ratio = decimate; bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='d')
         return o
 
@@ -276,6 +282,37 @@ def landmarks(k):
     m = dict(eye_u=U(eye), eye_v=Vv(eye), brow_v=Vv(brow.mean(0)) - .012, mouth_v=(Vv(lip.mean(0)) + Vv(up.mean(0))) / 2, mouth_u=max(U(p) for p in lip[lip[:, 1] > 0]) * .9, ear_u=U(ear)); m['hair_v'] = m['eye_v'] - (m['mouth_v'] - m['eye_v']) * .88; print('face', {a: round(float(b), 3) for a, b in m.items()}); return m
 def neck_cover(k, m, z0=1.235, z1=1.298, off=.006): k.wrap('torso', 'chest', m, (-.012, 0, z0), (.0, 0, z1), 0, 1, (1, 0, 0), 0, 360, off=off, thick=.008, n=20, rows=3)
 
+def helmet(k):
+    # helmet: open at the face, with ear cups and one glowing glass
+    c = V((-.008, 0, 1.455)); rows = []
+    for i in range(9):
+        q = i / 8 * 1.52; row = []
+        for j in range(25): a = math.radians(-180 + 360 * j / 24); f = max(0, math.cos(a)); low = -.030 * (1 - f ** .6) + .018 * f - .0; z0 = low - .012; rr = math.cos(q * .985) ** .5; row.append(c + V((math.cos(a) * .112 * rr - .004, math.sin(a) * .094 * rr, z0 + (.112 - z0) * math.sin(q))))
+        rows.append(row)
+    loft('head', 'Shell', rows, closed=False, solid=.008, bevel=.0); box('head', 'Plate', (.0, 0, 1.5685), (.10, .016, .012), bevel=.003); box('head', 'Gunmetal', (.103, 0, 1.512), (.022, .05, .034), (0, -14, 0), bevel=.004); box('head', 'Shell', (-.01, 0, 1.566), (.12, .03, .012), bevel=.004)
+    for y in (-1, 1): tube('head', 'Shell', (-.004, y * .078, 1.425), (-.004, y * .106, 1.425), .038, .032, n=18, bevel=.005); tube('head', 'Gunmetal', (-.004, y * .104, 1.425), (-.004, y * .110, 1.425), .018, n=14); hose('head', 'Webbing', [(.0, y * .083, 1.40), (.035, y * .068, 1.36), (.055, y * .03, 1.327), (.06, 0, 1.322)], .0045)
+    hose('head', 'Gunmetal', [(.01, -.1, 1.41), (.06, -.085, 1.378), (.096, -.045, 1.366)], .004); box('head', 'Rubber', (.1, -.036, 1.365), (.014, .022, .014), bevel=.004); hose('head', 'Gunmetal', [(.10, .03, 1.505), (.118, .036, 1.48), (.116, .036, 1.455)], .005); tube('head', 'Gunmetal', (.098, .034, 1.432), (.122, .034, 1.432), .021, n=18, bevel=.003); tube('head', 'Glow', (.1215, .034, 1.432), (.1235, .034, 1.432), .0135, n=16)
+def crest(k):
+    # hair: a crest, and a band of glass over the eyes pushed up on the brow
+    r = random.Random(5)
+    for i in range(170):
+        q = r.uniform(-.15, 1.0); a = q * 2.35 + .25; y = r.gauss(0, .010); p = k.cast('head', [[(V((-.005, y, 1.455)) + V((math.cos(a), 0, math.sin(a))) * .4, -V((math.cos(a), 0, math.sin(a))))]], 0)[0][0]; d = V((math.cos(a) - .55, y * 9 + r.uniform(-.15, .15), math.sin(a) + .25)).normalized(); L = r.uniform(.04, .075) * (1.0 - .35 * abs(q - .45)); w = r.uniform(.0035, .0075); s_ = d.cross(V((0, 1, 0))).normalized(); t_ = d.cross(s_); b = d.lerp(V((-.8, 0, -.25)), .38).normalized()
+        R = [[p - d * .006 + (s_ * math.cos(j * math.tau / 5) * 1.7 + t_ * math.sin(j * math.tau / 5)) * w for j in range(5)], [p + d * L * .55 + (s_ * math.cos(j * math.tau / 5) * 1.3 + t_ * math.sin(j * math.tau / 5) * .7) * w * .8 for j in range(5)], [p + d * L * .55 + b * L * .5 + (s_ * math.cos(j * math.tau / 5) + t_ * math.sin(j * math.tau / 5)) * w * .12 for j in range(5)]]; loft('head', 'Hair', R)
+    k.wrap('head', 'head', 'Glass', (-.005, 0, 1.418), (-.005, 0, 1.452), 0, 1, (1, 0, 0), -72, 72, off=.010, thick=.006, n=18, rows=3, smooth=8, bevel=.002); k.wrap('head', 'head', 'Glow', (-.005, 0, 1.4525), (-.005, 0, 1.4555), 0, 1, (1, 0, 0), -66, 66, off=.012, thick=.004, n=18, rows=1, smooth=8, bevel=0); k.wrap('head', 'head', 'Webbing', (-.005, 0, 1.422), (-.005, 0, 1.446), 0, 1, (-1, 0, 0), -112, 112, off=.004, thick=.004, n=24, rows=1, smooth=5)
+    for y in (-1, 1): tube('head', 'Gunmetal', (.005, y * .074, 1.434), (.005, y * .09, 1.434), .017, n=14, bevel=.003)
+def hood(k):
+    rows = []
+    for i in range(10):
+        q = i / 9; row = []
+        for j in range(17):                                     # an arch over the head, from the brow to the nape
+            b = math.radians(-146 + 292 * j / 16); x = .088 - .205 * q; r = (.108 - .030 * max(0, q - .55) / .45 * 1.6) * (1 - .55 * max(0, q - .8) / .2); drop = .012 * math.sin(j * 1.9 + i); row.append(V((x - .012 * math.cos(b) * (q < .3) * 0 + .022 * max(0, math.cos(b)) * (1 - q), math.sin(b) * r * (1.0 + .0), 1.452 + math.cos(b) * (r + .022) * (1 if math.cos(b) > 0 else .95) - .02 * q + drop * .25)))
+        rows.append(row)
+    loft('head', 'Coat', rows, closed=False, solid=.006, bevel=0)
+    # the mask
+    k.panel('head', 'head', 'Shell', (0, 0, 1.358), (1, 0, 0), (0, 0, 1), .098, .066, off=.006, thick=.014, shape=lambda t: .62 + .38 * t, nx=8, ny=6, smooth=6, arc=.0)
+    for y in (-1, 1): tube('head', 'Gunmetal', (.066, y * .034, 1.342), (.098, y * .046, 1.334), .020, .018, n=16, bevel=.004); tube('head', 'Plate', (.097, y * .0457, 1.3342), (.101, y * .047, 1.3334), .014, n=14); hose('head', 'Webbing', [(.07, y * .05, 1.366), (.02, y * .08, 1.376), (-.05, y * .075, 1.39)], .005)
+    box('head', 'Glow', (.1185, 0, 1.352), (.006, .018, .004), bevel=.001)
+
 def materials(look):
     skin = [(.50, .30, .21), (.30, .165, .105), (.145, .078, .05)][look]
     mat('Skin', skin, .46, grain=('skin', 620, .0012), tint=tuple(c * f for c, f in zip(skin, (1.05, .74, .68))), dirt=.35); mat('Face', skin, .44, sheet='face', grain=('skin', 620, .0010), tint=tuple(c * f for c, f in zip(skin, (1.05, .74, .68))), dirt=.25)
@@ -302,17 +339,8 @@ def plated():
     k.panel('torso', 'chest', 'Vest', (0, 0, 1.115), (-1, 0, 0), (0, 0, 1), .28, .27, off=.018, thick=.02, shape=lambda t: 1 - .30 * max(0, t - .62) / .38, nx=10, ny=10, smooth=8); pack(1.13)
     for y in (-.088, .088): hose('chest', 'Webbing', [(.135, y * .9, 1.20), (.085, y, 1.262), (.01, y * 1.03, 1.285), (-.07, y, 1.265), (-.125, y * .95, 1.19)], .015, n=8)
     for i, y in enumerate((-.082, -.027, .028, .083)): x = .175 - abs(y) * .25; box('chest', 'Pouch', (x, y, 1.03), (.034, .048, .085), (0, 0, y * 130), bevel=.006); box('chest', 'Gunmetal', (x, y, 1.082), (.02, .036, .035), (0, 0, y * 130), bevel=.003)
-    belt(k, pouches=((62, .07, .10, .04, 'Pouch'), (100, .08, .11, .045, 'Pouch'), (-70, .06, .12, .04, 'Pouch'), (-115, .09, .10, .05, 'Pouch'), (180, .14, .09, .05, 'Pouch'))); neck_cover(k, 'Shirt')
+    belt(k, pouches=((62, .07, .10, .04, 'Pouch'), (100, .08, .11, .045, 'Pouch'), (-70, .06, .12, .04, 'Pouch'), (-115, .09, .10, .05, 'Pouch'), (180, .14, .09, .05, 'Pouch'))); neck_cover(k, 'Shirt'); helmet(k)
     for s in 'RL': k.panel('leg' + s, 'leg' + s, 'Shell', Jv['leg' + s] + V((.0, 0, -.13)), (.55, side(s), 0), (0, 0, 1), .12, .17, off=.020, thick=.011, shape=lambda t: .72 + .28 * t, nx=6, ny=7); k.wrap('leg' + s, 'leg' + s, 'Webbing', Jv['leg' + s], Jv['shin' + s], .42, .5, (1, 0, 0), 0, 360, off=.016, thick=.004, n=18, rows=1)
-    # helmet: open at the face, with ear cups and one glowing glass
-    c = V((-.008, 0, 1.455)); rows = []
-    for i in range(9):
-        q = i / 8 * 1.52; row = []
-        for j in range(25): a = math.radians(-180 + 360 * j / 24); f = max(0, math.cos(a)); low = -.030 * (1 - f ** .6) + .018 * f - .0; z0 = low - .012; rr = math.cos(q * .985) ** .5; row.append(c + V((math.cos(a) * .112 * rr - .004, math.sin(a) * .094 * rr, z0 + (.112 - z0) * math.sin(q))))
-        rows.append(row)
-    loft('head', 'Shell', rows, closed=False, solid=.008, bevel=.0); box('head', 'Plate', (.0, 0, 1.5685), (.10, .016, .012), bevel=.003); box('head', 'Gunmetal', (.103, 0, 1.512), (.022, .05, .034), (0, -14, 0), bevel=.004); box('head', 'Shell', (-.01, 0, 1.566), (.12, .03, .012), bevel=.004)
-    for y in (-1, 1): tube('head', 'Shell', (-.004, y * .078, 1.425), (-.004, y * .106, 1.425), .038, .032, n=18, bevel=.005); tube('head', 'Gunmetal', (-.004, y * .104, 1.425), (-.004, y * .110, 1.425), .018, n=14); hose('head', 'Webbing', [(.0, y * .083, 1.40), (.035, y * .068, 1.36), (.055, y * .03, 1.327), (.06, 0, 1.322)], .0045)
-    hose('head', 'Gunmetal', [(.01, -.1, 1.41), (.06, -.085, 1.378), (.096, -.045, 1.366)], .004); box('head', 'Rubber', (.1, -.036, 1.365), (.014, .022, .014), bevel=.004); hose('head', 'Gunmetal', [(.10, .03, 1.505), (.118, .036, 1.48), (.116, .036, 1.455)], .005); tube('head', 'Gunmetal', (.098, .034, 1.432), (.122, .034, 1.432), .021, n=18, bevel=.003); tube('head', 'Glow', (.1215, .034, 1.432), (.1235, .034, 1.432), .0135, n=16)
 
 def runner():
     k = Man(gender='female', race='african', muscle=.9, face=[('head/head-oval', .5), ('cheek/l-cheek-bones-incr', .6), ('cheek/r-cheek-bones-incr', .6), ('chin/chin-prominent-incr', .2)])
@@ -339,13 +367,7 @@ def runner():
     for i in range(7): z = .95 + i * .027; p = k.cast('torso', [[(V((-.4, 0, z)), V((1, 0, 0)))]], 0)[0][0]; box('chest' if z > .99 else 'hips', 'Steel' if i % 2 else 'Gunmetal', p + V((-.004, 0, 0)), (.018, .034, .019), bevel=.004)     # the spine shows
     belt(k, pouches=((75, .06, .08, .03, 'Pouch'), (-80, .07, .09, .035, 'Pouch'), (-130, .06, .07, .03, 'Pouch')))
     for s in 'R': k.wrap('leg' + s, 'leg' + s, 'Webbing', Jv['leg' + s], Jv['shin' + s], .3, .36, (1, 0, 0), 0, 360, off=.010, thick=.004, n=18, rows=1); box('leg' + s, 'Shell', Jv['leg' + s] + V((.01, side(s) * .098, -.09)), (.07, .03, .13), bevel=.006); box('leg' + s, 'Gunmetal', Jv['leg' + s] + V((.0, side(s) * .1, -.015)), (.035, .024, .05), (0, 18, 0), bevel=.005)
-    # hair: a crest, and a band of glass over the eyes pushed up on the brow
-    r = random.Random(5)
-    for i in range(170):
-        q = r.uniform(-.15, 1.0); a = q * 2.35 + .25; y = r.gauss(0, .010); p = k.cast('head', [[(V((-.005, y, 1.455)) + V((math.cos(a), 0, math.sin(a))) * .4, -V((math.cos(a), 0, math.sin(a))))]], 0)[0][0]; d = V((math.cos(a) - .55, y * 9 + r.uniform(-.15, .15), math.sin(a) + .25)).normalized(); L = r.uniform(.04, .075) * (1.0 - .35 * abs(q - .45)); w = r.uniform(.0035, .0075); s_ = d.cross(V((0, 1, 0))).normalized(); t_ = d.cross(s_); b = d.lerp(V((-.8, 0, -.25)), .38).normalized()
-        R = [[p - d * .006 + (s_ * math.cos(j * math.tau / 5) * 1.7 + t_ * math.sin(j * math.tau / 5)) * w for j in range(5)], [p + d * L * .55 + (s_ * math.cos(j * math.tau / 5) * 1.3 + t_ * math.sin(j * math.tau / 5) * .7) * w * .8 for j in range(5)], [p + d * L * .55 + b * L * .5 + (s_ * math.cos(j * math.tau / 5) + t_ * math.sin(j * math.tau / 5)) * w * .12 for j in range(5)]]; loft('head', 'Hair', R)
-    k.wrap('head', 'head', 'Glass', (-.005, 0, 1.418), (-.005, 0, 1.452), 0, 1, (1, 0, 0), -72, 72, off=.010, thick=.006, n=18, rows=3, smooth=8, bevel=.002); k.wrap('head', 'head', 'Glow', (-.005, 0, 1.4525), (-.005, 0, 1.4555), 0, 1, (1, 0, 0), -66, 66, off=.012, thick=.004, n=18, rows=1, smooth=8, bevel=0); k.wrap('head', 'head', 'Webbing', (-.005, 0, 1.422), (-.005, 0, 1.446), 0, 1, (-1, 0, 0), -112, 112, off=.004, thick=.004, n=24, rows=1, smooth=5)
-    for y in (-1, 1): tube('head', 'Gunmetal', (.005, y * .074, 1.434), (.005, y * .09, 1.434), .017, n=14, bevel=.003)
+    crest(k)
 
 def coated():
     k = Man(race='asian', muscle=.7, face=[('head/head-diamond', .5), ('cheek/l-cheek-bones-incr', .7), ('cheek/r-cheek-bones-incr', .7), ('head/head-age-incr', .3)])
@@ -381,24 +403,14 @@ def coated():
         t = i / 5; z = 1.245 + .115 * t; row = []
         for j in range(21): a = math.radians(42 + 276 * j / 20); row.append(V((-.012 + math.cos(a) * (.082 + .024 * t), math.sin(a) * (.088 + .018 * t), z + .02 * max(0, -math.cos(a)) * t - .03 * max(0, math.cos(a)) * (1 - t))))
         rows.append(row)
-    loft('chest', 'Coat', rows, closed=False, solid=.007, bevel=0); rows = []
-    for i in range(10):
-        q = i / 9; row = []
-        for j in range(17):                                     # an arch over the head, from the brow to the nape
-            b = math.radians(-146 + 292 * j / 16); x = .088 - .205 * q; r = (.108 - .030 * max(0, q - .55) / .45 * 1.6) * (1 - .55 * max(0, q - .8) / .2); drop = .012 * math.sin(j * 1.9 + i); row.append(V((x - .012 * math.cos(b) * (q < .3) * 0 + .022 * max(0, math.cos(b)) * (1 - q), math.sin(b) * r * (1.0 + .0), 1.452 + math.cos(b) * (r + .022) * (1 if math.cos(b) > 0 else .95) - .02 * q + drop * .25)))
-        rows.append(row)
-    loft('head', 'Coat', rows, closed=False, solid=.006, bevel=0)
-    # the mask
-    k.panel('head', 'head', 'Shell', (0, 0, 1.358), (1, 0, 0), (0, 0, 1), .098, .066, off=.006, thick=.014, shape=lambda t: .62 + .38 * t, nx=8, ny=6, smooth=6, arc=.0)
-    for y in (-1, 1): tube('head', 'Gunmetal', (.066, y * .034, 1.342), (.098, y * .046, 1.334), .020, .018, n=16, bevel=.004); tube('head', 'Plate', (.097, y * .0457, 1.3342), (.101, y * .047, 1.3334), .014, n=14); hose('head', 'Webbing', [(.07, y * .05, 1.366), (.02, y * .08, 1.376), (-.05, y * .075, 1.39)], .005)
-    box('head', 'Glow', (.1185, 0, 1.352), (.006, .018, .004), bevel=.001)
+    loft('chest', 'Coat', rows, closed=False, solid=.007, bevel=0); hood(k)
 NAMES = ['Plated', 'Runner', 'Coat']; MAKERS = [plated, runner, coated]
 
 # ------------------------------------------------------------------ one mesh, one set of textures
-def finish(name, big=('Face', 'EyeL', 'EyeR')):
+def finish(name, big=('Face', 'EyeL', 'EyeR'), bones=BONES):
     bpy.ops.object.select_all(action='DESELECT')
     for o in parts:
-        for b in BONES:
+        for b in bones:
             if b not in o.vertex_groups: o.vertex_groups.new(name=b)
         o.select_set(True)
     bpy.context.view_layer.objects.active = parts[0]; bpy.ops.object.join(); o = bpy.context.object; o.name = o.data.name = name; parts.clear(); me = o.data

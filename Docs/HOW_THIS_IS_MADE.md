@@ -32,6 +32,15 @@ Mike's own words where they are in quotation marks, spelling included. The older
 | Dec 31 | "also add stylized realism to everything aswell along with roughness mapping to better realize textures" |
 | Dec 31 | "also when making those reels make sure to include the blender work and the unreal engine testing. also in the github make sure to include the prompting used and all the skills and plugins im using [...]" |
 
+| Jan 1 | "can you get the locodev ragdoll physics into frames" |
+| Jan 1 | "When you're finished working [...] I want a new physics model using Jolt physics and the LocoDev ragdoll physics paired together with all the movement capabilities we have right now. Also, for character models, use Meshy, Blender, and Unreal Engine models to create more cybernetically enhanced humans instead of the bots we use now; also find new realistic military weapon models. I want the art style to resemble Cyberpunk 2077 with the graffiti of Fragpunk and the maps of The Finals and Titanfall 2. Use all the skills I've uploaded; also remember to give the pc breaks and don't make it overheat" |
+| Jan 1 | "remove the seperate frames i want one frame that can choose between any trait so that people have full control over the way they play [...]" |
+| Jan 1 | "also within the locodev videos they have models that are more humanoid use those models if you can find them within unreal engine and make them the basis for all character models going forward also keep the github posted on artistic decisons aswell also with those models add node based physics into my unreal engine for the clothes physics" |
+| Jan 1 | "also add cloth simulation" |
+| Jan 1 | "also since you can browse the internet keep track of what works with my youtube shorts on my youtube" |
+
+What each art wish turned into, and why: [ART_DECISIONS.md](ART_DECISIONS.md). How the reels did: [REELS.md](REELS.md).
+
 Reference pictures from other games set the mood only. Every character, sign, sound and map here was made for this project.
 
 ## What does the work
@@ -40,6 +49,12 @@ Reference pictures from other games set the mood only. Every character, sign, so
 | [Claude](https://claude.ai), with the desktop app linked to the PC | Writes everything, sends it over, reads the reports |
 | Unreal Engine 5.9 | The game. Maps are built by Python scripts inside the editor |
 | Blender 5.3 with its MCP add-on | Models from `ArtSource/Blender/make_models.py` and `ArtSource/ArenaKit/make_kit.py`, and the dev log renders |
+| The same Blender as a Python module (`pip install bpy`) | Builds and bakes soldiers and guns without a window: `make_people.py`, `make_guns.py` |
+| [Jolt Physics](https://github.com/jrouwe/JoltPhysics) (MIT) | Bodies, limbs, crates and blasts, in `Source/FramesPhysics`. Tested without Unreal by `Tests/physics_test.cpp` |
+| LocoDev's videos on active ragdolls | The idea: limbs that hold a pose with muscles, let go, and get up again. The code here is new |
+| Epic's Manny, Quinn and rifle animations | The body and the way every soldier moves. They stay out of this repository: `Tools\frames people` takes them from your Unreal |
+| [MakeHuman](http://www.makehumancommunity.org) (CC0) | The faces |
+| Unreal's Chaos Cloth and Dataflow | The coat, as a graph of nodes (`Tools/make_cloth.py`) |
 | [Claude Code Game Studios](https://github.com/Donchitos/Claude-Code-Game-Studios) (MIT) | Studio roles and checklists in `.claude/`: level design, performance, art, code review, testing |
 | [Ponytail](https://github.com/DietrichGebert/ponytail) (MIT) | Rules for small, plain code. They are in `CLAUDE.md` |
 | [VoiceStudio](https://github.com/debpalash/VoiceStudio) (AGPL-3.0) | Led to the voice of the dev logs: Supertonic 3, one of its engines (OpenRAIL-M licence) |
@@ -48,15 +63,17 @@ Reference pictures from other games set the mood only. Every character, sign, so
 ## Claude skills and plugins
 Used for Frames:
 
-- Computer use: starts the tester on the PC
+- Computer use: starts the tester on the PC, looks at the temperatures in HWMonitor
+- Built-in browser: reads the numbers of the Shorts in YouTube Studio, changes nothing there
 - Frontend design: menus, browser version, branding
-- Video making: the dev logs
-- YouTube Analytics Skills (packaging experiments): titles and thumbnails
+- Video making: the dev logs and their covers
+- YouTube Analytics Skills (packaging experiments, Shorts performance): titles, thumbnails, what to try next
 - Studio skills in `.claude/skills`: perf-profile, code-review, balance-check, playtest-report, bug-triage, ponytail
 
 Also installed in Mike's Claude and useful for a game:
 
-- Unreal Engine Skills for Claude Code, Meshy 3D Agent, 3D Game Maker
+- Unreal Engine Skills for Claude Code, 3D Game Maker
+- Meshy 3D Agent: tried for the soldiers, but its site could not be reached from where Claude works, so Blender made them
 - Headroom (large files), Humanizer (plain writing), Structured Memory
 - Welder Social Manager, YouTube Ads Campaign Optimizer
 - Engineering, Small Business

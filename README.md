@@ -152,7 +152,8 @@ stay inside the frame time (not inside the editor). The settings are in ABLPlaye
 | Sky and planet | ArtSource/sky.hlsl |
 | Speed streaks and red edge | ArtSource/rush.hlsl |
 | Soldiers and guns, burning away | ArtSource/man.hlsl, ArtSource/armor.hlsl. Team and class colours: FBLUniform in BLLook |
-| Soldiers | ArtSource/Blender/make_humans.py on the body from human_body.py. Panel lines, faces and tattoos: human_sheets.py |
+| Soldiers | ArtSource/Blender/make_people.py dresses Epic's Manny and Quinn (`Tools\frames people` fetches them); heads and helpers: make_humans.py, panel lines, faces and tattoos: human_sheets.py |
+| How they move | BLWalk reads Epic's rifle animations once, BLBody blends them and adds aim, stairs, hits, falls. The coat: Tools/make_cloth.py |
 | Scenery | ArtSource/Blender/make_models.py (Blender), then ArtSource/split_models.py |
 | Murals | ArtSource/ArenaKit/make_graffiti.py |
 | Sounds | ArtSource/Sound/*.wav. Replace one, keep the name, delete Content/Look and reopen |

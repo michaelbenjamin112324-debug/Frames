@@ -172,7 +172,7 @@ void ABLBullets::NearMiss(FRound& Round, const FVector& To)
 	const auto Close = [&](const AActor* Who)
 	{
 		if (Round.Passed.Contains(Who)) { return false; }
-		const FVector Head = Who->GetActorLocation() + FVector(0, 0, 45);
+		const FVector Head = Who->GetActorLocation() + FVector(0, 0, Who->IsA<ABLBot>() ? 80 : 45);
 		if (FVector::Dist(FMath::ClosestPointOnSegment(Head, Round.At, To), Head) > NearMissAt) { return false; }
 		Round.Passed.Add(Who);
 		return true;

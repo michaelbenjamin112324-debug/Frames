@@ -89,5 +89,4 @@ namespace BLLook
 	bool Attach(UStaticMeshComponent* Part, const TCHAR* Name, const FVector& Location, const FLinearColor& Accent);
 	const FBLModelFit* FindFit(const TCHAR* Name);
 
-	const FVector& BoneRest(int32 Bone);
 }

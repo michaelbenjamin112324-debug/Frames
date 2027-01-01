@@ -280,7 +280,17 @@ int FBLPhysics::AddMan(const FBLLimb* Limbs, int Count, bool bKicked)
 		Ref<SwingTwistConstraint> Joint = static_cast<SwingTwistConstraint*>(Set.Create(*Lock.GetBody(0), *Lock.GetBody(1)));
 		Joint->SetNumPositionStepsOverride(4);
 		// braces towards the pose he has now
-		Joint->SetTargetOrientationCS(Joint->GetRotationInConstraintSpace());
+		const Quat Pose = Joint->GetRotationInConstraintSpace();
+		Joint->SetTargetOrientationCS(Pose);
+		// he may be twisted further than a joint should go (running sideways). It must not snap back in one step
+		Quat Swing, Twist;
+		Pose.GetSwingTwist(Swing, Twist);
+		const auto Angle = [](float Part, float W) { const float Half = std::atan2(Part, W); return 2.f * (Half > JPH_PI * 0.5f ? Half - JPH_PI : Half < -JPH_PI * 0.5f ? Half + JPH_PI : Half); };
+		const float Turned = Angle(Twist.GetX(), Twist.GetW()), Aside = std::abs(Angle(Swing.GetY(), Swing.GetW())), Over = std::abs(Angle(Swing.GetZ(), Swing.GetW()));
+		Joint->SetTwistMinAngle(std::min(Set.mTwistMinAngle, Turned - 0.03f));
+		Joint->SetTwistMaxAngle(std::max(Set.mTwistMaxAngle, Turned + 0.03f));
+		Joint->SetPlaneHalfConeAngle(std::min(3.1f, std::max(Set.mPlaneHalfConeAngle, Aside * 1.15f + 0.03f)));
+		Joint->SetNormalHalfConeAngle(std::min(3.1f, std::max(Set.mNormalHalfConeAngle, Over * 1.15f + 0.03f)));
 		In->World.AddConstraint(Joint);
 		Man.Joints[I] = Joint;
 		const Vec3 X = V(Limb.Axis).Normalized(), Z = V(Limb.Side).Normalized(); // the joint's own axes, as Jolt lays them

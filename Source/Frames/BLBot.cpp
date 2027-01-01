@@ -59,29 +59,29 @@ ABLBot::ABLBot(const FObjectInitializer& ObjectInitializer)
 	for (const double Side : { -1.0, 1.0 })
 	{
 		const bool bRight = Side > 0.0;
-		AddPart(bRight ? TEXT("ThighR") : TEXT("ThighL"), Cube, FVector(0, 12 * Side, -36), FVector(19, 17, 34));
-		AddPart(bRight ? TEXT("ShinR") : TEXT("ShinL"), Cube, FVector(-1, 12 * Side, -66), FVector(16, 14, 32));
-		AddPart(bRight ? TEXT("GearKneeR") : TEXT("GearKneeL"), Cube, FVector(9, 12 * Side, -50), FVector(5, 13, 12));
-		AddPart(bRight ? TEXT("GearBootR") : TEXT("GearBootL"), Cube, FVector(3, 12 * Side, -85), FVector(27, 14, 10));
-		AddPart(bRight ? TEXT("GearShoulderR") : TEXT("GearShoulderL"), Cube, FVector(0, 30 * Side, 30), FVector(20, 14, 16));
-		AddPart(bRight ? TEXT("UpperArmR") : TEXT("UpperArmL"), Cube, FVector(6, 30 * Side, 12), FVector(14, 12, 28));
+		AddPart(bRight ? TEXT("ThighR") : TEXT("ThighL"), Cube, FVector(2, 12 * Side, -18), FVector(18, 17, 44));
+		AddPart(bRight ? TEXT("ShinR") : TEXT("ShinL"), Cube, FVector(0, 14 * Side, -62), FVector(14, 13, 44));
+		AddPart(bRight ? TEXT("GearKneeR") : TEXT("GearKneeL"), Cube, FVector(9, 13 * Side, -40), FVector(5, 13, 12));
+		AddPart(bRight ? TEXT("GearBootR") : TEXT("GearBootL"), Cube, FVector(6, 15 * Side, -85), FVector(28, 13, 10));
+		AddPart(bRight ? TEXT("GearShoulderR") : TEXT("GearShoulderL"), Cube, FVector(0, 24 * Side, 52), FVector(18, 14, 17));
+		AddPart(bRight ? TEXT("UpperArmR") : TEXT("UpperArmL"), Cube, FVector(8, 27 * Side, 40), FVector(20, 12, 24));
 	}
-	AddPart(TEXT("ForearmR"), Cube, FVector(20, 24, 2), FVector(30, 11, 11));
-	AddPart(TEXT("ForearmL"), Cube, FVector(32, -10, 4), FVector(32, 11, 11))->SetRelativeRotation(FRotator(0.f, 38.f, 0.f));
-	AddPart(TEXT("Torso"), Cube, FVector(0, 0, 8), FVector(25, 44, 54));
-	AddPart(TEXT("GearVest"), Cube, FVector(3, 0, 17), FVector(31, 38, 32));
-	AddPart(TEXT("GearBelt"), Cube, FVector(1, 0, -17), FVector(28, 42, 8));
+	AddPart(TEXT("ForearmR"), Cube, FVector(24, 21, 42), FVector(28, 11, 11));
+	AddPart(TEXT("ForearmL"), Cube, FVector(36, -6, 46), FVector(30, 11, 11))->SetRelativeRotation(FRotator(0.f, 38.f, 0.f));
+	AddPart(TEXT("Torso"), Cube, FVector(1, 0, 38), FVector(26, 42, 46));
+	AddPart(TEXT("GearVest"), Cube, FVector(3, 0, 42), FVector(30, 34, 32));
+	AddPart(TEXT("GearBelt"), Cube, FVector(1, 0, 9), FVector(26, 38, 20));
 	for (const double Side : { -11.0, 0.0, 11.0 })
 	{
-		AddPart(*FString::Printf(TEXT("GearPouch%d"), static_cast<int32>(Side)), Cube, FVector(20, Side, 6), FVector(7, 9, 13));
+		AddPart(*FString::Printf(TEXT("GearPouch%d"), static_cast<int32>(Side)), Cube, FVector(19, Side, 29), FVector(6, 8, 12));
 	}
-	AddPart(TEXT("GearPack"), Cube, FVector(-19, 0, 16), FVector(15, 30, 36));
-	AddPart(TEXT("GearRifle"), Cube, FVector(38, 13, 12), FVector(44, 5, 8));
-	AddPart(TEXT("GearBarrel"), Cube, FVector(68, 13, 13), FVector(20, 3, 3));
-	AddPart(TEXT("GearMagazine"), Cube, FVector(36, 13, 2), FVector(7, 4, 14));
-	AddPart(TEXT("GearNeck"), Cube, FVector(0, 0, 38), FVector(13, 14, 10));
-	Head = AddPart(TEXT("Head"), Cube, FVector(0, 0, 54), FVector(27, 24, 27));
-	Visor = AddPart(TEXT("Visor"), Cube, FVector(12, 0, 55), FVector(6, 21, 6));
+	AddPart(TEXT("GearPack"), Cube, FVector(-19, 0, 42), FVector(12, 24, 30));
+	AddPart(TEXT("GearRifle"), Cube, FVector(42, 9, 53), FVector(44, 5, 8));
+	AddPart(TEXT("GearBarrel"), Cube, FVector(72, 9, 54), FVector(20, 3, 3));
+	AddPart(TEXT("GearMagazine"), Cube, FVector(40, 9, 42), FVector(7, 4, 14));
+	AddPart(TEXT("GearNeck"), Cube, FVector(0, 0, 65), FVector(12, 13, 9));
+	Head = AddPart(TEXT("Head"), Cube, FVector(2, 0, 82), FVector(24, 20, 26));
+	Visor = AddPart(TEXT("Visor"), Cube, FVector(13, 0, 84), FVector(6, 17, 6));
 
 	Body = CreateDefaultSubobject<UBLBody>(TEXT("Body"));
 	Body->SetupAttachment(GetCapsuleComponent());
@@ -228,7 +228,7 @@ void ABLBot::Shoot(float DeltaSeconds)
 	if (!CanSee(Other)) { return; }
 
 	// He aims at where the target will be when the bullet gets there. A change of direction makes him miss.
-	FVector Aim = Shortcut.IsValid() ? Shortcut->GetActorLocation() + FVector(0, 0, 45) : Other->GetActorLocation() + FVector(0, 0, HeadOnly(Other) ? 54 : 12);
+	FVector Aim = Shortcut.IsValid() ? Shortcut->GetActorLocation() + FVector(0, 0, 45) : Other->GetActorLocation() + FVector(0, 0, HeadOnly(Other) ? (Other->IsA<ABLBot>() ? 78 : 54) : Other->IsA<ABLBot>() ? 35 : 12);
 	const float Metres = static_cast<float>(FVector::Dist(Aim, Muzzle)) / 100.f;
 	if (!Shortcut.IsValid()) { Aim += Other->GetVelocity() * (Rifle.Time(Metres) * FMath::FRandRange(0.75f, 1.05f)); }
 	// Speed is armour: the faster the target moves, the farther away it is and the more he has been shot at, the wider he shoots.
@@ -313,6 +313,7 @@ void ABLBot::Animate(float DeltaSeconds)
 	Stance.Way = ShownWay;
 	Stance.Stride = Stride;
 	Stance.Aim = ShownAim;
+	Stance.bAir = GetCharacterMovement()->IsFalling();
 	Stance.Time = static_cast<float>(GetWorld()->GetTimeSeconds()) + static_cast<float>(GetUniqueID() % 7);
 	const APlayerCameraManager* View = UGameplayStatics::GetPlayerCameraManager(this, 0);
 	Stance.bGround = GetCharacterMovement()->IsMovingOnGround() && View && FVector::DistSquared(View->GetCameraLocation(), GetActorLocation()) < FeetSeen * FeetSeen;

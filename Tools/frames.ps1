@@ -1,6 +1,8 @@
 # One door to every step of the map workflow. See WORKFLOW.md.
 #   Tools\frames compile            build the C++ code
 #   Tools\frames look               import new models and sounds from ArtSource
+#   Tools\frames people             copies Epic's Manny and Quinn out of this Unreal into the project, for the soldiers
+#   Tools\frames cloth              builds the coat's cloth graph, after look
 #   Tools\frames kit                bring new kit pieces and signs into Unreal
 #   Tools\frames new   MyMap        start a new map script from Low Tide
 #   Tools\frames build MyMap        build the map from its script (the old map file is kept in Saved\MapBackups)
@@ -14,7 +16,7 @@
 #   Tools\frames package           the finished game without the editor, in Saved\Package. Takes a while the first time
 #                       Tools\frames play MyMap -Packaged   the same match in the finished game
 # Unreal is looked for in the usual places. Set UE_ROOT to its folder if it is somewhere else.
-param([Parameter(Mandatory)][ValidateSet('compile','look','kit','new','build','check','play','film','tour','open','package')][string]$Do, [string]$Map, [switch]$East, [int]$Seconds = 35, [int]$Graphics = -1, [string]$Try = "", [int]$Width = 1920, [switch]$Stats, [switch]$Packaged, [switch]$Still, [switch]$Eyes, [switch]$Falls, [switch]$Menu)
+param([Parameter(Mandatory)][ValidateSet('compile','look','kit','people','cloth','new','build','check','play','film','tour','open','package')][string]$Do, [string]$Map, [switch]$East, [int]$Seconds = 35, [int]$Graphics = -1, [string]$Try = "", [int]$Width = 1920, [switch]$Stats, [switch]$Packaged, [switch]$Still, [switch]$Eyes, [switch]$Falls, [switch]$Menu)
 $Game = Split-Path $PSScriptRoot; $Project = "$Game\Frames.uproject"; $Kit = "$Game\ArtSource\ArenaKit"; $Logs = "$Game\Saved\Workflow"
 New-Item -ItemType Directory -Force $Logs | Out-Null
 function Stop-Here($Text) { Write-Host $Text -ForegroundColor Red; exit 1 }
@@ -92,6 +94,13 @@ switch ($Do) {
     }
     'look' { $Level = 'all'; Invoke-InUnreal "$PSScriptRoot\build_look.py" 900 }
     'kit' { $Level = 'all'; Invoke-InUnreal "$PSScriptRoot\add_kit.py" 1200 }
+    'people' {
+        $from = "$Engine\Templates\TemplateResources\High\Characters\Content\Mannequins"; $to = "$Game\Content\Characters\Mannequins"
+        if (-not (Test-Path $from)) { Stop-Here "This Unreal has no $from" }
+        foreach ($part in 'Meshes', 'Materials', 'Textures', 'Rigs', 'Anims\Rifle', 'Anims\Death') { New-Item -ItemType Directory -Force "$to\$part" | Out-Null; Copy-Item "$from\$part\*" "$to\$part" -Recurse -Force }
+        $Level = 'all'; Invoke-InUnreal "$PSScriptRoot\bring_people.py" 900
+    }
+    'cloth' { $Level = 'all'; Invoke-InUnreal "$PSScriptRoot\make_cloth.py" 600 }
     'check' { Invoke-InUnreal "$PSScriptRoot\check_map.py" 300 }
     'play' {
         Invoke-WithoutSaving { Start-Match $Level "bl.Side=$([int]$East.IsPresent),bl.Graphics=$Graphics,bl.Try=$Try,bl.Stats=$([int]$Stats.IsPresent),bl.AutoPlay=$([int](-not $Still))" '' ($Seconds + 200) }

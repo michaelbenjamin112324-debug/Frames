@@ -34,3 +34,11 @@ ArtSource/ArenaKit/Screenshots/
 production/session-state/
 production/session-logs/
 project.local.yaml
+
+# Epic's Manny and Quinn, and what is made from them: free to use in Unreal projects, not to put online. Tools\frames people brings them back
+Content/Characters/Mannequins/
+ArtSource/Humans/Epic/
+ArtSource/Humans/SK_*.fbx
+ArtSource/Humans/SM_CoatSkirt.fbx
+Content/Look/SK_*.uasset
+Content/Cloth/

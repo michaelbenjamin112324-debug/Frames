@@ -48,7 +48,7 @@ bool ABLRagdoll::Assemble(const UBLBody* From, const FVector& Velocity, const FV
 		Limb = BLMan::AtRest(Bone);
 		if (Limb.Mass <= 0.f) { continue; } // feet stay on the shins
 		const FTransform Rest = UBLJolt::Where(Limb.Place); // the limb in the pose of rest, where every bone is unturned
-		const FVector Off = Rest.GetLocation() - BLLook::BoneRest(Bone);
+		const FVector Off = Rest.GetLocation() - FVector(BLMan::Parts[Bone].Joint[0], BLMan::Parts[Bone].Joint[1], BLMan::Parts[Bone].Joint[2]);
 		const FTransform Here(Now.GetRotation() * Rest.GetRotation(), Now.TransformPositionNoScale(Off));
 		Limb.Place = UBLJolt::Place(Here);
 		Flat(Now.GetRotation(), Limb.Own);
