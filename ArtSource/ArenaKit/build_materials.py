@@ -221,7 +221,7 @@ for c in COL:
 mi('MI_AK_Asphalt', S, 'Concrete', st('Asphalt'), Tint=(1.7, 1.7, 1.75), SunBleach=0.0, Grime=.3); mi('MI_AK_Asphalt_Wet', S, 'Concrete', st('Asphalt'), Tint=(1.7, 1.7, 1.75), SunBleach=0.0, Grime=.5, Wet=1.0, PuddleLevel=.51)
 mi('MI_AK_NightSky', 'M_AK_NightSky', 'Backdrop'); mi('MI_AK_Imposter', 'M_AK_Imposter', 'Backdrop')
 for n, tint in (('Ink', (.055, .058, .062)), ('Gun', (.085, .092, .098)), ('Rust', (.16, .078, .042)), ('Tin', (.20, .21, .22))): mi('MI_AK_Trim_' + n, S, 'Metal', st('Trims'), Tint=tint, BaseTint=(.34, .33, .31), Grime=.7, Leaks=.5, EdgeWear=.9, WornMetal=.9, WornColour=(.30, .27, .24), RoughScale=1.0, DetailAmount=.25)  # the trim sheet, painted
-mi('MI_AK_Steam', 'M_AK_Steam', 'Slum'); mi('MI_AK_Steam_Warm', 'M_AK_Steam', 'Slum', Tint=(1, .52, .22), Amount=.10)
+mi('MI_AK_Steam', 'M_AK_Steam', 'Slum', Amount=.045); mi('MI_AK_Steam_Warm', 'M_AK_Steam', 'Slum', Tint=(1, .52, .22), Amount=.07)
 for t, tint in (('Mirror', (.05, .75, 1)), ('Lung', (1, .35, .08)), ('Udon', (1, .35, .08)), ('Tatt', (1, .06, .42))): mi('MI_AK_Holo_' + t, 'M_AK_Holo', 'Signage', dict(Picture='T_AK_Neo_' + t), Tint=tint)
 for n, tint, worn in (('Gun', (.060, .066, .070), (.24, .24, .23)), ('Olive', (.100, .105, .062), (.26, .22, .15))): mi('MI_AK_Metal_' + n, S, 'Metal', st('Metal'), Tint=tint, Grime=.7, Leaks=.9, Tile=2.0, RoughScale=.8, WornMetal=.9, WornColour=worn, EdgeWear=1.0, Scratches=.55)  # what the garrison brought
 mi('MI_AK_Brushed_Steel', 'M_AK_Brushed', 'Metal'); mi('MI_AK_Brushed_Brass', 'M_AK_Brushed', 'Metal', Tint=(1.35, 1.0, .52))

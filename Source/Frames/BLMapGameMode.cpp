@@ -12,6 +12,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "DynamicRHI.h"
 #include "Engine/PostProcessVolume.h"
 #include "EngineUtils.h"
 #include "GameFramework/HUD.h"
@@ -266,7 +267,7 @@ void ABLMapGameMode::Prepare()
 		}), 2.f, false);
 		World->GetTimerManager().SetTimer(Often, FTimerDelegate::CreateWeakLambda(this, [World, Frames = GFrameCounter, Clock = FPlatformTime::Seconds()]() mutable
 		{
-			UE_LOG(LogTemp, Display, TEXT("BOTLOG fps %.0f  game %.1f ms  render %.1f ms  rhi %.1f ms"), (GFrameCounter - Frames) / (FPlatformTime::Seconds() - Clock), FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(GRHIThreadTime)); Frames = GFrameCounter; Clock = FPlatformTime::Seconds();
+			UE_LOG(LogTemp, Display, TEXT("BOTLOG fps %.0f  game %.1f ms  render %.1f ms  rhi %.1f ms  gpu %.1f ms"), (GFrameCounter - Frames) / (FPlatformTime::Seconds() - Clock), FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(GRHIThreadTime), FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles())); Frames = GFrameCounter; Clock = FPlatformTime::Seconds();
 			for (TActorIterator<ABLBot> It(World); It; ++It)
 			{
 				const FVector At = It->GetActorLocation();

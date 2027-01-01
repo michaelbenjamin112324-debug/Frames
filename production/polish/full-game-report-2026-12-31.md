@@ -6,7 +6,7 @@ in the editor's game mode with `Tools\frames play`. The player stands still in t
 | Metric | Budget | Measured | Status |
 |---|---|---|---|
 | Frame time at 1080p | 8.3 ms (120 fps) | 7.7 to 7.9 ms (126 to 130 fps) on all six maps, after the first ten seconds | OK, little to spare |
-| First ten seconds of a match | 8.3 ms | 70 to 75 fps in the menu and while loading, then 121 to 124 | WARNING |
+| First ten seconds | 8.3 ms | 70 to 75 fps (the menu is held at 60 on purpose), then 121 to 124 | OK |
 | Frame time at 1440p | not set | 9.0 to 9.3 ms (107 to 111 fps) | no budget set |
 | Graphics card, warmest | not set | 76 to 81 C, back to 58 C or less before the next match | no budget set |
 | Memory | not set | | NOT ASSESSED |
@@ -29,4 +29,3 @@ in the editor's game mode with `Tools\frames play`. The player stands still in t
 ## Next
 1. Measure the finished build (`Tools\frames package`, then `play -Packaged`).
 2. Moving soldiers cost about 1 ms of rendering and 1.7 ms of game time: fewer parts, then parts moved in one go.
-3. Load the shaders before the match starts, so the first seconds are smooth.

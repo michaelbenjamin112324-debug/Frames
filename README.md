@@ -1,6 +1,8 @@
 # Frames: UE5 movement shooter prototype
 
-![High Rent](Docs/high_rent.jpg)
+![The three frames on Low Tide](Docs/menu.jpg)
+
+![A match on Dead Air](Docs/match.jpg)
 
 Making maps, testing them and putting the project on GitHub: [WORKFLOW.md](WORKFLOW.md)
 
@@ -84,7 +86,7 @@ All these numbers, and the field of view, are at the top of BLCharacter.cpp.
 | BLBot | Enemy and teammate soldiers: body, gun, damage. Tuning numbers at the top of the .cpp |
 | BLBotMind | What bots see, hear and decide. `bl.BotThoughts 2` in the console writes it over their heads |
 | BLBullets | Every bullet in flight: drag, drop, one ricochet, near misses. Gun numbers are in BLWeaponData.h |
-| BLStreet | Fuel barrels, fuse boxes, lamps, fire drums, rain. Used on DEAD AIR (ArtSource/ArenaKit/README.md) |
+| BLStreet | Fuel barrels, fuse boxes, lamps, fire drums, rain, and the batches the city, walls and traffic are drawn in. Used on DEAD AIR (ArtSource/ArenaKit/README.md) |
 | Tools/frames | Builds, checks and plays maps from the command line. See WORKFLOW.md |
 | Plugins/CrystalRecoil | Recoil patterns, third-party, MIT |
 | BLPlayerController | Opens and closes the menus, starts and ends the match |
@@ -102,6 +104,8 @@ All these numbers, and the field of view, are at the top of BLCharacter.cpp.
 | BLFx | All particles |
 | BLScenery | Sky dome, ship, cranes, spire, wall fittings, loose canisters and cases |
 | BLSounds | Sound effects. There is no music |
+| BLAir, BLAirDsp.h | Wind that rises with your speed and a heartbeat when little health is left, synthesized live. Tests/air_test.cpp checks it |
+| BLLook::Grade | The colour, grain, bloom and contrast of the picture, once for all maps |
 
 ## Frames and balance
 Play opens the frame screen. A frame is how you look and what you start with. Any frame carries any two guns, any

@@ -1,11 +1,11 @@
 # What TEST ON THIS PC.bat does, one step per line
 compile
-look
 kit
-play LowTide -Stats
-play LastTrain
-play DeadAir
-play LowTide -Width 2560
-film LowTide
-film DryDock
-film LastTrain
+play LowTide
+play LowTide -Try sg.ShadowQuality=0
+play LowTide -Try r.Lumen.DiffuseIndirect.Allow=0
+play LowTide -Try r.AntiAliasingMethod=2
+play LowTide -Try r.Lumen.Reflections.Allow=0
+package
+play LowTide -Packaged
+play DryDock -Packaged

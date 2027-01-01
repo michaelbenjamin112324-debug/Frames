@@ -86,7 +86,7 @@ Tools\frames build MyMap
 ```
 
 **This makes the whole map again. Anything you moved by hand in the editor is lost.** The old map file is kept in `Saved/MapBackups`.
-To finish a map by hand, first save it under another name in the editor.
+To finish a map by hand, first save it under another name in the editor. Walls, floors and props lie in batches: click one, then pick a copy in the list `Instances` in the Details panel, or click it again in the view, to move just that copy.
 
 ### Step 5: check it
 
