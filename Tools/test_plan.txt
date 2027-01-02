@@ -1,5 +1,6 @@
 # What 3 TEST ON THIS PC.bat does, one step per line
 compile
-play HighWire -Cover -Seconds 90
-play LowTide -Cover -Seconds 90
-film HighWire -Eyes -Cover
+play HighWire -Cover -Seconds 60
+play LowTide -Cover -Seconds 60
+package
+play HighWire -Packaged

@@ -106,7 +106,7 @@ void ABLMapGameMode::Tour()
 	const bool bFalls = Text == TEXT("falls"); // soldiers knocked down and standing up, one after the other
 	const bool bMenu = Text == TEXT("menu"); // the frame screen, while somebody tries everything on
 	const bool bFilm = bEyes || bFalls || bMenu || Text == TEXT("film"); // film: a camera path from Saved/Workflow/film.txt, one stop per picture, while the world crawls along
-	if (bEyes || bFalls || bMenu) { static FString All; if (All.IsEmpty()) { for (int32 Index = 0; Index < 420; ++Index) { All += FString::Printf(TEXT("%04d;"), Index); } } Text = All; }
+	if (bEyes || bFalls || bMenu) { static FString All; if (All.IsEmpty()) { for (int32 Index = 0; Index < 240; ++Index) { All += FString::Printf(TEXT("%04d;"), Index); } } Text = All; }
 	else if (bFilm) { static FString Path; if (Path.IsEmpty()) { FFileHelper::LoadFileToString(Path, *(FPaths::ProjectSavedDir() / TEXT("Workflow/film.txt"))); } Text = Path; }
 	if (Text.IsEmpty() || (CVarAutoStart.GetValueOnGameThread() == 0 && !bMenu) || GetWorld()->GetTimeSeconds() < 9.0) { return; }
 	TArray<FString> Stops, Part;

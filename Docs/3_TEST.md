@@ -9,6 +9,8 @@
 
 `4 KEEP TESTING.bat` does the same again for every `update.zip` that arrives, until midnight. That is how Claude tests on this PC.
 
+The tests go easy on the PC: low priority, half the processor for building, a stop at 83 degrees on the graphics card, and a break after every match.
+
 ## The steps
 
 Each line also works by itself in a PowerShell window in this folder, with `Tools\frames` in front.
@@ -25,7 +27,7 @@ Each line also works by itself in a PowerShell window in this folder, with `Tool
 | `check HighWire`, `build HighWire` | For maps, see [step 4](4_MAKE_A_MAP.md) |
 | `package`, then `play HighWire -Packaged` | The finished game, and a match in it |
 
-Films take about 1.5 GB each. The pictures may be deleted once they are a video.
+Films take about 1 GB each. The pictures may be deleted once they are a video.
 
 ## Frame rate
 Settings > Graphics has three levels: 120 fps, Balanced and Best. The first two change the resolution by themselves to

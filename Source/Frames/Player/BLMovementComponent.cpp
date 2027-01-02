@@ -946,7 +946,7 @@ void UBLMovementComponent::StepCover(float DeltaSeconds)
 	double Push = FVector::DotProduct(Acceleration, Right), Going = FVector::DotProduct(Velocity, Right);
 	if (FMath::Abs(FVector::DotProduct(Wish, Right)) < 0.3) { Push = 0.0; } // into the wall is not along it
 	const auto Stops = [this](double Way) { return (Way > 0.0 && bCoverEnds[1]) || (Way < 0.0 && bCoverEnds[0]); };
-	CoverPast = Stops(Push) && !bStaysInCover ? CoverPast + DeltaSeconds : 0.f;
+	CoverPast = (Stops(Push) || (Push != 0.0 && FMath::Abs(Going) < 25.0)) && !bStaysInCover ? CoverPast + DeltaSeconds : 0.f;
 	if (CoverPast > CoverRunsOut) { LeaveCover(); return; } // he wants to go on
 	if (Stops(Push)) { Push = 0.0; }
 	if (Stops(Going)) { Going = 0.0; }

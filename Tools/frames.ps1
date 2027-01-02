@@ -53,9 +53,10 @@ function Start-Match([string]$Level, [string]$Vars, [string]$Until, [int]$Limit)
     $where = if ($Level) { "/Game/ArenaKit/Maps/$Level" } else { '' }
     $exe, $first = if ($Packaged) { "$Game\Saved\Package\Windows\Frames\Binaries\Win64\Frames.exe"; '' } else { $Editor; "`"$Project`"" }
     $p = Start-Process $exe -ArgumentList "$first $where -game -RenderOffscreen -unattended -nosplash -nosound -ResX=$Width -ResY=$Height -ForceRes `"-dpcvars=bl.AutoStart=1,$Vars`" `"-abslog=$log`"" -PassThru
-    $w = [Diagnostics.Stopwatch]::StartNew(); $seen = $null; $done = $false
+    $w = [Diagnostics.Stopwatch]::StartNew(); $seen = $null; $done = $false; $smi = (Get-Command nvidia-smi -ErrorAction SilentlyContinue).Source; $look = 0
     while (-not $p.HasExited -and $w.Elapsed.TotalSeconds -lt $Limit -and -not $done) {
         Start-Sleep -Milliseconds 500
+        if ($smi -and ++$look % 6 -eq 0 -and [int](& $smi --query-gpu=temperature.gpu --format=csv,noheader,nounits | Select-Object -First 1) -ge 83) { 'Stopped: the graphics card reached 83 degrees.'; break }
         if ($Until) { $done = (Test-Path $log) -and (Select-String $log -Pattern $Until -Quiet) }
         elseif ($seen) { $done = ($w.Elapsed.TotalSeconds - $seen) -ge $Seconds }
         elseif ((Test-Path $log) -and (Select-String $log -Pattern 'BOTLOG fps' -Quiet)) { $seen = $w.Elapsed.TotalSeconds }

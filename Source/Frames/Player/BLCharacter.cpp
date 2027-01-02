@@ -458,7 +458,7 @@ void ABLCharacter::EquipFrame()
 	TakeInHand(0);
 	SwapLeft = 0.f;
 
-	if (!bSelfDressed || !(SelfSuit == Setup.Suit)) { Self->Dress(Setup.Suit); SelfSuit = Setup.Suit; bSelfDressed = true; SelfGun = -1; Self->SetVisibility(false, true); }
+	if (!bSelfDressed || !(SelfSuit == Setup.Suit)) { Self->Dress(Setup.Suit, 0.06f); SelfSuit = Setup.Suit; bSelfDressed = true; SelfGun = -1; Self->SetVisibility(false, true); }
 	if (SelfGun != Held[InHand].Setup.Gun) { SelfGun = Held[InHand].Setup.Gun; Self->Carry(SelfGun); }
 }
 

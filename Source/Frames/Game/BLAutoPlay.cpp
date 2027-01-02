@@ -320,9 +320,8 @@ void ABLCharacter::CoverPlay(float DeltaSeconds)
 	default: // and off: away from the wall, or wherever there is room
 	{
 		double Best = 0.0;
-		FVector Way = GetActorForwardVector();
-		for (double Yaw = 0.0; Yaw < 360.0; Yaw += 30.0) { const FVector One = FRotator(0.0, Yaw, 0.0).Vector(); const double Room = GetWorld()->LineTraceSingleByObjectType(Hit, Here, Here + One * 600.0, FCollisionObjectQueryParams(ECC_WorldStatic), Params) ? Hit.Distance : 600.0; if (Room > Best) { Best = Room; Way = One; } }
-		AddMovementInput(Way);
+		if (Auto.Since < 0.05f) { for (double Yaw = 0.0; Yaw < 360.0; Yaw += 30.0) { const FVector One = FRotator(0.0, Yaw, 0.0).Vector(); const double Room = GetWorld()->LineTraceSingleByObjectType(Hit, Here, Here + One * 600.0, FCollisionObjectQueryParams(ECC_WorldStatic), Params) ? Hit.Distance : 600.0; if (Room > Best) { Best = Room; Auto.Way = Yaw; } } }
+		AddMovementInput(FRotator(0.0, Auto.Way, 0.0).Vector());
 		if (Auto.Since > 0.7f)
 		{
 			++Auto.Tries;

@@ -46,7 +46,7 @@ public:
 	/** Class 0 to 2 picks the silhouette. False when the models have not been imported. */
 	bool Build(const FBLUniform& InUniform, int32 InKit);
 	/** Puts on a suit made of pieces: head, chest, arms and legs from any of the three, each in its own colour. Takes off what he wears. */
-	bool Dress(const BLWeapons::FOutfit& Suit);
+	bool Dress(const BLWeapons::FOutfit& Suit, float Rim = 0.f); // Rim above 0: light on his edges, to be seen in the dark
 	void Pose(const FBLStance& Stance);
 	/** A blow from a bullet or a blast, in radians per second along the way it goes. The upper body gives and swings back. */
 	void Hit(const FVector& Blow);

@@ -117,7 +117,7 @@ bool UBLBody::Build(const FBLUniform& InUniform, int32 InKit)
 	return Assemble({ All });
 }
 
-bool UBLBody::Dress(const BLWeapons::FOutfit& Suit)
+bool UBLBody::Dress(const BLWeapons::FOutfit& Suit, float Rim)
 {
 	Strip();
 	TArray<FPiece> Worn;
@@ -130,6 +130,7 @@ bool UBLBody::Dress(const BLWeapons::FOutfit& Suit)
 			FPiece& New = Worn.AddDefaulted_GetRef();
 			New.Look = Suit.Look[Part];
 			New.Uniform = FBLUniform::ForFrame(Suit.Look[Part], Suit.Color[Part]);
+			if (Rim > 0.f) { New.Uniform.Rim = Rim; }
 		}
 		Worn[Same].Parts |= 1u << Part;
 	}
