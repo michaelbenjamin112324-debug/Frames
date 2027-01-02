@@ -1,4 +1,5 @@
 #include "BLPages.h"
+#include "BLBrand.h"
 #include "BLFont.h"
 #include "BLMaps.h"
 #include "BLLook.h"
@@ -9,6 +10,7 @@
 #include "Styling/CoreStyle.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SSlider.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
@@ -259,16 +261,23 @@ TSharedRef<SWidget> SBLPages::Settings()
 		Looks->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[ Push(Words(Levels[Index], 15, PageInk), [Weak, Control, Index]() { if (UBLProgress* Progress = Weak.Get()) { Progress->Graphics = Index; } if (ABLPlayerController* PC = Control.Get()) { PC->ApplyGraphics(); } }, [Weak, Index]() { const UBLProgress* Progress = Weak.Get(); return Progress && Progress->Graphics == Index; }) ];
 	}
 	Left->AddSlot().AutoHeight().Padding(0.f, 4.f)[ Looks ];
-	for (int32 Row = 0; Row * 3 < BLLook::NumStyles; ++Row)
-	{
-		TSharedRef<SHorizontalBox> Styles = SNew(SHorizontalBox);
-		Styles->AddSlot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).WidthOverride(260.f)[ Words(Row ? TEXT("") : TEXT("Art style (F6)"), 16, PageInk) ] ];
-		for (int32 Index = Row * 3; Index < FMath::Min(Row * 3 + 3, BLLook::NumStyles); ++Index)
-		{
-			Styles->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[ Push(Words(BLLook::StyleNames[Index], 15, PageInk), [Weak, Control, Index]() { if (UBLProgress* Progress = Weak.Get()) { Progress->Style = Index; } if (ABLPlayerController* PC = Control.Get()) { BLLook::SetStyle(PC->GetWorld()); } }, [Weak, Index]() { const UBLProgress* Progress = Weak.Get(); return Progress && Progress->Style == Index; }) ];
-		}
-		Left->AddSlot().AutoHeight().Padding(0.f, 4.f)[ Styles ];
-	}
+	TSharedRef<SHorizontalBox> Light = SNew(SHorizontalBox);
+	Light->AddSlot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).WidthOverride(260.f)[ Words(TEXT("Brightness"), 16, PageInk) ] ];
+	Light->AddSlot().AutoWidth().VAlign(VAlign_Center)
+	[
+		SNew(SBox).WidthOverride(260.f).HeightOverride(30.f)
+		[
+			SNew(SSlider).MinValue(-1.5f).MaxValue(1.5f).StepSize(0.1f).SliderBarColor(PageInk).SliderHandleColor(BLBrand::Orange)
+			.Value_Lambda([Weak]() { const UBLProgress* Progress = Weak.Get(); return Progress ? Progress->Brightness : 0.f; })
+			.OnValueChanged_Lambda([Weak, Control](float V)
+			{
+				if (UBLProgress* Progress = Weak.Get()) { Progress->Brightness = FMath::Abs(V) < 0.06f ? 0.f : V; } // the middle is easy to find again
+				if (ABLPlayerController* PC = Control.Get()) { BLLook::Dress(PC->GetWorld()); }
+			})
+		]
+	];
+	Light->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(14.f, 0.f, 0.f, 0.f)[ Live([Weak]() { const UBLProgress* Progress = Weak.Get(); return FString::Printf(TEXT("%.0f %%"), 100.f + (Progress ? Progress->Brightness : 0.f) * 50.f); }, 16, PageInk) ];
+	Left->AddSlot().AutoHeight().Padding(0.f, 4.f)[ Light ];
 	Left->AddSlot().AutoHeight().Padding(0.f, 18.f, 0.f, 0.f)[ Words(TEXT("Holding or tapping"), 26, PageInk, true) ];
 	AddSwitch(Left, TEXT("Tap to aim"), Switch(&UBLProgress::bToggleAim));
 	AddSwitch(Left, TEXT("Tap to sprint"), Switch(&UBLProgress::bToggleSprint));

@@ -2,12 +2,23 @@
 
 What was decided, why, and what was thrown away. Newest first. Mike decides, Claude builds; anyone who works on Frames starts here.
 
+## 2027-01-01, 21:51: after Mike's first playtest of the new moves
+
+**One look.** Neon noir stays, the other six are gone, with their code. A brightness slider in the settings does what a second look was good for.
+
+**The hang is held, not pressed.** Pressing E at 60 km/h missed the wall. Now he holds it, the next wall is his, and the hand takes the speed first. So it is also the
+brake of the wall run.
+
+**Cover only where he fits.** A dash now asks first whether his whole body fits at that wall and can get there, fences nobody sees included, and slows down before it.
+How he hides depends on the height: he sits, kneels, bends or stands.
+
+**The grapple swings.** Looking at the hook pulls as before, which he liked. Looking past it swings, and it holds on to everything that hangs in the air.
+
 ## 2027-01-01, 21:15: Neon noir
 
 Mike likes Street film and Noir and asked for both in one: muted tones, vibrant surroundings. Neon noir is the grade of Street film, then one pass
-(`Mute` in `ArtSource/style.hlsl`): what has little colour (concrete, sky, rain, floor) goes grey and darker, what has much (neon, screens, red metal, enemy
-lights) gets two fifths more. Of three strengths he chose the middle between the second and the one nearest to noir. It is now the first style and what everybody starts with. `Mute` 0.5 brings it nearer to the film.
-The other six stay on F6 until he says they may go.
+(`ArtSource/noir.hlsl`): what has little colour (concrete, sky, rain, floor) goes grey and darker, what has much (neon, screens, red metal, enemy
+lights) gets two fifths more. Of three strengths he chose the middle between the second and the one nearest to noir. It is now the first style and what everybody starts with. 
 
 ## 2027-01-01, evening: six looks to choose from, cover, bodies that hold together
 

@@ -1,4 +1,6 @@
 #include "BLMovementComponent.h"
+#include "BLHooks.h"
+#include "BLSwing.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "CollisionShape.h"
@@ -40,7 +42,7 @@ int32 UBLMovementComponent::GetHooks() const
 
 float UBLMovementComponent::GetMaxSpeed() const
 {
-	if (IsDashing()) { return DashSpeed * 1.5f; }
+	if (IsDashing()) { return 2400.f; }
 	if (bSliding && IsMovingOnGround())
 	{
 		return 0.f; // no input speed while sliding: the slide only coasts and brakes
@@ -80,19 +82,7 @@ void UBLMovementComponent::UpdateCharacterStateBeforeMovement(float DeltaSeconds
 {
 	if (CharacterOwner)
 	{
-		if (IsDashing())
-		{
-			FHitResult Wall;
-			const bool bLeft = FVector::Dist2D(UpdatedComponent->GetComponentLocation(), DashFrom) > 130.0;
-			if (!IsMovingOnGround() || Now() > DashUntil) { DashUntil = -10.0; }
-			else if (bLeft && FindCover(Wall)) { DashUntil = -10.0; TakeCover(); }
-			else
-			{
-				const double Fast = FMath::Max(static_cast<double>(DashSpeed), Velocity.Size2D());
-				Velocity = FVector(DashWay.X * Fast, DashWay.Y * Fast, Velocity.Z);
-				Acceleration = DashWay * GetMaxAcceleration();
-			}
-		}
+		if (IsDashing()) { StepDash(DeltaSeconds); }
 		if (bCover) { StepCover(DeltaSeconds); }
 		else if (Now() >= CoverLookAt)
 		{
@@ -109,6 +99,7 @@ void UBLMovementComponent::UpdateCharacterStateBeforeMovement(float DeltaSeconds
 			bHopped = false;
 			WallChain = 0;
 			bWantsToCrouch = bSlideHeld;
+			if (bCoverHeld && Now() - CoverPressedAt < 0.5) { TakeCover(); } // pressed a moment too early
 		}
 		else if (!bGround) { AirSpeed = static_cast<float>(Velocity.Size2D()); }
 		bWasInAir = !bGround;
@@ -138,6 +129,7 @@ void UBLMovementComponent::UpdateCharacterStateBeforeMovement(float DeltaSeconds
 			TryStartSlide(); // also catches landing with the slide key held
 		}
 
+		if (bCoverHeld && Now() >= HangAllowedAt && (MovementMode == MOVE_Falling || IsWallRunning() || (IsGrappling() && !bFrame))) { Hang(); }
 		if (MovementMode == MOVE_Falling && !(Velocity.Z < 300.0 && TryStartMantle())) // grabs a ledge by itself in the air
 		{
 			TryStartWallRun();
@@ -294,7 +286,8 @@ bool UBLMovementComponent::HandleJump()
 	if (IsHanging())
 	{
 		const FVector Eyes = UpdatedComponent->GetForwardVector(), Along = FVector::VectorPlaneProject(Eyes, WallNormal).GetSafeNormal2D();
-		Velocity = (Along.IsNearlyZero() ? WallNormal : Along) * HangSpeed; // all he came with goes into the kick
+		Velocity = (Along.IsNearlyZero() ? WallNormal : Along) * FMath::Max(static_cast<double>(HangLeast), Velocity.Size2D());
+		HangAllowedAt = Now() + 0.45; // the key may still be down
 		CharacterOwner->JumpCurrentCount = 1;
 		KickOff();
 		return true;
@@ -510,6 +503,11 @@ bool UBLMovementComponent::StartGrapple(const FHitResult& Hook)
 	}
 	GrapplePoint = Hook.ImpactPoint;
 	GrappleTime = 0.f;
+	RopeLength = TNumericLimits<double>::Max();
+	HookPart = Hook.Component;
+	HookItem = Hook.Item;
+	FTransform Part;
+	HookLocal = FBLHooks::Follow(HookPart.Get(), HookItem, Part) ? Part.InverseTransformPosition(GrapplePoint) : GrapplePoint;
 	if (IsMovingOnGround())
 	{
 		Velocity.Z = bFrame ? FrameUp : 350.0; // leave the floor cleanly
@@ -532,6 +530,7 @@ void UBLMovementComponent::StopGrapple()
 	{
 		HookBackAt[HookOut] = Now() + GrappleCooldown;
 		Velocity.Z = FMath::Max(Velocity.Z, 0.0) + 220.0; // a small lift, so letting go feels good
+		AirSpeed = static_cast<float>(Velocity.Size2D());
 		SetMovementMode(MOVE_Falling);
 	}
 }
@@ -543,8 +542,10 @@ void UBLMovementComponent::PhysGrapple(float DeltaTime, int32 Iterations)
 		return;
 	}
 	GrappleTime += DeltaTime;
+	if (FTransform Part; FBLHooks::Follow(HookPart.Get(), HookItem, Part)) { GrapplePoint = Part.TransformPosition(HookLocal); }
 	const FVector To = GrapplePoint - UpdatedComponent->GetComponentLocation();
-	if (To.Size() < 170.0 || GrappleTime > (bFrame ? FrameTime : GrappleMaxTime) || (bFrame && To.Size2D() < 150.0))
+	if (To.Size() < 170.0 || (!bFrame && GrappleTime > 0.1f && To.Size() > RopeLength + 600.0) || // it flew off without him
+		 GrappleTime > (bFrame ? FrameTime : GrappleMaxTime) || (bFrame && To.Size2D() < 150.0))
 	{
 		StopGrapple();
 		StartNewPhysics(DeltaTime, Iterations);
@@ -563,9 +564,11 @@ void UBLMovementComponent::PhysGrapple(float DeltaTime, int32 Iterations)
 		if (Bump.IsValidBlockingHit() && !IsWalkable(Bump)) { Velocity = FVector::VectorPlaneProject(Velocity, Bump.Normal); }
 		return;
 	}
-	// Pull toward the hook, let the player steer the swing, keep a little gravity.
-	Velocity += (To.GetSafeNormal() * GrapplePull + Acceleration * 0.35 + FVector::UpVector * GetGravityZ() * 0.3) * DeltaTime;
-	Velocity = Velocity.GetClampedToMaxSize(GrappleMaxSpeed);
+	BLSwing::FRope Rope;
+	Rope.Pull = GrapplePull;
+	Rope.Reel = GrappleReel;
+	Rope.Fastest = FMath::Max(static_cast<double>(GrappleMaxSpeed), Velocity.Size() - 300.0 * DeltaTime); // who comes faster only loses it slowly
+	BLSwing::Step(Rope, UpdatedComponent->GetComponentLocation(), GrapplePoint, CharacterOwner->GetControlRotation().Vector(), Acceleration, static_cast<double>(DeltaTime), Velocity, RopeLength);
 
 	FHitResult Hit;
 	MoveAndSlide(Velocity * DeltaTime, Hit);
@@ -829,23 +832,65 @@ bool UBLMovementComponent::FindCover(FHitResult& OutWall) const
 
 bool UBLMovementComponent::TakeCover()
 {
-	FHitResult Wall;
 	if (bCover) { return false; }
 	if (!IsMovingOnGround()) { return Hang(); }
-	if (!FindCover(Wall)) { return DashToCover(); }
-	if (bSliding) { StopSlide(); }
-	bCover = true;
-	CoverNormal = Wall.ImpactNormal.GetSafeNormal2D();
-	CoverAway = 0.f;
-	bCoverLow = false;
-	Velocity = FVector::VectorPlaneProject(Velocity, CoverNormal).GetClampedToMaxSize2D(CoverSpeed);
+	FHitResult Wall;
+	FVector Place;
+	if (Velocity.Size2D() > 1000.0 || !FindCover(Wall) || !CoverSpot(Wall, Place)) { return DashToCover(); } // too fast to stop on the spot
+	EnterCover(Wall.ImpactNormal.GetSafeNormal2D());
 	return true;
+}
+
+void UBLMovementComponent::EnterCover(const FVector& Normal)
+{
+	if (bSliding) { StopSlide(); }
+	DashUntil = -10.0;
+	bCover = true;
+	CoverNormal = Normal;
+	CoverAway = CoverPast = 0.f;
+	bCoverLow = false;
+	CoverTop = UpdatedComponent->GetComponentLocation().Z + 110.0;
+	CoverSafe = UpdatedComponent->GetComponentLocation();
+	CoverCheckAt = Now() + 0.1;
+	Velocity = FVector::VectorPlaneProject(Velocity, CoverNormal).GetClampedToMaxSize2D(CoverSpeed);
+}
+
+double UBLMovementComponent::GetCoverHeight() const
+{
+	return CoverTop - (UpdatedComponent->GetComponentLocation().Z - CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+}
+
+bool UBLMovementComponent::IsFree(const FVector& Center) const
+{
+	// Crouched, and with the capsule's own rules: whatever stops him counts, walls nobody sees included
+	const UCapsuleComponent* Capsule = CharacterOwner->GetCapsuleComponent();
+	const double Lower = Capsule->GetScaledCapsuleHalfHeight() - GetCrouchedHalfHeight();
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BLCoverRoom), false, CharacterOwner);
+	return !GetWorld()->OverlapBlockingTestByChannel(Center - FVector::UpVector * Lower, FQuat::Identity, Capsule->GetCollisionObjectType(),
+		FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius() - 4.f, GetCrouchedHalfHeight() - 4.f), Params, FCollisionResponseParams(Capsule->GetCollisionResponseToChannels()));
+}
+
+bool UBLMovementComponent::CoverSpot(const FHitResult& Wall, FVector& OutCenter) const
+{
+	const UCapsuleComponent* Capsule = CharacterOwner->GetCapsuleComponent();
+	const double Radius = Capsule->GetScaledCapsuleRadius(), Half = Capsule->GetScaledCapsuleHalfHeight();
+	const FVector Here = UpdatedComponent->GetComponentLocation(), Beside = Wall.ImpactPoint + Wall.ImpactNormal.GetSafeNormal2D() * (Radius + CoverGap + 1.0);
+	FHitResult Floor, Block;
+	if (!TraceWorld(FVector(Beside.X, Beside.Y, Here.Z), FVector(Beside.X, Beside.Y, Here.Z - Half - 70.0), Floor) || Floor.bStartPenetrating || Floor.ImpactNormal.Z < 0.7) { return false; }
+	OutCenter = FVector(Beside.X, Beside.Y, Floor.ImpactPoint.Z + Half + 2.5);
+	if (FMath::Abs(OutCenter.Z - Here.Z) > 62.0 || !IsFree(OutCenter)) { return false; }
+	// The way there: his body, above what he steps over
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BLCoverWay), false, CharacterOwner);
+	const FVector Lift = FVector::UpVector * 20.0;
+	return !GetWorld()->SweepSingleByChannel(Block, Here + Lift, OutCenter + Lift, FQuat::Identity, Capsule->GetCollisionObjectType(),
+		FCollisionShape::MakeCapsule(Radius * 0.8f, Half - 24.f), Params, FCollisionResponseParams(Capsule->GetCollisionResponseToChannels())) || Block.Time > 0.97f;
 }
 
 void UBLMovementComponent::LeaveCover()
 {
 	if (!bCover) { return; }
 	bCover = bCoverLow = false;
+	bStaysInCover = false;
 	CoverLookAt = Now() + 0.3;
 	bWantsToCrouch = bSlideHeld;
 }
@@ -864,25 +909,29 @@ void UBLMovementComponent::StepCover(float DeltaSeconds)
 	const FVector Center = UpdatedComponent->GetComponentLocation(), Feet = Center - FVector::UpVector * Capsule->GetScaledCapsuleHalfHeight();
 	const FVector Low = Feet + FVector::UpVector * 45.0;
 	FHitResult Wall;
+	if (Now() >= CoverCheckAt) // never stuck in something: back to where he was free
+	{
+		CoverCheckAt = Now() + 0.1;
+		if (IsFree(Center)) { CoverSafe = Center; }
+		else { LeaveCover(); UpdatedComponent->SetWorldLocation(CoverSafe + CoverNormal * 6.0, false, nullptr, ETeleportType::TeleportPhysics); Velocity = FVector::ZeroVector; return; }
+	}
 	if (!IsMovingOnGround() || !TraceWorld(Low, Low - CoverNormal * (CoverReach + 25.0), Wall) || FMath::Abs(Wall.ImpactNormal.Z) > 0.25) { LeaveCover(); return; }
 	CoverNormal = FMath::VInterpTo(CoverNormal, Wall.ImpactNormal.GetSafeNormal2D(), DeltaSeconds, 14.f).GetSafeNormal2D();
 
 	// Walking away from it lets go
 	const FVector Wish = Acceleration.GetSafeNormal2D();
-	CoverAway = FVector::DotProduct(Wish, CoverNormal) > 0.75 ? CoverAway + DeltaSeconds : 0.f;
+	CoverAway = FVector::DotProduct(Wish, CoverNormal) > 0.5 ? CoverAway + DeltaSeconds : 0.f;
 	if (CoverAway > CoverLetGo) { LeaveCover(); return; }
 
 	// How high is it here?
 	FHitResult Hit;
-	const FVector Tall = Feet + FVector::UpVector * CoverTall;
-	bCoverLow = !TraceWorld(Tall, Tall - CoverNormal * (Wall.Distance + 25.0), Hit);
-	CoverTop = Feet.Z + CoverTall;
-	if (bCoverLow)
-	{
-		const FVector Over = Wall.ImpactPoint - CoverNormal * 8.0;
-		if (TraceWorld(FVector(Over.X, Over.Y, Feet.Z + CoverTall), FVector(Over.X, Over.Y, Feet.Z + 40.0), Hit) && !Hit.bStartPenetrating) { CoverTop = Hit.ImpactPoint.Z; }
-		if (CoverTop < Feet.Z + CoverLeast) { LeaveCover(); return; } // runs out into a kerb
-	}
+	const FVector Over = Wall.ImpactPoint - CoverNormal * 8.0;
+	double Top = Feet.Z + 200.0;
+	if (!TraceWorld(Feet + FVector::UpVector * 196.0, Feet + FVector::UpVector * 196.0 - CoverNormal * (Wall.Distance + 25.0), Hit)
+		&& TraceWorld(FVector(Over.X, Over.Y, Feet.Z + 198.0), FVector(Over.X, Over.Y, Feet.Z + 40.0), Hit) && !Hit.bStartPenetrating) { Top = Hit.ImpactPoint.Z; }
+	if (Top < Feet.Z + CoverLeast) { LeaveCover(); return; } // runs out into a kerb
+	CoverTop = Top;
+	bCoverLow = Top < Feet.Z + CoverTall;
 	bWantsToCrouch = bSlideHeld || bCoverLow;
 
 	// Does it go on to both sides? Something across the way is no end, only a stop
@@ -897,6 +946,8 @@ void UBLMovementComponent::StepCover(float DeltaSeconds)
 	double Push = FVector::DotProduct(Acceleration, Right), Going = FVector::DotProduct(Velocity, Right);
 	if (FMath::Abs(FVector::DotProduct(Wish, Right)) < 0.3) { Push = 0.0; } // into the wall is not along it
 	const auto Stops = [this](double Way) { return (Way > 0.0 && bCoverEnds[1]) || (Way < 0.0 && bCoverEnds[0]); };
+	CoverPast = Stops(Push) && !bStaysInCover ? CoverPast + DeltaSeconds : 0.f;
+	if (CoverPast > CoverRunsOut) { LeaveCover(); return; } // he wants to go on
 	if (Stops(Push)) { Push = 0.0; }
 	if (Stops(Going)) { Going = 0.0; }
 	Acceleration = Right * Push;
@@ -912,64 +963,93 @@ void UBLMovementComponent::StepCover(float DeltaSeconds)
 bool UBLMovementComponent::DashToCover()
 {
 	if (!IsMovingOnGround() || IsDashing()) { return false; }
+	const double Fast = Velocity.Size2D();
 	const FVector Wish = CharacterOwner->GetLastMovementInputVector().GetSafeNormal2D(), Ahead = Wish.IsNearlyZero() ? UpdatedComponent->GetForwardVector().GetSafeNormal2D() : Wish;
-	const FVector Feet = UpdatedComponent->GetComponentLocation() - FVector::UpVector * CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight(), Low = Feet + FVector::UpVector * 45.0;
-	for (const double Turn : { 0.0, 10.0, -10.0, 20.0, -20.0, 30.0, -30.0 })
+	const FVector Here = UpdatedComponent->GetComponentLocation(), Feet = Here - FVector::UpVector * CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight(), Low = Feet + FVector::UpVector * 45.0;
+	const double Reach = DashReach + FMath::Clamp(Fast - 700.0, 0.0, 1500.0) * 0.25; // he who runs needs the key earlier
+	for (const double Turn : { 0.0, 8.0, -8.0, 16.0, -16.0, 25.0, -25.0, 36.0, -36.0, 50.0, -50.0 })
 	{
 		const FVector Way = FRotator(0.0, Turn, 0.0).RotateVector(Ahead);
 		FHitResult Wall, High;
-		if (!TraceWorld(Low, Low + Way * DashReach, Wall) || Wall.bStartPenetrating || Wall.Distance < 90.f || FMath::Abs(Wall.ImpactNormal.Z) > 0.2) { continue; }
-		const FVector Over(Wall.ImpactPoint.X, Wall.ImpactPoint.Y, Feet.Z + CoverLeast);
-		if (!TraceWorld(Over - Way * 20.0, Over + Way * 25.0, High)) { continue; }
+		FVector Place;
+		if (!TraceWorld(Low, Low + Way * Reach, Wall) || Wall.bStartPenetrating || FMath::Abs(Wall.ImpactNormal.Z) > 0.2) { continue; }
+		const FVector Into = -Wall.ImpactNormal.GetSafeNormal2D(), Over(Wall.ImpactPoint.X, Wall.ImpactPoint.Y, Feet.Z + CoverLeast);
+		if (!TraceWorld(Over - Into * 20.0, Over + Into * 25.0, High) || !CoverSpot(Wall, Place)) { continue; }
 		if (bSliding) { StopSlide(); }
-		DashWay = Way;
-		DashFrom = UpdatedComponent->GetComponentLocation();
-		DashUntil = Now() + DashTime;
+		DashTo = Place;
+		DashNormal = -Into;
+		DashNearest = FVector::Dist2D(Here, Place);
+		DashNearestAt = Now();
+		DashUntil = Now() + 1.2;
 		return true;
 	}
 	return false;
 }
 
+void UBLMovementComponent::StepDash(float DeltaSeconds)
+{
+	const FVector To = DashTo - UpdatedComponent->GetComponentLocation();
+	const double Far = To.Size2D();
+	if (Far < DashNearest - 4.0) { DashNearest = Far; DashNearestAt = Now(); }
+	if (!IsMovingOnGround()) { DashUntil = -10.0; return; } // jumped out of it
+	if (Now() > DashUntil || Now() - DashNearestAt > 0.12) // something got in the way: he runs on as he was
+	{
+		DashUntil = -10.0;
+		Velocity = Velocity.GetClampedToMaxSize2D(SprintSpeed);
+		return;
+	}
+	if (Far < 14.0) { EnterCover(DashNormal); return; }
+	const double Run = FMath::Max(static_cast<double>(DashSpeed), FMath::Min(Velocity.Size2D(), 1900.0));
+	const double Speed = FMath::Min3(Run, FMath::Sqrt(2.0 * DashBrake * Far) + 120.0, Far / FMath::Max(DeltaSeconds, 0.001f)); // never past it
+	const FVector Way = To.GetSafeNormal2D();
+	Velocity = FVector(Way.X * Speed, Way.Y * Speed, Velocity.Z);
+	Acceleration = Way * GetMaxAcceleration();
+}
+
 // ---------------------------------------------------------------- wall hang
+
+void UBLMovementComponent::SetCoverHeld(bool bOn)
+{
+	if (bOn && !bCoverHeld) { CoverPressedAt = Now(); HangAllowedAt = FMath::Min(HangAllowedAt, Now()); }
+	bCoverHeld = bOn;
+	if (!bOn && IsHanging()) { RunOn(); }
+}
 
 bool UBLMovementComponent::Hang()
 {
 	if (IsHanging() || IsMantling() || IsOnEdge() || IsMovingOnGround()) { return false; }
-	const FVector Here = UpdatedComponent->GetComponentLocation(), Eyes = UpdatedComponent->GetForwardVector(), Right = UpdatedComponent->GetRightVector();
-	FHitResult Wall;
+	const FVector Here = UpdatedComponent->GetComponentLocation(), Eyes = UpdatedComponent->GetForwardVector(), Right = UpdatedComponent->GetRightVector(), Flies = Velocity.GetSafeNormal2D();
+	FHitResult Ground, Wall, High;
+	if (TraceWorld(Here, Here - FVector::UpVector * (CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + WallRunMinHeight), Ground)) { return false; }
 	bool bFound = false;
-	if (IsWallRunning()) { bFound = TraceWorld(Here, Here - WallNormal * (WallReach + 20.f), Wall); }
-	for (const FVector& Way : { Right, -Right, Eyes, (Eyes + Right).GetSafeNormal(), (Eyes - Right).GetSafeNormal(), -Eyes })
+	if (IsWallRunning()) { bFound = TraceWorld(Here, Here - WallNormal * HangReach, Wall); }
+	for (const FVector& Way : { Right, -Right, Flies, (Flies + Right).GetSafeNormal(), (Flies - Right).GetSafeNormal(), Eyes, -Eyes })
 	{
 		if (bFound) { break; }
-		bFound = TraceWorld(Here, Here + Way * (WallReach + 10.f), Wall) && FMath::Abs(Wall.ImpactNormal.Z) <= 0.2;
+		bFound = !Way.IsNearlyZero() && TraceWorld(Here, Here + Way * HangReach, Wall) && !Wall.bStartPenetrating && FMath::Abs(Wall.ImpactNormal.Z) <= 0.2;
 	}
-	FHitResult High;
-	if (!bFound || Wall.bStartPenetrating || !TraceWorld(Here + FVector::UpVector * 75.0, Here + FVector::UpVector * 75.0 - Wall.ImpactNormal * (WallReach + 40.f), High)) { return false; } // nothing to hold on to up there
+	const FVector Up = Here + FVector::UpVector * 75.0;
+	if (!bFound || Wall.bStartPenetrating || !TraceWorld(Up, Up - Wall.ImpactNormal * (HangReach + 30.f), High)) { return false; } // nothing to hold on to up there
 	if (IsGrappling()) { StopGrapple(); }
 	WallNormal = Wall.ImpactNormal.GetSafeNormal2D();
 	WallSide = FVector::DotProduct(WallNormal, Right) < 0.0 ? 1.f : -1.f;
-	const FVector Along = FVector::VectorPlaneProject(Velocity, WallNormal);
-	HangSpeed = FMath::Clamp(static_cast<float>(Velocity.Size2D()), HangLeast, HopMaxSpeed);
 	HangTime = 0.f;
 	bLetGo = false;
-	// He comes to rest a little behind his hand, where he sees it, and the hand goes no further than the wall does
-	const FVector Ahead = (Along.SizeSquared2D() > 2500.0 ? Along : FVector::VectorPlaneProject(Eyes, WallNormal)).GetSafeNormal2D(), Up = Here + FVector::UpVector * 75.0;
-	const double InFront = 52.0;
-	double Far = FMath::Min(Along.Size2D(), 1400.0) / HangStop + InFront;
-	FHitResult Hold;
-	while (Far > 0.0 && !TraceWorld(Up + Ahead * Far, Up + Ahead * Far - WallNormal * (WallReach + 40.f), Hold)) { Far -= 15.0; }
-	HangPoint = (Far > 0.0 ? Hold : High).ImpactPoint - FVector::UpVector * 10.0;
-	Velocity = Ahead * (FMath::Max(0.0, Far - InFront) * HangStop) + FVector::UpVector * FMath::Clamp(Velocity.Z, -150.0, 150.0);
+	HangPoint = High.ImpactPoint - FVector::UpVector * 10.0;
+	const FVector Along = FVector::VectorPlaneProject(Velocity, WallNormal); // what he had into the wall goes along it
+	const FVector Way = Along.SizeSquared2D() > 2500.0 ? Along.GetSafeNormal2D() : FVector::ZeroVector;
+	Velocity = Way * FMath::Max(Along.Size2D(), Velocity.Size2D() * 0.85) + FVector::UpVector * FMath::Clamp(Velocity.Z, -420.0, 260.0);
 	SetMovementMode(MOVE_Custom, EBLMove::Hang);
 	return true;
 }
 
+/** The key is up: with forward held he runs on along the wall with what speed he has left, else he drops. */
 void UBLMovementComponent::RunOn()
 {
-	if (!IsHanging()) { return; }
 	const FVector Along = FVector::VectorPlaneProject(UpdatedComponent->GetForwardVector(), WallNormal).GetSafeNormal2D();
-	Velocity = Along * HangSpeed + FVector::UpVector * 120.0;
+	HangAllowedAt = Now() + 0.1;
+	if (!HoldsForward() || Along.IsNearlyZero()) { bLetGo = true; return; }
+	Velocity = Along * FMath::Max(Velocity.Size2D(), 620.0) + FVector::UpVector * 120.0;
 	WallRunTime = WallRunMaxTime * 0.35f; // a shorter run than the first
 	SetMovementMode(MOVE_Custom, EBLMove::WallRun);
 }
@@ -977,23 +1057,36 @@ void UBLMovementComponent::RunOn()
 void UBLMovementComponent::PhysHang(float DeltaTime, int32 Iterations)
 {
 	if (DeltaTime < MIN_TICK_TIME) { return; }
-	HangTime += DeltaTime;
-	HangSpeed = FMath::Max(HangLeast, HangSpeed - HangLoses * DeltaTime);
 	const FVector Here = UpdatedComponent->GetComponentLocation();
 	FHitResult Wall;
-	if (bLetGo || !TraceWorld(Here, Here - WallNormal * (WallReach + 25.f), Wall))
+	if (bLetGo || !TraceWorld(Here, Here - WallNormal * (HangReach + 25.f), Wall))
 	{
 		LastWallNormal = WallNormal;
 		SameWallAllowedAt = WallRunAllowedAt = Now() + 0.4;
+		HangAllowedAt = FMath::Max(HangAllowedAt, Now() + 0.35);
 		if (!bLetGo) { WallLateUntil = Now() + WallLateTime; }
 		CharacterOwner->JumpCurrentCount = 1;
 		LeaveToFalling(DeltaTime, Iterations);
 		return;
 	}
 	WallNormal = Wall.ImpactNormal.GetSafeNormal2D();
-	const double Keep = FMath::Exp(-HangStop * DeltaTime), Tired = FMath::Clamp((HangTime - HangHold) / 1.5f, 0.f, 1.f);
-	Velocity = FVector(Velocity.X * Keep, Velocity.Y * Keep, FMath::Lerp(Velocity.Z * Keep, -static_cast<double>(HangSlip), Tired));
-	if (Tired > 0.0) { HangPoint.Z += Velocity.Z * DeltaTime; }
+
+	// The hand drags along the wall and takes his speed, harder when the wall is about to end
+	const FVector Along = FVector::VectorPlaneProject(Velocity, WallNormal), Way = Along.GetSafeNormal2D(), Up = Here + FVector::UpVector * 75.0;
+	const double Had = Along.Size2D(), Stop = Had * Had / (2.0 * HangBrake) + 52.0;
+	FHitResult Hold;
+	const bool bEnds = Had > 1.0 && !TraceWorld(Up + Way * Stop, Up + Way * Stop - WallNormal * (HangReach + 30.f), Hold);
+	const double Speed = FMath::Max(0.0, Had - HangBrake * (bEnds && Had < 1100.0 ? 2.6 : 1.0) * DeltaTime);
+	if (Had > 90.0) // the hand is a little in front of him, where he sees it
+	{
+		const FVector Front = Up + Way * 52.0;
+		if (TraceWorld(Front, Front - WallNormal * (HangReach + 30.f), Hold)) { HangPoint = FMath::VInterpTo(HangPoint, Hold.ImpactPoint - FVector::UpVector * 10.0, DeltaTime, 26.f); }
+	}
+	else { HangTime += DeltaTime; }
+	const double Tired = FMath::Clamp((HangTime - HangHold) / 1.5f, 0.f, 1.f);
+	const double Rise = Velocity.Z * FMath::Exp(-7.0 * DeltaTime);
+	Velocity = Way * Speed + FVector::UpVector * FMath::Lerp(Rise, -static_cast<double>(HangSlip), Tired);
+	if (Had <= 90.0) { HangPoint.Z += Tired > 0.0 ? Velocity.Z * DeltaTime : 0.0; }
 	const double Gap = CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleRadius() + 10.0;
 	FHitResult Hit;
 	MoveAndSlide(Velocity * DeltaTime + WallNormal * ((Gap - Wall.Distance) * FMath::Min(1.0, DeltaTime * 12.0)), Hit);

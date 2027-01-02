@@ -143,10 +143,6 @@ void ABLHUD::DrawHUD()
 	DrawPanels(*Player);
 	DrawMoves(*Player);
 	DrawStealth(*Player);
-	if (PC && FPlatformTime::Seconds() < PC->StyleShownUntil)
-	{
-		if (const UBLProgress* Progress = UBLProgress::Get(this)) { Scrawl(FString::Printf(TEXT("%d  %s"), Progress->Style + 1, BLLook::StyleNames[Progress->Style]), W * 0.5f, 150.f * S, 54.f, HudWhite, EFace::Spray, EAlign::Center); }
-	}
 	DrawPopup(*Player);
 	DrawFps();
 	DrawGear(*Player);
@@ -367,6 +363,14 @@ void ABLHUD::DrawSight(const ABLCharacter& Player)
 {
 	const float X = W * 0.5f, Y = H * 0.5f;
 	const double Time = GetWorld()->GetTimeSeconds();
+	if (FVector Spot; Player.GetHookSpot(Spot)) // two small brackets where the hook would hold
+	{
+		const FVector At = Project(Spot);
+		const float R = 11.f * S, Tip = 5.f * S;
+		FLinearColor Ink = Player.GetOperator().Accent;
+		Ink.A = 0.85f;
+		if (At.Z > 0.0) { for (const float Side : { -1.f, 1.f }) { Stroke(At.X + Side * R, At.Y - R, At.X + Side * R, At.Y + R, Ink, 2.2f * S); Stroke(At.X + Side * R, At.Y - R, At.X + Side * (R - Tip), At.Y - R, Ink, 2.2f * S); Stroke(At.X + Side * R, At.Y + R, At.X + Side * (R - Tip), At.Y + R, Ink, 2.2f * S); } }
+	}
 	// Aimed in, the sight on the gun or the scope does the job
 	if (!Player.IsAiming() && Player.GetCoverView() < 0.5f)
 	{
@@ -482,7 +486,7 @@ void ABLHUD::DrawMoves(const ABLCharacter& Player)
 		{ TEXT("Shift"), TEXT("Sprint"),   MakeArrayView(Sprint), bSprint },
 		{ TEXT("Space"), TEXT("Jump"),     MakeArrayView(Jump),   Kit->IsFalling() },
 		{ TEXT("C"),     TEXT("Slide"),    MakeArrayView(Slide),  Kit->IsSliding() },
-		{ Kit->IsWallRunning() || Kit->IsHanging() ? TEXT("E") : TEXT("W"), Kit->IsHanging() ? TEXT("Run on") : Kit->IsWallRunning() ? TEXT("Hang") : TEXT("Wall run"), MakeArrayView(Wall), Kit->IsWallRunning() || Kit->IsHanging() },
+		{ Kit->IsWallRunning() || Kit->IsHanging() ? TEXT("E") : TEXT("W"), Kit->IsHanging() ? TEXT("Hold on") : Kit->IsWallRunning() ? TEXT("Hang") : TEXT("Wall run"), MakeArrayView(Wall), Kit->IsWallRunning() || Kit->IsHanging() },
 		{ TEXT("W"),     Kit->IsPeeking() ? TEXT("Peek") : TEXT("Climb"), MakeArrayView(Climb), Kit->IsMantling() || Kit->IsOnEdge() },
 		{ TEXT("Q"),     Kit->IsFrameGrappling() ? TEXT("Frame") : TEXT("Grapple"), MakeArrayView(Hook),   Kit->IsGrappling() },
 	};
@@ -509,6 +513,15 @@ void ABLHUD::DrawStealth(const ABLCharacter& Player)
 {
 	const UBLMovementComponent* Kit = Player.GetKit();
 	const float X = W * 0.5f, Y = H - 262.f * S;
+	if (Kit->IsHanging()) // how long his arm holds out
+	{
+		const float Left = Kit->GetHangLeft(), Wide = 190.f * S;
+		const FLinearColor Arm = Left < 0.25f ? HudRed : Player.GetOperator().Accent;
+		Write(Kit->IsHandDragging() ? TEXT("Braking") : TEXT("Hold E"), X, Y - 14.f * S, 24.f, HudWhite, EAlign::Center, true, true);
+		DrawRect(HudGlass, X - Wide * 0.5f, Y + 6.f * S, Wide, 6.f * S);
+		DrawRect(Arm, X - Wide * 0.5f, Y + 6.f * S, Wide * Left, 6.f * S);
+		return;
+	}
 	const bool bHiding = Kit->IsInCover() || (Kit->IsCrouching() && !Kit->IsSliding());
 	if (!bHiding)
 	{

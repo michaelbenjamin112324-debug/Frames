@@ -15,7 +15,6 @@ class FRAMES_API ABLPlayerController : public APlayerController
 	GENERATED_BODY()
 
 public:
-	double StyleShownUntil = 0.0; // the HUD writes the name of a new style for a moment
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void SetupInputComponent() override;
@@ -60,8 +59,6 @@ public:
 
 private:
 	void PausePressed();
-	/** The next art style, while playing. */
-	void NextStyle();
 	void ScoreboardPressed() { bScoreboardHeld = true; }
 	void ScoreboardReleased() { bScoreboardHeld = false; }
 	void OpenMenu(bool bMainMenu);

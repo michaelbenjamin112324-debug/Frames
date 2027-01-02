@@ -269,7 +269,7 @@ void ABLGameMode::BuildArena()
 	{
 		Post->bUnbound = true;
 		Post->Settings.bOverride_AutoExposureBias = true; Post->Settings.AutoExposureBias = 0.35f; // the desert is darker than the maps
-		BLLook::SetStyle(World);
+		BLLook::Dress(World);
 	}
 
 	// The layout is in BLArenaPieces.inl

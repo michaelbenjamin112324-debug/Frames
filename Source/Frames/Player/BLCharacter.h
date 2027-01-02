@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "BLHooks.h"
 #include "BLWeaponData.h"
 #include "GameFramework/Character.h"
 #include "BLCharacter.generated.h"
@@ -119,6 +120,8 @@ public:
 	FVector EyeAt() const { return GetActorLocation() + EyeOff; }
 	/** Leaning out of cover: his head can be seen and hit there. */
 	bool IsLeaningOut() const;
+	/** Where the grapple would hold on right now. */
+	bool GetHookSpot(FVector& Out) const { Out = HookSeen; return bHookSeen; }
 	/** 0 through his eyes, 1 from behind his shoulder. */
 	float GetCoverView() const { return CoverView; }
 	/** How sure the surest enemy is of him: 0 nobody knows, 1 recognised, 2 somebody is looking at him. */
@@ -151,6 +154,7 @@ private:
 	void ThrowGear(int32 Slot, float Fuse);
 	void SprayPressed();
 	void CoverPressed();
+	void CoverReleased();
 	/** Where the camera is: in his head, leaning out of cover, or behind his shoulder. */
 	void PlaceCamera(float DeltaSeconds);
 	/** His own body, seen from behind while he is in cover. */
@@ -185,7 +189,8 @@ private:
 	void AutoPlay(float DeltaSeconds);
 	void SneakPlay(float DeltaSeconds);
 	void HangPlay(float DeltaSeconds);
-	struct FAuto { float Think = 0.f, Jump = 0.5f, Hook = 2.f, Hang = 0.f, Top = 0.f, Way5 = 0.f, Clock = 0.f, Road = 0.f, Nade = 3.f, Yank = 5.f; TArray<FVector> Path; double Way = 0.0, Next = 0.0; bool bSees = false, bDown = false; TWeakObjectPtr<class ABLBot> Foe; int32 Phase = 0, Covers = 0, Ends = 0, Hangs = 0, Dashes = 0; float Cling = 0.f; float Since = 0.f; double Side = 1.0; } Auto;
+	void CoverPlay(float DeltaSeconds);
+	struct FAuto { float Think = 0.f, Jump = 0.5f, Hook = 2.f, Hang = 0.f, Top = 0.f, Way5 = 0.f, Clock = 0.f, Road = 0.f, Nade = 3.f, Yank = 5.f; TArray<FVector> Path; double Way = 0.0, Next = 0.0; bool bSees = false, bDown = false; TWeakObjectPtr<class ABLBot> Foe; int32 Phase = 0, Covers = 0, Ends = 0, Hangs = 0, Dashes = 0, Tries = 0, Stuck = 0, Inside = 0; FVector Mark = FVector::ZeroVector; float Cling = 0.f; float Since = 0.f; double Side = 1.0; } Auto;
 	/** Sounds and particles that follow from how he moves. */
 	void UpdateEffects(float DeltaSeconds);
 	FVector Feet() const;
@@ -277,6 +282,11 @@ private:
 	float CoverView = 0.f, Noticed = 0.f, NoticeLeft = 0.f, CoverShoulder = 1.f;
 	bool bWasCovered = false, bWasHanging = false;
 	bool bCoverClear = true; // far enough out to shoot
+	float SelfBent = 0.f, SelfSits = 0.f;
+	FBLHooks Hooks;
+	FVector HookSeen = FVector::ZeroVector;
+	bool bHookSeen = false;
+	float HookLookLeft = 0.f;
 	BLWeapons::FOutfit SelfSuit;
 	bool bSelfDressed = false;
 	int32 SelfGun = -1;

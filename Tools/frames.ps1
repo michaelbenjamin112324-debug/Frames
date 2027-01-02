@@ -9,8 +9,7 @@
 #   Tools\frames check MyMap        measure routes, spawns and sight lines
 #   Tools\frames play  MyMap [-East] a short match without a window: crashes, frame rate, two pictures
 #                       [-Graphics 0] level 0 to 2   [-Width 2560] picture size   [-Try "r.X=1;r.Y=2"] more settings
-#                       film [-Styles] every moment once in each art style (BLLook::SetStyle)
-#                       [-Sneak] the player goes from cover to cover instead, also with film -Eyes. [-Hang] hangs on walls and swings with both hooks
+#                       [-Sneak] the player goes from cover to cover instead, also with film -Eyes. [-Hang] hangs on walls and swings with both hooks. [-Cover] is thrown at walls and takes cover
 #                       The player runs, hops, grapples and shoots by himself. [-Still] he stands
 #   Tools\frames film  MyMap        pictures along the camera path in Tools\film\MyMap.txt, upright for shorts, in Saved\Film\MyMap. [-Eyes] instead through the eyes of the player, who plays by himself. [-Falls] soldiers knocked over and getting up. [-Menu] the frame screen
 #   Tools\frames tour               every map on the Maps page in one session
@@ -18,7 +17,7 @@
 #   Tools\frames package           the finished game without the editor, in Saved\Package. Takes a while the first time
 #                       Tools\frames play MyMap -Packaged   the same match in the finished game
 # Unreal is looked for in the usual places. Set UE_ROOT to its folder if it is somewhere else.
-param([Parameter(Mandatory)][ValidateSet('compile','look','kit','people','cloth','new','build','check','play','film','tour','open','package')][string]$Do, [string]$Map, [switch]$East, [int]$Seconds = 35, [int]$Graphics = -1, [string]$Try = "", [int]$Width = 1920, [switch]$Stats, [switch]$Packaged, [switch]$Still, [switch]$Eyes, [switch]$Falls, [switch]$Sneak, [switch]$Hang, [switch]$Styles, [switch]$Menu)
+param([Parameter(Mandatory)][ValidateSet('compile','look','kit','people','cloth','new','build','check','play','film','tour','open','package')][string]$Do, [string]$Map, [switch]$East, [int]$Seconds = 35, [int]$Graphics = -1, [string]$Try = "", [int]$Width = 1920, [switch]$Stats, [switch]$Packaged, [switch]$Still, [switch]$Eyes, [switch]$Falls, [switch]$Sneak, [switch]$Hang, [switch]$Cover, [switch]$Menu)
 $Game = Split-Path $PSScriptRoot; $Project = "$Game\Frames.uproject"; $Kit = "$Game\ArtSource\ArenaKit"; $Logs = "$Game\Saved\Workflow"
 New-Item -ItemType Directory -Force $Logs | Out-Null
 function Stop-Here($Text) { Write-Host $Text -ForegroundColor Red; exit 1 }
@@ -63,7 +62,7 @@ function Start-Match([string]$Level, [string]$Vars, [string]$Until, [int]$Limit)
     }
     $crashed = $p.HasExited; if (-not $crashed) { Stop-Process -Id $p.Id -Force -Confirm:$false }
     Start-Sleep 1; $fps = Select-String $log -Pattern 'BOTLOG fps (\d+)' | ForEach-Object { $_.Matches[0].Groups[1].Value }
-    Select-String $log -Pattern 'BOTLOG map test|BOTLOG match over|BOTLOG (fall|hang|hook|let go)|BOTLOG (soldier|no animation|Manny|coat)|Fatal error|Ensure condition' | ForEach-Object { $_.Line -replace '^(\[.*?\])+', '' } | ForEach-Object { $_.Substring(0, [Math]::Min(150, $_.Length)) }
+    Select-String $log -Pattern 'BOTLOG map test|BOTLOG match over|BOTLOG (fall|hang|hook|let go|cover)|BOTLOG (soldier|no animation|Manny|coat)|Fatal error|Ensure condition' | ForEach-Object { $_.Line -replace '^(\[.*?\])+', '' } | ForEach-Object { $_.Substring(0, [Math]::Min(150, $_.Length)) }
     "crashed: $crashed   finished: $done   frames per second: $($fps -join ' ')"
     Select-String $log -Pattern 'BOTLOG (fps|me)' | Select-Object -Last 6 | ForEach-Object { $_.Line -replace '^(\[.*?\])+', '' }
     if ($Stats) { Select-String $log -Pattern 'LogStats|LogRHI' | ForEach-Object { $_.Line -replace '^(\[.*?\])+', '' } | Set-Content "$Logs\stats-$name.txt" -Encoding UTF8 }
@@ -105,15 +104,15 @@ switch ($Do) {
     'cloth' { $Level = 'all'; Invoke-InUnreal "$PSScriptRoot\make_cloth.py" 600 }
     'check' { Invoke-InUnreal "$PSScriptRoot\check_map.py" 300 }
     'play' {
-        Invoke-WithoutSaving { Start-Match $Level "bl.Side=$([int]$East.IsPresent),bl.Graphics=$Graphics,bl.Try=$Try,bl.Stats=$([int]$Stats.IsPresent),bl.AutoPlay=$(if ($Hang) { 3 } elseif ($Sneak) { 2 } else { [int](-not $Still) })" '' ($Seconds + 200) }
+        Invoke-WithoutSaving { Start-Match $Level "bl.Side=$([int]$East.IsPresent),bl.Graphics=$Graphics,bl.Try=$Try,bl.Stats=$([int]$Stats.IsPresent),bl.AutoPlay=$(if ($Cover) { 4 } elseif ($Hang) { 3 } elseif ($Sneak) { 2 } else { [int](-not $Still) })" '' ($Seconds + 200) }
         foreach ($shot in 'menu', 'match') { Copy-Item "$Game\Saved\Screenshots\WindowsEditor\ak_$shot.png" "$Logs\$Level-$shot.png" -Force -ErrorAction SilentlyContinue }
         "Pictures: $Logs\$Level-menu.png and $Level-match.png"
     }
     'film' {
-        if (-not ($Eyes -or $Falls -or $Menu)) { Copy-Item "$PSScriptRoot\film\$Short.txt" "$Logs\film.txt" -Force }; if ($Styles) { $Eyes = $true }; if ($Styles -or $Menu -or $Hang) { $Height = 1080 } else { $Width = 1080; $Height = 1920 }; $shots = "$Game\Saved\Screenshots\WindowsEditor"
+        if (-not ($Eyes -or $Falls -or $Menu)) { Copy-Item "$PSScriptRoot\film\$Short.txt" "$Logs\film.txt" -Force }; if ($Menu -or $Hang -or $Cover) { $Height = 1080 } else { $Width = 1080; $Height = 1920 }; $shots = "$Game\Saved\Screenshots\WindowsEditor"
         Remove-Item "$shots\ak_photo_*.png" -ErrorAction SilentlyContinue
-        Invoke-WithoutSaving { Start-Match $Level $(if ($Eyes) { "bl.PhotoTour=$(if ($Styles) { 'styles' } else { 'eyes' }),bl.AutoPlay=$(if ($Hang) { 3 } elseif ($Sneak) { 2 } else { 1 }),bl.Graphics=2" } elseif ($Falls) { 'bl.PhotoTour=falls,bl.Graphics=2' } elseif ($Menu) { 'bl.PhotoTour=menu,bl.AutoStart=0,bl.Graphics=2' } else { 'bl.PhotoTour=film,bl.Graphics=2' }) 'photo tour done' 900 }
-        $to = "$Game\Saved\Film\$Short$(if ($Styles) { 'Styles' } elseif ($Hang) { 'Hang' } elseif ($Sneak) { 'Sneak' } elseif ($Eyes) { 'Eyes' } elseif ($Falls) { 'Falls' } elseif ($Menu) { 'Menu' })"; New-Item -ItemType Directory -Force $to | Out-Null; Move-Item "$shots\ak_photo_*.png" $to -Force; "Pictures: $((Get-ChildItem $to).Count) in $to"
+        Invoke-WithoutSaving { Start-Match $Level $(if ($Eyes) { "bl.PhotoTour=eyes,bl.AutoPlay=$(if ($Cover) { 4 } elseif ($Hang) { 3 } elseif ($Sneak) { 2 } else { 1 }),bl.Graphics=2" } elseif ($Falls) { 'bl.PhotoTour=falls,bl.Graphics=2' } elseif ($Menu) { 'bl.PhotoTour=menu,bl.AutoStart=0,bl.Graphics=2' } else { 'bl.PhotoTour=film,bl.Graphics=2' }) 'photo tour done' 900 }
+        $to = "$Game\Saved\Film\$Short$(if ($Cover) { 'Cover' } elseif ($Hang) { 'Hang' } elseif ($Sneak) { 'Sneak' } elseif ($Eyes) { 'Eyes' } elseif ($Falls) { 'Falls' } elseif ($Menu) { 'Menu' })"; New-Item -ItemType Directory -Force $to | Out-Null; Move-Item "$shots\ak_photo_*.png" $to -Force; "Pictures: $((Get-ChildItem $to).Count) in $to"
     }
     'tour' { Invoke-WithoutSaving { Start-Match '' 'bl.MapTest=1' 'map test done' 300 } }
     'package' {

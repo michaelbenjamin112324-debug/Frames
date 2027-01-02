@@ -69,13 +69,10 @@ namespace BLLook
 	void Paint(UStaticMeshComponent* Part, const FLinearColor& Color, EBLSurface Surface, float Wear = 0.6f);
 	void Glow(UStaticMeshComponent* Part, const FLinearColor& Color, float Strength = 6.f);
 
-	/** How the whole picture is drawn. Every map gets it when it starts, so it is tuned in this one place. Settings, F6 in a match, or bl.Style */
-	constexpr int32 NumStyles = 7;
-	extern const TCHAR* const StyleNames[NumStyles];
-	/** -1: what the player picked. */
-	void SetStyle(UWorld* World, int32 Style = -1);
-	/** The colour, grain, bloom and exposure of one style. */
-	void Grade(FPostProcessSettings& Look, int32 Style);
+	/** Neon noir, the one look of the game: gives it to every picture of a map, as bright as the player set it. Call again after he changed that. */
+	void Dress(UWorld* World);
+	/** The colour, grain, bloom and contrast. */
+	void Grade(FPostProcessSettings& Look);
 
 	/** Anything in /Game/Look, or null when it has not been imported. */
 	UMaterialInterface* FindMaterial(const TCHAR* Name);

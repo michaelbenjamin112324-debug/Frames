@@ -4,12 +4,13 @@
 #include "BLMovementComponent.h"
 #include "BLPlayerController.h"
 #include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 
 // Plays the player's part in tests and films: runs, hops, slides, grapples and shoots with the same functions the keys call.
 // A match where the player stands still says little about speed, and nothing about the moves.
-static TAutoConsoleVariable<int32> CVarAutoPlay(TEXT("bl.AutoPlay"), 0, TEXT("1: the player runs and fights by himself, for tests and films. 2: he sneaks from cover to cover. 3: wall hangs, then both hooks"));
+static TAutoConsoleVariable<int32> CVarAutoPlay(TEXT("bl.AutoPlay"), 0, TEXT("1: the player runs and fights by himself, for tests and films. 2: he sneaks from cover to cover. 3: wall hangs, then both hooks. 4: thrown at walls all over the map, takes cover and walks away"));
 
 void ABLCharacter::AutoPlay(float DeltaSeconds)
 {
@@ -17,6 +18,7 @@ void ABLCharacter::AutoPlay(float DeltaSeconds)
 	if (CVarAutoPlay.GetValueOnGameThread() == 0 || !Control || !Control->IsMatchRunning() || Control->IsMenuOpen() || Health <= 0.f || IsHidden()) { return; }
 	if (CVarAutoPlay.GetValueOnGameThread() == 2) { SneakPlay(DeltaSeconds); return; }
 	if (CVarAutoPlay.GetValueOnGameThread() == 3) { HangPlay(DeltaSeconds); return; }
+	if (CVarAutoPlay.GetValueOnGameThread() == 4) { CoverPlay(DeltaSeconds); return; }
 	const FVector Here = GetActorLocation(), Eye = EyeAt();
 	const float Speed = static_cast<float>(GetVelocity().Size());
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BLAutoPlay), false, this);
@@ -87,8 +89,8 @@ void ABLCharacter::AutoPlay(float DeltaSeconds)
 
 	// Feet: slide when fast, hop out of it, now and then the hook
 	Auto.Cling -= DeltaSeconds;
-	if (Kit->IsWallRunning() && Auto.Cling <= 0.f) { CoverPressed(); if (Kit->IsHanging()) { ++Auto.Hangs; Auto.Cling = 1.6f; } }
-	else if (Kit->IsHanging() && Auto.Cling <= 0.f) { if (Auto.Hangs % 2) { JumpPressed(); JumpReleased(); } else { CoverPressed(); } Auto.Cling = 2.5f; }
+	if (Kit->IsWallRunning() && Auto.Cling <= 0.f) { CoverPressed(); ++Auto.Hangs; Auto.Cling = 1.6f; }
+	else if (Kit->IsHanging() && Auto.Cling <= 0.f) { if (Auto.Hangs % 2) { JumpPressed(); JumpReleased(); } CoverReleased(); Auto.Cling = 2.5f; }
 	Auto.Jump -= DeltaSeconds;
 	if (Auto.Jump <= 0.f && !Kit->IsHanging())
 	{
@@ -144,7 +146,7 @@ void ABLCharacter::SneakPlay(float DeltaSeconds)
 		if (Auto.Path.IsEmpty()) { break; }
 		Look = (Auto.Path[0] - Here).GetSafeNormal2D();
 		AddMovementInput(Look);
-		if (Auto.Since > 1.6f && !Kit->IsDashing() && !Kit->IsInCover() && (Kit->MayTakeCover() || FMath::Frac(Auto.Since * 3.f) < 0.05f)) { CoverPressed(); if (Kit->IsDashing()) { ++Auto.Dashes; } }
+		if (Auto.Since > 1.6f && !Kit->IsDashing() && !Kit->IsInCover() && (Kit->MayTakeCover() || FMath::Frac(Auto.Since * 3.f) < 0.05f)) { CoverPressed(); CoverReleased(); if (Kit->IsDashing()) { ++Auto.Dashes; } }
 		if (Kit->IsInCover()) { ++Auto.Covers; Auto.Side = FMath::RandBool() ? 1.0 : -1.0; Next(1); }
 		break;
 	}
@@ -224,32 +226,41 @@ void ABLCharacter::HangPlay(float DeltaSeconds)
 		SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
 		GetController()->SetControlRotation(Side.Rotation());
 		Kit->SetMovementMode(MOVE_Falling);
-		Kit->Velocity = Side * 900.0;
+		Kit->Velocity = Side * (Auto.Hangs % 2 ? 900.0 : 1700.0);
 		Next(1);
 		break;
 	}
 	case 1: // along the wall
 		AddMovementInput(GetActorForwardVector());
-		if (Auto.Since > 0.45f) { CoverPressed(); UE_LOG(LogTemp, Display, TEXT("BOTLOG hang %d: %s"), Auto.Hangs, Kit->IsHanging() ? TEXT("holds") : TEXT("slipped")); if (Kit->IsHanging()) { ++Auto.Hangs; Next(2); } else { Next(0); } }
+		if (Auto.Since > 0.3f && !Kit->IsHanging()) { CoverPressed(); }
+		if (Kit->IsHanging() || Auto.Since > 0.6f)
+		{
+			UE_LOG(LogTemp, Display, TEXT("BOTLOG hang %d: %s at %.0f km/h"), Auto.Hangs, Kit->IsHanging() ? TEXT("holds") : TEXT("slipped"), GetVelocity().Size2D() * 0.036);
+			if (Kit->IsHanging()) { ++Auto.Hangs; Next(2); } else { CoverReleased(); Next(0); }
+		}
 		break;
 	case 2:
 		Look = Auto.Since < 1.f ? (Along + Normal * 0.15).GetSafeNormal() : (Normal * 0.6 + Along - FVector(0, 0, 0.12)).GetSafeNormal();
 		if (Auto.Since > 0.5f && Auto.Since < 1.9f && !bFiring) { FirePressed(); }
 		if (Auto.Since > 1.9f && bFiring) { FireReleased(); }
 		if (Auto.Since > 2.1f) { Look = (Along + Normal * 0.25).GetSafeNormal(); }
-		if (!Kit->IsHanging()) { FireReleased(); Next(0); }
-		else if (Auto.Since > 2.7f) { if (Auto.Hangs % 3 == 0) { CoverPressed(); Next(5); } else { JumpPressed(); JumpReleased(); Next(3); } }
+		if (!Kit->IsHanging()) { FireReleased(); CoverReleased(); Next(0); }
+		else if (Auto.Since > 2.7f) { if (Auto.Hangs % 4 == 0) { CoverReleased(); Next(5); } else { JumpPressed(); JumpReleased(); CoverReleased(); Next(3); } }
 		break;
-	case 3: // one hook, and while it recharges the other
+	case 3: // swings on one hook, and while it recharges on the other: up at it to throw it, then ahead
 	case 4:
-		if (Auto.Since > 0.2f && !Kit->IsGrappling() && Auto.Since < 1.f)
+	case 6:
+		AddMovementInput(GetActorForwardVector());
+		if (Kit->IsGrappling()) { Look = FRotator(4.0, Auto.Way, 0.0).Vector(); }
+		else if (Auto.Since < 0.5f)
 		{
-			FHitResult Best; // the furthest thing in reach, all around
-			for (double Yaw = 0.0; Yaw < 360.0; Yaw += 20.0) { if (Hits(EyeAt(), EyeAt() + FRotator(18.0, Yaw, 0.0).Vector() * Kit->GrappleRange, Hit) && Hit.Distance > FMath::Max(500.f, Best.Distance)) { Best = Hit; } }
-			if (Best.bBlockingHit && Kit->StartGrapple(Best)) { Auto.Way = (Best.ImpactPoint - EyeAt()).Rotation().Yaw; UE_LOG(LogTemp, Display, TEXT("BOTLOG hook %d, %d left"), Auto.Phase - 2, Kit->GetHooks()); }
+			FHitResult Open; // the way with the most room
+			double Best = 0.0;
+			for (double Yaw = 0.0; Yaw < 360.0; Yaw += 30.0) { const FVector To = GetActorLocation() + FRotator(0.0, Yaw, 0.0).Vector() * 3000.0; const double Room = Hits(GetActorLocation(), To, Open) ? Open.Distance : 3000.0; if (Room > Best) { Best = Room; Auto.Way = Yaw; } }
+			Look = FRotator(32.0, Auto.Way, 0.0).Vector();
+			if (Auto.Since > 0.22f) { GrapplePressed(); if (Kit->IsGrappling()) { UE_LOG(LogTemp, Display, TEXT("BOTLOG hook: %.0f m away, %.0f m up, %d left"), FVector::Dist(Kit->GetGrapplePoint(), GetActorLocation()) * 0.01, (Kit->GetGrapplePoint().Z - GetActorLocation().Z) * 0.01, Kit->GetHooks()); } }
 		}
-		if (Kit->IsGrappling()) { Look = FRotator(14.0, Auto.Way, 0.0).Vector(); }
-		if (Auto.Since > 1.f) { UE_LOG(LogTemp, Display, TEXT("BOTLOG let go, hooks ready %d, %.0f km/h"), Kit->GetHooks(), GetVelocity().Size() * 0.036f); GrappleReleased(); Next(Auto.Phase == 3 ? 4 : 5); }
+		if (Auto.Since > 1.7f) { UE_LOG(LogTemp, Display, TEXT("BOTLOG let go: %.0f km/h, %.0f m above the ground"), GetVelocity().Size() * 0.036, Hits(GetActorLocation(), GetActorLocation() - FVector(0, 0, 4000), Hit) ? Hit.Distance * 0.01 : 99.0); GrappleReleased(); Next(Auto.Phase == 3 ? 4 : Auto.Phase == 4 ? 6 : 5); }
 		break;
 	default:
 		AddMovementInput(GetActorForwardVector());
@@ -258,4 +269,73 @@ void ABLCharacter::HangPlay(float DeltaSeconds)
 	}
 	if (Ammo == 0) { Reload(); }
 	GetController()->SetControlRotation(FMath::RInterpTo(GetControlRotation(), Look.Rotation(), DeltaSeconds, 6.f));
+}
+
+/** Runs at walls from everywhere and at every speed and presses the cover key. Says how high the cover was and whether he ever got stuck. */
+void ABLCharacter::CoverPlay(float DeltaSeconds)
+{
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BLCoverPlay), false, this);
+	const auto Next = [this](int32 Phase) { Auto.Phase = Phase; Auto.Since = 0.f; };
+	Health = 100.f;
+	Auto.Since += DeltaSeconds;
+	const FVector Here = GetActorLocation();
+	FHitResult Hit;
+	if (Auto.Phase > 0 && !Kit->IsFree(Here)) { ++Auto.Inside; }
+	switch (Auto.Phase)
+	{
+	case 0:
+	{
+		CoverReleased();
+		for (int32 Try = 0; Try < 30; ++Try) // somewhere on the floor, as often at the edge of the map as in the middle
+		{
+			FVector At(FMath::FRandRange(-4000.0, 4000.0), FMath::FRandRange(-2400.0, 2400.0), 0.0);
+			if (!GetWorld()->LineTraceSingleByObjectType(Hit, FVector(At.X, At.Y, 330.0), FVector(At.X, At.Y, -40.0), FCollisionObjectQueryParams(ECC_WorldStatic), Params) || Hit.bStartPenetrating || Hit.ImpactNormal.Z < 0.9) { continue; }
+			At = Hit.ImpactPoint + FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 3.0);
+			FHitResult Roof;
+			if (!Kit->IsFree(At) || GetWorld()->LineTraceSingleByObjectType(Roof, At, At + FVector(0, 0, 60), FCollisionObjectQueryParams(ECC_WorldStatic), Params)) { continue; }
+			double Edge = 0.0; // inside the outer walls: the city has floors too
+			for (const double Yaw : { 0.0, 90.0, 180.0, 270.0 }) { Edge += GetWorld()->LineTraceSingleByObjectType(Roof, At + FVector(0, 0, 90), At + FVector(0, 0, 90) + FRotator(0.0, Yaw, 0.0).Vector() * 9000.0, FCollisionObjectQueryParams(ECC_WorldStatic), Params) ? 1.0 : 0.0; }
+			if (Edge < 4.0) { continue; }
+			const FVector Way = FRotator(0.0, FMath::FRandRange(0.0, 360.0), 0.0).Vector();
+			SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+			GetController()->SetControlRotation(Way.Rotation());
+			Kit->SetMovementMode(MOVE_Walking);
+			Kit->Velocity = Way * FMath::FRandRange(400.0, 2200.0);
+			Auto.Mark = Way;
+			Next(1);
+			break;
+		}
+		break;
+	}
+	case 1: // on his way
+		AddMovementInput(Auto.Mark);
+		if (!Kit->IsInCover() && !Kit->IsDashing() && FMath::Frac(Auto.Since * 5.f) < 0.2f) { CoverPressed(); CoverReleased(); if (Kit->IsDashing()) { ++Auto.Dashes; } }
+		if (Kit->IsInCover()) { ++Auto.Covers; Next(2); }
+		else if (Auto.Since > 1.1f) { Next(3); Auto.Mark = Here; }
+		break;
+	case 2: // hides, seen from in front of him
+		GetController()->SetControlRotation(FMath::RInterpTo(GetControlRotation(), (-Kit->GetCoverNormal() + Kit->GetCoverRight() * 0.9 - FVector(0, 0, 0.15)).Rotation(), DeltaSeconds, 5.f));
+		if (Auto.Since > 1.3f) { UE_LOG(LogTemp, Display, TEXT("BOTLOG cover %d: %.0f cm high"), Auto.Covers, Kit->GetCoverHeight()); Auto.Mark = Here; Next(4); }
+		break;
+	default: // and off: away from the wall, or wherever there is room
+	{
+		double Best = 0.0;
+		FVector Way = GetActorForwardVector();
+		for (double Yaw = 0.0; Yaw < 360.0; Yaw += 30.0) { const FVector One = FRotator(0.0, Yaw, 0.0).Vector(); const double Room = GetWorld()->LineTraceSingleByObjectType(Hit, Here, Here + One * 600.0, FCollisionObjectQueryParams(ECC_WorldStatic), Params) ? Hit.Distance : 600.0; if (Room > Best) { Best = Room; Way = One; } }
+		AddMovementInput(Way);
+		if (Auto.Since > 0.7f)
+		{
+			++Auto.Tries;
+			if (FVector::Dist2D(Here, Auto.Mark) < 60.0) { ++Auto.Stuck; UE_LOG(LogTemp, Display, TEXT("BOTLOG cover STUCK at %s, in cover %d, dashing %d, free %d"), *Here.ToCompactString(), Kit->IsInCover(), Kit->IsDashing(), Kit->IsFree(Here)); }
+			Next(0);
+		}
+		break;
+	}
+	}
+	Auto.Clock += DeltaSeconds;
+	if (Auto.Clock >= 5.f)
+	{
+		Auto.Clock = 0.f;
+		UE_LOG(LogTemp, Display, TEXT("BOTLOG me tries %d  dashes %d  covers %d  stuck %d  frames inside something %d"), Auto.Tries, Auto.Dashes, Auto.Covers, Auto.Stuck, Auto.Inside);
+	}
 }

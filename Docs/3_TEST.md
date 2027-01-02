@@ -19,8 +19,9 @@ Each line also works by itself in a PowerShell window in this folder, with `Tool
 | `play HighWire` | A match without anyone at the keys. Measures frame rate and heat |
 | `play HighWire -Sneak` | The same, from cover to cover |
 | `play HighWire -Hang` | The same, hanging on walls and swinging with both hooks |
+| `play HighWire -Cover` | Thrown at walls all over the map, takes cover, walks away. `stuck` must be 0 |
 | `film HighWire -Eyes` | 420 pictures through the player's eyes, in `Saved/Film`. Also with `-Sneak` or `-Hang` |
-| `film HighWire -Falls`, `-Menu`, `-Styles` | Soldiers falling and getting up, the frame screen, every art style |
+| `film HighWire -Falls`, `-Menu` | Soldiers falling and getting up, the frame screen |
 | `check HighWire`, `build HighWire` | For maps, see [step 4](4_MAKE_A_MAP.md) |
 | `package`, then `play HighWire -Packaged` | The finished game, and a match in it |
 

@@ -2,7 +2,7 @@
 
 1. Double-click `1 PLAY THE GAME.bat`. The first time it packs the finished game, which takes a few minutes. After that it starts at once.
 2. Choose Play, build your frame on the two pages Guns and Suit, and press Deploy.
-3. Another map: Main menu > Map. Another art style: F6 while you play.
+3. Another map: Main menu > Map. Too dark or too bright: Settings > Brightness.
 
 ## Controls
 | Action | Keyboard | Gamepad |
@@ -19,7 +19,6 @@
 | Spray your emblem | T | D-pad up |
 | Cover: take it, or dash into it from a few metres away | E | D-pad down |
 | Hang on by one arm and shoot with the other | E in a wall run, or at a wall in the air | D-pad down |
-| Next art style | F6 | |
 | Scoreboard (hold) | Tab | View |
 | Pause menu | P or Esc (inside the editor, Esc stops play, so use P) | Menu |
 
@@ -35,17 +34,22 @@ Slide hops: slide, tap Space, land with the slide key still held, tap Space agai
 Air strafing: in the air, let go of W, hold A or D and turn the view the same way. The arc picks up speed. A fresh
 direction right after a jump bends the flight.
 
-Wall hang: press E while you run along a wall, or next to any wall in the air. You hold on with your left arm and shoot with the right, a little
-less exact. Jump kicks off the way you look with the speed you came with, E runs on, slide lets go. After 4.5 seconds your arm gives.
+Wall hang: hold E next to a wall, in the air or in a wall run. Your hand drags along it and takes your speed, then you hang there by your left arm and shoot
+with the right, a little less exact, for as long as you hold E. Let go with W held and you run on with the speed you have left, let go without it and you drop.
+Jump kicks off the way you look. After 4.5 seconds at rest your arm gives; the bar shows how long it still holds.
 
-Two grapples: each hook recharges on its own, so let go of one and shoot the next. The marks over Q show how many are ready.
+Two grapples: each hook recharges on its own, so let go of one and throw the next. The marks over Q show how many are ready.
+
+Swinging: look at the hook and you are pulled to it, look past it and you swing under it. The rope gets shorter, so every swing gains speed. Let go on the way
+up. The hook holds on to walls, signs, houses, the railway, drones and flying cars, and goes along with those that fly. Two small brackets show where it will
+hold; when nothing is straight ahead it finds something close to the crosshair.
 
 Cover is a move, not a stop: press E towards a wall up to 5.5 m away and you dash into it, out of a run or a slide too. With a direction held, E goes on to
 the next one. Jump into the wall vaults it, jump away from it leaves at full run.
 
-Cover: press E at a wall. The camera steps behind your shoulder and you slide along the wall with your back to it, crouched if it is low.
+Cover: press E at a wall. The camera steps behind your shoulder and you slide along the wall with your back to it, and the lower it is, the lower you hide: bent, kneeling, or sitting on the ground.
 Hold aim at its end to lean out, or behind a low wall to look over it. Enemies hardly notice you there and do not hear your steps. The line
-above the moves says whether you are hidden. E, jump or walking away lets go.
+above the moves says whether you are hidden. E, jump, walking away or pushing on past its end lets go.
 
 Ledge peek: hold W and Space at a wall of 1.6 m or more. You hang at the edge with your gun over it. A and D go along
 the edge, letting go of Space climbs over, letting go of W or pressing slide drops.

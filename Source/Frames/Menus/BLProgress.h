@@ -108,7 +108,7 @@ public:
 	bool bToggleSprint = false;
 	bool bAlwaysSprint = false;
 	int32 Graphics = 0; // 0 for 120 pictures a second, 1 balanced, 2 best picture
-	int32 Style = 0;    // how the picture is drawn, BLLook::StyleNames
+	float Brightness = 0.f; // stops on top of the map's own exposure, -1.5 to 1.5
 	void Save() const;
 
 	// Controls

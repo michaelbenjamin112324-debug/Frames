@@ -63,7 +63,6 @@ void ABLPlayerController::EndPlay(const EEndPlayReason::Type Reason)
 void ABLPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
-	InputComponent->BindKey(EKeys::F6, IE_Pressed, this, &ABLPlayerController::NextStyle);
 	InputComponent->BindAction("PauseMenu", IE_Pressed, this, &ABLPlayerController::PausePressed);
 	InputComponent->BindAction("Scoreboard", IE_Pressed, this, &ABLPlayerController::ScoreboardPressed);
 	InputComponent->BindAction("Scoreboard", IE_Released, this, &ABLPlayerController::ScoreboardReleased);
@@ -72,16 +71,6 @@ void ABLPlayerController::SetupInputComponent()
 ABLCharacter* ABLPlayerController::GetFighter() const
 {
 	return Cast<ABLCharacter>(GetPawn());
-}
-
-void ABLPlayerController::NextStyle()
-{
-	UBLProgress* Progress = UBLProgress::Get(this);
-	if (!Progress) { return; }
-	Progress->Style = (Progress->Style + 1) % BLLook::NumStyles;
-	Progress->Save();
-	BLLook::SetStyle(GetWorld());
-	StyleShownUntil = FPlatformTime::Seconds() + 2.0;
 }
 
 void ABLPlayerController::PausePressed()

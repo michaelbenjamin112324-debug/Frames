@@ -25,6 +25,7 @@ struct FBLStance
 	bool bAir = false;
 	float Up = 0.f;        // m/s, for the way he flies and how hard he lands
 	float Crouch = 0.f;    // 0 upright, 1 low
+	float Sit = 0.f;       // 1 sits on the ground with his legs out, behind something very low
 	float Ready = 0.f;     // 1 holds the gun up in front of his chest, as behind cover
 	float Reload = -1.f;   // 0 to 1 while he puts in a new magazine
 	float Look = 0.f;      // the head turns this far to the right, radians
@@ -123,7 +124,7 @@ private:
 	BLSmooth::FJoint Joined[static_cast<int32>(EBLBone::Num)]; // no joint jumps, whatever happens to him
 	BLSmooth::FSpring Knees; // cm the hips go down after a landing
 	double PosedAt = -100.0;
-	float LastUp = 0.f, Low = 0.f, GunUp = 0.f, Turned = 0.f, Loading = 0.f, LoadPart = 0.f;
+	float LastUp = 0.f, Low = 0.f, Seat = 0.f, GunUp = 0.f, Turned = 0.f, Loading = 0.f, LoadPart = 0.f;
 	bool bWasAir = false;
 	struct FStand { FVector At = FVector::ZeroVector, From = FVector::ZeroVector, Off = FVector::ZeroVector, Wall = FVector::ZeroVector; double Yaw = 0.0, FromYaw = 0.0, OffYaw = 0.0; float Step = 1.f; bool bOn = false; };
 	FStand Stands[2]; // right and left: where a foot stands in the world, and how it gets to the next place

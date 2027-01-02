@@ -75,10 +75,12 @@ public:
 
 	// Grapple
 	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrappleRange = 3500.f;
+	// He who looks at the hook is pulled to it, he who looks past it swings (BLSwing.h). It holds on to whatever it hits and goes along when that flies
 	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrapplePull = 4200.f;
-	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrappleMaxSpeed = 2100.f;
-	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrappleMaxTime = 2.2f;
-	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrappleCooldown = 4.f; // for each of the two hooks
+	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrappleMaxSpeed = 2400.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrappleReel = 240.f; // cm a second the rope gets shorter in a swing
+	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrappleMaxTime = 5.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrappleCooldown = 2.8f; // for each of the two hooks
 	static constexpr int32 NumHooks = 2; // let go of one, and the other is ready at once
 
 	// Frame grapple. Hook the ground close by from a standstill, or after a double jump, and the rope snaps him forward
@@ -112,17 +114,17 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Kit|Ledge") float LaunchUp = 500.f;
 	UPROPERTY(EditAnywhere, Category = "Kit|Ledge") float LaunchLate = 0.28f;
 
-	// Wall hang: out of a wall run, or at any wall in the air. He stops, holds on with one arm and keeps his speed in his legs.
-	UPROPERTY(EditAnywhere, Category = "Kit|Hang") float HangStop = 7.f;       // how fast he comes to rest, per second
-	UPROPERTY(EditAnywhere, Category = "Kit|Hang") float HangHold = 4.5f;      // seconds, then his arm gives and he slides down
+	// Wall hang: the key held at a wall in the air or in a wall run. His hand brakes him, then he hangs there on one arm for as long as he holds it.
+	UPROPERTY(EditAnywhere, Category = "Kit|Hang") float HangBrake = 1500.f;   // cm/s lost per second while his hand drags
+	UPROPERTY(EditAnywhere, Category = "Kit|Hang") float HangReach = 165.f;    // from his middle to the wall: further than a wall run, so that it works at speed
+	UPROPERTY(EditAnywhere, Category = "Kit|Hang") float HangHold = 4.5f;      // seconds at rest, then his arm gives and he slides down
 	UPROPERTY(EditAnywhere, Category = "Kit|Hang") float HangSlip = 260.f;
-	UPROPERTY(EditAnywhere, Category = "Kit|Hang") float HangLoses = 130.f;    // cm/s of the kept speed lost per second
-	UPROPERTY(EditAnywhere, Category = "Kit|Hang") float HangLeast = 820.f;    // he always leaves with this much
+	UPROPERTY(EditAnywhere, Category = "Kit|Hang") float HangLeast = 820.f;    // a kick off it is never slower than this
 
-	// Dash into cover: a wall further away in front of him pulls him in, also from one cover to the next
+	// Dash into cover: a wall further away in front of him pulls him in, also from one cover to the next. Only to a place his whole body fits into and can get to
 	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float DashReach = 560.f;
 	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float DashSpeed = 1150.f;
-	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float DashTime = 0.6f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float DashBrake = 5200.f; // so that he arrives at the wall and not in it
 	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float KickOutSpeed = 980.f; // jump out of cover with a direction held
 
 	// Cover: his back against a wall, low behind a low one. He slides along it to its end, and looks around or over it while he aims.
@@ -133,7 +135,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverGap = 4.f;         // between capsule and wall
 	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverEnd = 14.f;        // how far in front of the end of the wall he stops
 	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverOut = 62.f;        // how far he leans out of it
-	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverLetGo = 0.22f;     // seconds of walking away from the wall
+	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverLetGo = 0.12f;     // seconds of walking away from the wall
+	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverRunsOut = 0.3f;    // seconds of pushing past its end
 
 	// Called by the character
 	/** One key for walls. On the ground: cover, or a dash to cover further ahead. In the air or in a wall run: hangs on. */
@@ -143,8 +146,16 @@ public:
 	bool IsDashing() const { return DashUntil > 0.0; }
 	bool Hang();
 	bool IsHanging() const { return MovementMode == MOVE_Custom && CustomMovementMode == EBLMove::Hang; }
-	/** From the hang back into the run, the way he looks. */
-	void RunOn();
+	/** The key is held: he grabs the next wall he touches in the air and hangs on until it is let go. */
+	void SetCoverHeld(bool bOn);
+	/** Nothing in him there, fences nobody sees included. */
+	bool IsFree(const FVector& Center) const;
+	/** 1 when he has just come to rest, 0 when his arm gives. */
+	float GetHangLeft() const { return FMath::Clamp(1.f - HangTime / HangHold, 0.f, 1.f); }
+	/** His hand is still dragging along the wall. */
+	bool IsHandDragging() const { return IsHanging() && Velocity.Size2D() > 160.0; }
+	/** He aims or looks out: pushing past the end of the wall does not let go then. */
+	bool bStaysInCover = false;
 	/** Where his hand is on the wall, and the way out of it. */
 	FVector GetHangPoint() const { return HangPoint; }
 	FVector GetWallNormal() const { return WallNormal; }
@@ -164,6 +175,8 @@ public:
 	int32 GetCoverEnd(const FVector& Wish) const;
 	/** Top of a low wall, in the world. */
 	double GetCoverTop() const { return CoverTop; }
+	/** From the floor to the top of the wall he is at, up to 200. */
+	double GetCoverHeight() const;
 	void SetSprinting(bool bOn) { bSprinting = bOn; }
 	void SetSlideHeld(bool bOn);
 	bool HandleJump();
@@ -236,6 +249,11 @@ private:
 	void LeaveToFalling(float RemainingTime, int32 Iterations);
 	double Now() const;
 	bool FindCover(FHitResult& OutWall) const;
+	/** Where his capsule stands when he leans on this wall. False when it does not fit there, has no floor, or cannot get there in a straight line. */
+	bool CoverSpot(const FHitResult& Wall, FVector& OutCenter) const;
+	void EnterCover(const FVector& Normal);
+	void StepDash(float DeltaSeconds);
+	void RunOn();
 	/** One step behind cover: sticks to the wall, keeps the keys along it, stops at its ends. */
 	void StepCover(float DeltaSeconds);
 
@@ -278,11 +296,19 @@ private:
 	float GrappleTime = 0.f;
 	double HookBackAt[NumHooks] = {};
 	int32 HookOut = 0;
+	TWeakObjectPtr<UPrimitiveComponent> HookPart; // what it holds on to, and where on it
+	int32 HookItem = INDEX_NONE;
+	FVector HookLocal = FVector::ZeroVector;
+	double RopeLength = 0.0;
 	FVector HangPoint = FVector::ZeroVector;
-	float HangTime = 0.f, HangSpeed = 0.f;
-	bool bLetGo = false;
-	FVector DashWay = FVector::ForwardVector, DashFrom = FVector::ZeroVector;
-	double DashUntil = -10.0;
+	float HangTime = 0.f;
+	bool bLetGo = false, bCoverHeld = false;
+	double HangAllowedAt = 0.0, CoverPressedAt = -10.0;
+	FVector DashTo = FVector::ZeroVector, DashNormal = FVector::ForwardVector;
+	double DashUntil = -10.0, DashNearest = 0.0, DashNearestAt = 0.0;
+	FVector CoverSafe = FVector::ZeroVector; // where he stood free the last time
+	double CoverCheckAt = 0.0;
+	float CoverPast = 0.f;
 	bool bFrame = false; // this grapple is a frame grapple
 	int32 Snaps = 0;
 

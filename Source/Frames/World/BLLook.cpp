@@ -222,85 +222,46 @@ TArray<UMaterialInstanceDynamic*> BLLook::PaintArmor(UStaticMeshComponent* Part,
 	return Made;
 }
 
-// ---------------------------------------------------------------- styles
+// ---------------------------------------------------------------- the picture
 
-static TAutoConsoleVariable<int32> CVarStyle(TEXT("bl.Style"), -1, TEXT("Test: draws the game in style 0 to 6 whatever the player picked, -1 his own"));
-const TCHAR* const BLLook::StyleNames[NumStyles] = { TEXT("Neon noir"), TEXT("Street film"), TEXT("Ink"), TEXT("Brush"), TEXT("Arena"), TEXT("Noir"), TEXT("Poster") };
-
-/** One line per style. The first is the one Mike chose: Street film and Noir in one. The second is the look the game had from the start. */
-struct FStyle
+void BLLook::Grade(FPostProcessSettings& Look)
 {
-	float Ink, Width, Toon;             // M_Ink
-	float Paint, Dots, Keep, Print, Mute; // M_Style
-	float Colour, Contrast, Bloom, Edge, Grain, Light; // saturation, contrast, bloom, vignette, grain, exposure on top of the map's own (stops)
-	FVector Dark, Middle, Bright;       // tints
-};
-static const FStyle GStyles[BLLook::NumStyles] =
-{
-	{ 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.86f, 1.16f, 0.95f, 0.50f, 0.30f, 0.f,   FVector(0.74, 1.04, 1.12), FVector(1.04, 1.0, 0.93), FVector(1.14, 0.99, 0.80) },
-	{ 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.86f, 1.16f, 0.95f, 0.50f, 0.30f, 0.f,   FVector(0.74, 1.04, 1.12), FVector(1.04, 1.0, 0.93), FVector(1.14, 0.99, 0.80) },
-	{ 1.f, 2.0f, 0.90f, 0.f, 0.95f, 0.f, 0.f, 0.f, 1.40f, 1.22f, 0.30f, 0.f,   0.f,   0.85f, FVector(0.92, 0.94, 1.16), FVector(1.02, 1.0, 1.0),  FVector(1.06, 1.0, 0.92) },
-	{ 0.f, 1.f, 0.45f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.28f, 1.12f, 0.90f, 0.25f, 0.f,   0.55f, FVector(0.86, 0.94, 1.18), FVector(1.05, 1.0, 0.95), FVector(1.12, 1.0, 0.86) },
-	{ 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 1.20f, 1.20f, 0.35f, 0.f,   0.f,   1.55f, FVector(0.96, 1.0, 1.06),  FVector(1.0, 1.01, 1.02), FVector(1.02, 1.01, 1.0) },
-	{ 0.45f, 1.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 1.10f, 1.30f, 1.10f, 0.65f, 0.55f, 0.35f, FVector(0.96, 1.0, 1.06),  FVector(1.0, 1.0, 1.0),   FVector(1.06, 1.0, 0.95) },
-	{ 1.f, 1.4f, 0.90f, 0.f, 0.f, 0.f, 1.f, 0.f, 1.25f, 1.10f, 0.40f, 0.f,   0.f,   0.80f, FVector(0.95, 1.0, 1.10),  FVector(1.02, 1.0, 1.0),  FVector(1.06, 1.0, 0.94) },
-};
-
-void BLLook::Grade(FPostProcessSettings& Look, int32 Style)
-{
-	const FStyle& It = GStyles[FMath::Clamp(Style, 0, NumStyles - 1)];
-	const bool bFilm = Style <= 1;
 #define BL_SET(Name, Value) Look.bOverride_##Name = true; Look.Name = Value
-	BL_SET(ColorSaturation, FVector4(It.Colour, It.Colour, It.Colour, 1.0));
-	BL_SET(ColorContrast, FVector4(It.Contrast, It.Contrast, It.Contrast, 1.0));
-	BL_SET(ColorGainShadows, FVector4(It.Dark, 1.0));
-	BL_SET(ColorSaturationShadows, bFilm ? FVector4(0.85, 0.85, 0.85, 1.0) : FVector4(1.0, 1.0, 1.0, 1.0));
-	BL_SET(ColorOffsetShadows, bFilm ? FVector4(0.0004, 0.0016, 0.0014, 0.0) : FVector4(0.0, 0.0, 0.0, 0.0));
-	BL_SET(ColorGainMidtones, FVector4(It.Middle, 1.0));
-	BL_SET(ColorGainHighlights, FVector4(It.Bright, 1.0));
+	BL_SET(ColorSaturation, FVector4(0.86, 0.86, 0.86, 1.0));
+	BL_SET(ColorContrast, FVector4(1.16, 1.16, 1.16, 1.0));
+	BL_SET(ColorGainShadows, FVector4(0.74, 1.04, 1.12, 1.0)); // teal in the dark
+	BL_SET(ColorSaturationShadows, FVector4(0.85, 0.85, 0.85, 1.0));
+	BL_SET(ColorOffsetShadows, FVector4(0.0004, 0.0016, 0.0014, 0.0));
+	BL_SET(ColorGainMidtones, FVector4(1.04, 1.0, 0.93, 1.0));
+	BL_SET(ColorGainHighlights, FVector4(1.14, 0.99, 0.80, 1.0)); // amber in the light
 	BL_SET(ColorCorrectionShadowsMax, 0.10f);
 	BL_SET(ColorCorrectionHighlightsMin, 0.35f);
-	BL_SET(BloomIntensity, It.Bloom);
-	BL_SET(VignetteIntensity, It.Edge);
-	BL_SET(SceneFringeIntensity, bFilm ? 0.35f : 0.f);
+	BL_SET(BloomIntensity, 0.95f);
+	BL_SET(VignetteIntensity, 0.50f);
+	BL_SET(SceneFringeIntensity, 0.35f);
 	BL_SET(MotionBlurAmount, 0.f);
-	BL_SET(FilmGrainIntensity, It.Grain);
+	BL_SET(FilmGrainIntensity, 0.30f);
 	BL_SET(FilmGrainIntensityShadows, 1.f);
 	BL_SET(FilmGrainIntensityMidtones, 0.7f);
 	BL_SET(FilmGrainIntensityHighlights, 0.25f);
 	BL_SET(AutoExposureSpeedUp, 5.f);
 	BL_SET(AutoExposureSpeedDown, 3.f);
 #undef BL_SET
-	Look.WeightedBlendables.Array.RemoveAll([](const FWeightedBlendable& One)
-	{
-		const UMaterialInstanceDynamic* Mine = Cast<UMaterialInstanceDynamic>(One.Object);
-		return Mine && Mine->Parent && (Mine->Parent->GetName() == TEXT("M_Ink") || Mine->Parent->GetName() == TEXT("M_Style"));
-	});
-	const auto Pass = [&Look](const TCHAR* Name, std::initializer_list<TPair<const TCHAR*, float>> Numbers) // only the passes a style needs: the others cost nothing
-	{
-		UMaterialInterface* Material = FindMaterial(Name);
-		if (!Material) { return; }
-		UMaterialInstanceDynamic* Mat = UMaterialInstanceDynamic::Create(Material, GetTransientPackage());
-		for (const TPair<const TCHAR*, float>& One : Numbers) { Mat->SetScalarParameterValue(One.Key, One.Value); }
-		Look.WeightedBlendables.Array.Add(FWeightedBlendable(1.f, Mat));
-	};
-	if (It.Ink + It.Toon > 0.f) { Pass(TEXT("M_Ink"), { { TEXT("Ink"), It.Ink }, { TEXT("Width"), It.Width }, { TEXT("Toon"), It.Toon } }); }
-	if (It.Paint + It.Dots + It.Keep + It.Print + It.Mute > 0.f) { Pass(TEXT("M_Style"), { { TEXT("Paint"), It.Paint }, { TEXT("Dots"), It.Dots }, { TEXT("Keep"), It.Keep }, { TEXT("Print"), It.Print }, { TEXT("Mute"), It.Mute } }); }
+	UMaterialInterface* Noir = FindMaterial(TEXT("M_Noir")); // grey streets under loud neon: ArtSource/noir.hlsl
+	if (Noir && !Look.WeightedBlendables.Array.ContainsByPredicate([Noir](const FWeightedBlendable& One) { return One.Object == Noir; })) { Look.WeightedBlendables.Array.Add(FWeightedBlendable(1.f, Noir)); }
 }
 
-void BLLook::SetStyle(UWorld* World, int32 Style)
+void BLLook::Dress(UWorld* World)
 {
 	static TMap<TWeakObjectPtr<APostProcessVolume>, float> Lights; // how bright each map was made
 	const UBLProgress* Progress = UBLProgress::Get(World);
-	const int32 Forced = CVarStyle.GetValueOnGameThread();
-	const int32 Now = FMath::Clamp(Style >= 0 ? Style : Forced >= 0 ? Forced : Progress ? Progress->Style : 0, 0, NumStyles - 1);
 	for (TActorIterator<APostProcessVolume> It(World); It; ++It)
 	{
 		const float* Had = Lights.Find(*It);
 		const float Light = Had ? *Had : Lights.Add(*It, It->Settings.bOverride_AutoExposureBias ? It->Settings.AutoExposureBias : 1.f);
-		Grade(It->Settings, Now);
+		Grade(It->Settings);
 		It->Settings.bOverride_AutoExposureBias = true;
-		It->Settings.AutoExposureBias = Light + GStyles[Now].Light;
+		It->Settings.AutoExposureBias = Light + (Progress ? Progress->Brightness : 0.f);
 	}
 }
 

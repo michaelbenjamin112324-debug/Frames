@@ -45,7 +45,7 @@ Tools\frames cloth                                    # the coat, as a graph of 
 | Damage, recoil, magazines | `Source/Frames/Guns/BLWeaponData.h`, `Guns` | The balance test below, then step 3 |
 | A skin or its name | `Source/Frames/Guns/BLWeaponData.h`, `Skins` | Step 3 |
 | How fast I run, hang, hook, slide | `Source/Frames/Player/BLMovementComponent.h` | Step 3 |
-| An art style | `Source/Frames/World/BLLook.cpp`, `GStyles` | Step 3 |
+| The look (Neon noir) | `BLLook::Grade` in `Source/Frames/World/BLLook.cpp`, `ArtSource/noir.hlsl` | Step 3 |
 | Keys | In the game: Controls | Nothing |
 | A map | [Step 4](4_MAKE_A_MAP.md) | |
 
@@ -74,6 +74,8 @@ Everything is in `Source/Frames`, in seven folders.
 | BLFootwork | Weight: how fast you gain speed, brake and turn. Used by you and the bots. Numbers in the header |
 | BLCharacter | Input, camera, gun, health. Class names and score numbers are at the top of the .cpp |
 | BLHands | The arms you see in first person |
+| BLHooks | What the grapple finds to hold on to |
+| BLSwing.h | The rope. Tests/swing_test.cpp checks it without Unreal |
 
 ### Bots: enemies and teammates
 
@@ -122,7 +124,7 @@ Everything is in `Source/Frames`, in seven folders.
 | BLScenery | Sky dome, ship, cranes, spire, wall fittings, loose canisters and cases |
 | BLSounds | Sound effects. There is no music |
 | BLAir, BLAirDsp.h | Wind that rises with your speed and a heartbeat when little health is left, synthesized live. Tests/air_test.cpp checks it |
-| BLLook | Materials, suit colours, the seven art styles (`GStyles`), the colour of the picture (`Grade`) |
+| BLLook | Materials, suit colours, the colour of the picture (`Grade`) |
 
 ### Beside them
 

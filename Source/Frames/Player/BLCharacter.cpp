@@ -225,6 +225,7 @@ void ABLCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindAction("Gear2", IE_Released, this, &ABLCharacter::Gear2Released);
 	Input->BindAction("Spray", IE_Pressed, this, &ABLCharacter::SprayPressed);
 	Input->BindAction("Cover", IE_Pressed, this, &ABLCharacter::CoverPressed);
+	Input->BindAction("Cover", IE_Released, this, &ABLCharacter::CoverReleased);
 	Input->BindAction("Weapon1", IE_Pressed, this, &ABLCharacter::TakeWeapon1);
 	Input->BindAction("Weapon2", IE_Pressed, this, &ABLCharacter::TakeWeapon2);
 	Input->BindAction("OtherWeapon", IE_Pressed, this, &ABLCharacter::TakeOther);
@@ -351,7 +352,7 @@ void ABLCharacter::SlideReleased() { Kit->SetSlideHeld(false); }
 
 void ABLCharacter::CoverPressed()
 {
-	if (Kit->IsHanging()) { Kit->RunOn(); return; }
+	Kit->SetCoverHeld(true);
 	if (Kit->IsInCover()) // with a direction held: on to the next one
 	{
 		const bool bGoes = !GetLastMovementInputVector().IsNearlyZero();
@@ -359,8 +360,10 @@ void ABLCharacter::CoverPressed()
 		if (bGoes) { Kit->DashToCover(); }
 		return;
 	}
-	Kit->TakeCover();
+	if (Kit->IsMovingOnGround()) { Kit->TakeCover(); } // in the air the kit looks for a wall for as long as the key is down
 }
+
+void ABLCharacter::CoverReleased() { Kit->SetCoverHeld(false); }
 
 /** What the movement does to people: a fast slide sweeps them off their feet. */
 void ABLCharacter::Tackle()
@@ -398,14 +401,8 @@ bool ABLCharacter::Yank(const FVector& Start, const FVector& Way)
 void ABLCharacter::GrapplePressed()
 {
 	if (Yank(EyeAt(), GetControlRotation().Vector())) { return; }
-	const FVector Start = EyeAt();
-	const FVector End = Start + GetControlRotation().Vector() * Kit->GrappleRange;
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(BLGrapple), false, this);
 	FHitResult Hit;
-	if (GetWorld()->LineTraceSingleByObjectType(Hit, Start, End, FCollisionObjectQueryParams(ECC_WorldStatic), Params))
-	{
-		Kit->StartGrapple(Hit);
-	}
+	if (Hooks.Look(this, EyeAt(), GetControlRotation().Vector(), Kit->GrappleRange, Hit)) { Kit->StartGrapple(Hit); }
 	else { UBLSounds::Play(this, TEXT("Dry"), 0.4f); }
 }
 
@@ -774,8 +771,9 @@ void ABLCharacter::UpdateEffects(float DeltaSeconds)
 	const FVector Back = (-Going.GetSafeNormal() + FVector(0, 0, 0.35)).GetSafeNormal();
 	if (bSliding) { ABLFx::Scrape(World, Low, Back, DeltaSeconds, true); }
 	if (bWall) { ABLFx::Scrape(World, Low + FVector(0, 0, 25) + GetActorRightVector() * (38.0 * Kit->GetWallSide()), Back, DeltaSeconds, false); }
+	if (Kit->IsHandDragging()) { ABLFx::Scrape(World, Kit->GetHangPoint(), Back, DeltaSeconds, false); }
 	if (bWall || bHook || (bAir && Going.Z > 300.0)) { ABLFx::Jet(World, Low + FVector(0, 0, 95), DeltaSeconds); }
-	if (bHook) { ABLFx::Tracer(World, MuzzleFlash->GetComponentLocation() - GetActorRightVector() * 34.0 - FVector::UpVector * 12.0, Kit->GetGrapplePoint(), FLinearColor(0.6f, 4.f, 5.4f), 1.8f); }
+	if (bHook) { ABLFx::Tracer(World, MuzzleFlash->GetComponentLocation() - GetActorRightVector() * 34.0 - FVector::UpVector * 12.0, Kit->GetGrapplePoint(), FLinearColor(0.25f, 1.5f, 2.f), 0.6f); }
 
 	if ((Kit->IsMovingOnGround() && !bSliding) || bWall)
 	{
@@ -1021,6 +1019,7 @@ void ABLCharacter::PlaceCamera(float DeltaSeconds)
 	const FRotator Turn = GetControlRotation();
 	const FVector Way = Turn.Vector(), Up = FVector::UpVector, Head = GetActorLocation() + Up * CameraZ;
 	const bool bCovered = Kit->IsInCover(), bOut = bCovered && (bAiming || bFiring || CookSlot >= 0 || Throwing > 0.f);
+	Kit->bStaysInCover = bOut;
 	const FVector Normal = Kit->GetCoverNormal();
 	if (bCovered && !bWasCovered)
 	{
@@ -1097,8 +1096,15 @@ void ABLCharacter::ShowSelf(float DeltaSeconds)
 	Stance.Stride = SelfStride;
 	Stance.Time = static_cast<float>(GetWorld()->GetTimeSeconds());
 	Stance.bGround = true;
-	Stance.Crouch = Kit->IsCrouching() ? 1.f : 0.f;
-	Stance.Ready = 1.f;
+	// How he hides depends on how high it is: sits behind a kerb, kneels behind a crate, bends behind a counter, stands with his back to a wall
+	const float High = static_cast<float>(Kit->GetCoverHeight());
+	const float Bent = Kit->IsCrouching() ? FMath::GetMappedRangeValueClamped(FVector2f(100.f, 150.f), FVector2f(1.f, 0.52f), High) : FMath::GetMappedRangeValueClamped(FVector2f(150.f, 195.f), FVector2f(0.38f, 0.f), High);
+	SelfBent = FMath::FInterpTo(SelfBent, Bent, DeltaSeconds, 7.f);
+	SelfSits = FMath::FInterpTo(SelfSits, Kit->IsCrouching() && Speed < 0.4f ? FMath::GetMappedRangeValueClamped(FVector2f(92.f, 122.f), FVector2f(1.f, 0.f), High) : 0.f, DeltaSeconds, 6.f);
+	Stance.Crouch = SelfBent;
+	Stance.Sit = SelfSits;
+	Stance.Ready = 1.f - 0.6f * SelfSits;
+	Stance.Tilt.X = -0.07f * (1.f - SelfBent); // his back against it
 	Stance.Reload = IsReloading() ? GetReloadFraction() : -1.f;
 	Stance.Look = FMath::DegreesToRadians(FMath::Clamp(FMath::FindDeltaAngleDegrees(SelfYaw, static_cast<float>((Right * SelfSide - Normal * 0.1).Rotation().Yaw)), -58.f, 58.f));
 	Self->Pose(Stance);
@@ -1107,9 +1113,18 @@ void ABLCharacter::ShowSelf(float DeltaSeconds)
 void ABLCharacter::UpdateView(float DeltaSeconds)
 {
 	const bool bLow = GetCharacterMovement()->IsCrouching();
-	CameraZ = FMath::FInterpTo(CameraZ, bLow ? CrouchEye : StandEye, DeltaSeconds, 12.f);
+	float EyeZ = bLow ? CrouchEye : StandEye;
+	if (Kit->IsInCover() && bLow) { EyeZ = FMath::Clamp(static_cast<float>(Kit->GetCoverHeight()) - 20.f, 72.f, 128.f) - Kit->GetCrouchedHalfHeight(); } // just below the top
+	CameraZ = FMath::FInterpTo(CameraZ, EyeZ, DeltaSeconds, 12.f);
 	PlaceCamera(DeltaSeconds);
 	ShowSelf(DeltaSeconds);
+	if ((HookLookLeft -= DeltaSeconds) <= 0.f) // the mark where the next hook would land
+	{
+		HookLookLeft = 0.08f;
+		FHitResult Hit;
+		bHookSeen = !Kit->IsGrappling() && Kit->GetHooks() > 0 && !Kit->IsInCover() && !bAiming && Hooks.Look(this, EyeAt(), GetControlRotation().Vector(), Kit->GrappleRange, Hit);
+		if (bHookSeen) { HookSeen = Hit.ImpactPoint; }
+	}
 
 	// Lean away from the wall, and a little into a slide.
 	float WantRoll = 0.f;

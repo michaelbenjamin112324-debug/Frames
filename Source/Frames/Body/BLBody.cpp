@@ -338,13 +338,14 @@ void UBLBody::Pose(const FBLStance& S)
 	const bool bFresh = Clock - PosedAt > 0.4; // was out of sight: nothing to go on from
 	const float DeltaSeconds = bFresh ? 0.f : FMath::Min(static_cast<float>(Clock - PosedAt), 0.1f);
 	PosedAt = Clock;
-	if (bFresh) { Knees = BLSmooth::FSpring(); Low = S.Crouch; for (BLSmooth::FJoint& One : Joined) { One = BLSmooth::FJoint(); } for (FStand& One : Stands) { One = FStand(); } }
+	if (bFresh) { Knees = BLSmooth::FSpring(); Low = S.Crouch; Seat = S.Sit; for (BLSmooth::FJoint& One : Joined) { One = BLSmooth::FJoint(); } for (FStand& One : Stands) { One = FStand(); } }
 	Swing(DeltaSeconds);
 	if (bWasAir && !S.bAir && LastUp < -1.5f) { Knees.Speed += BLSmooth::FSpring::Kick(FMath::Clamp(-LastUp * 3.2f, 5.f, 32.f)); } // the knees take the landing
 	bWasAir = S.bAir;
 	LastUp = S.bAir ? S.Up : 0.f;
 	Knees.Step(DeltaSeconds);
 	Low += (S.Crouch - Low) * (1.f - FMath::Exp(-DeltaSeconds * 10.f));
+	Seat += (S.Sit - Seat) * (1.f - FMath::Exp(-DeltaSeconds * 10.f));
 	GunUp += (FMath::Max(S.Ready, S.bGround && S.Crouch < 0.5f ? GunRoom(S.Aim) : 0.f) - GunUp) * (1.f - FMath::Exp(-DeltaSeconds * 12.f));
 	Turned += (S.Look - Turned) * (1.f - FMath::Exp(-DeltaSeconds * 9.f));
 	const float Stood = static_cast<float>(GetWorld()->GetTimeSeconds() - RoseAt) / BLFall::RiseTime; // 0 on the floor, 1 on his feet
@@ -361,7 +362,7 @@ void UBLBody::Pose(const FBLStance& S)
 
 	// From the animation's turns to where every bone is, seen from between his feet
 	const double Lean = Duck * 0.012 + Jolt.X + S.Tilt.X, Side = Jolt.Y + S.Tilt.Y; // gets up with his chest forward
-	const double Bow = Low * 0.34 + Knees.Place * 0.011; // crouched or landing: the back bends, gun and eyes stay level
+	const double Bow = Low * 0.34 * (1.0 - 1.35 * Seat) + Knees.Place * 0.011; // crouched or landing: the back bends, gun and eyes stay level
 	TStaticArray<FTransform, NumBones> All;
 	for (int32 Bone = 0; Bone < NumBones; ++Bone)
 	{
@@ -398,7 +399,7 @@ void UBLBody::Pose(const FBLStance& S)
 		Hangs[0][Bone] = All[Bone].GetRelativeTransform(Place(static_cast<int32>(Carry.By)));
 		if (Carry.Share > 0.f) { Hangs[1][Bone] = All[Bone].GetRelativeTransform(Place(static_cast<int32>(Carry.Next))); }
 	}
-	Plant(DeltaSeconds, S, Duck + Low * 40.0 + Knees.Place);
+	Plant(DeltaSeconds, S, Duck + Low * 40.0 + Seat * 34.0 + Knees.Place);
 	if (!bRising) { return; }
 	TArray<FTransform, TInlineAllocator<16>> Goal;
 	for (const USceneComponent* One : Joints) { Goal.Add(One->GetComponentTransform()); }
@@ -535,8 +536,8 @@ void UBLBody::Plant(float DeltaSeconds, const FBLStance& Stance, double Down)
 	if (!bBusy && FMath::Abs(Rise[0]) + FMath::Abs(Rise[1]) < 0.4 && Slope[0].Z + Slope[1].Z > 1.9995) { return; } // level floor: the walk is right as it is
 
 	FVector Ankle[2];
-	for (int32 Side = 0; Side < 2; ++Side) { Ankle[Side] = Joint(Legs[Side][2])->GetComponentLocation() + Up * (Rise[Side] + Lifts[Side]) + Stands[Side].Off + Stands[Side].Wall; }
-	Joint(EBLBone::Hips)->AddRelativeLocation(FVector(-FMath::Min(Down, 44.0) * 0.16, 0.0, Sink - FMath::Min(Down, 52.0))); // his seat goes back as it goes down
+	for (int32 Side = 0; Side < 2; ++Side) { Ankle[Side] = Joint(Legs[Side][2])->GetComponentLocation() + Up * (Rise[Side] + Lifts[Side]) + Stands[Side].Off + Stands[Side].Wall + GetForwardVector() * (Seat * (Side ? 46.0 : 36.0)); }
+	Joint(EBLBone::Hips)->AddRelativeLocation(FVector(-FMath::Min(Down, 44.0) * 0.16, 0.0, Sink - FMath::Min(Down, 52.0 + 24.0 * Seat))); // his seat goes back as it goes down
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		USceneComponent *Thigh = Joint(Legs[Side][0]), *Shin = Joint(Legs[Side][1]), *Sole = Joint(Legs[Side][2]);
