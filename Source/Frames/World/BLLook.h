@@ -70,7 +70,7 @@ namespace BLLook
 	void Glow(UStaticMeshComponent* Part, const FLinearColor& Color, float Strength = 6.f);
 
 	/** How the whole picture is drawn. Every map gets it when it starts, so it is tuned in this one place. Settings, F6 in a match, or bl.Style */
-	constexpr int32 NumStyles = 6;
+	constexpr int32 NumStyles = 7;
 	extern const TCHAR* const StyleNames[NumStyles];
 	/** -1: what the player picked. */
 	void SetStyle(UWorld* World, int32 Style = -1);

@@ -2,6 +2,13 @@
 
 What was decided, why, and what was thrown away. Newest first. Mike decides, Claude builds; anyone who works on Frames starts here.
 
+## 2027-01-01, 21:15: Neon noir
+
+Mike likes Street film and Noir and asked for both in one: muted tones, vibrant surroundings. Neon noir is the grade of Street film, then one pass
+(`Mute` in `ArtSource/style.hlsl`): what has little colour (concrete, sky, rain, floor) goes grey and darker, what has much (neon, screens, red metal, enemy
+lights) gets a third more. It is now the first style and what everybody starts with. `Mute` 0.5 brings it nearer to the film, 1.5 nearer to noir.
+The other six stay on F6 until he says they may go.
+
 ## 2027-01-01, evening: six looks to choose from, cover, bodies that hold together
 
 **The look is open again.** Mike wants to try until he likes one. So the whole picture can be drawn in six ways, switched with F6 while playing or in Settings:

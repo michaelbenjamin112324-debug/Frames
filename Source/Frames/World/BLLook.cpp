@@ -224,31 +224,32 @@ TArray<UMaterialInstanceDynamic*> BLLook::PaintArmor(UStaticMeshComponent* Part,
 
 // ---------------------------------------------------------------- styles
 
-static TAutoConsoleVariable<int32> CVarStyle(TEXT("bl.Style"), -1, TEXT("Test: draws the game in style 0 to 5 whatever the player picked, -1 his own"));
-const TCHAR* const BLLook::StyleNames[NumStyles] = { TEXT("Street film"), TEXT("Ink"), TEXT("Brush"), TEXT("Arena"), TEXT("Noir"), TEXT("Poster") };
+static TAutoConsoleVariable<int32> CVarStyle(TEXT("bl.Style"), -1, TEXT("Test: draws the game in style 0 to 6 whatever the player picked, -1 his own"));
+const TCHAR* const BLLook::StyleNames[NumStyles] = { TEXT("Neon noir"), TEXT("Street film"), TEXT("Ink"), TEXT("Brush"), TEXT("Arena"), TEXT("Noir"), TEXT("Poster") };
 
-/** One line per style. The first is the look the game had from the start. */
+/** One line per style. The first is the one Mike chose: Street film and Noir in one. The second is the look the game had from the start. */
 struct FStyle
 {
 	float Ink, Width, Toon;             // M_Ink
-	float Paint, Dots, Keep, Print;     // M_Style
+	float Paint, Dots, Keep, Print, Mute; // M_Style
 	float Colour, Contrast, Bloom, Edge, Grain, Light; // saturation, contrast, bloom, vignette, grain, exposure on top of the map's own (stops)
 	FVector Dark, Middle, Bright;       // tints
 };
 static const FStyle GStyles[BLLook::NumStyles] =
 {
-	{ 0.f,   1.f,  0.f,   0.f, 0.f,   0.f, 0.f,  0.86f, 1.16f, 0.95f, 0.50f, 0.30f, 0.f,   FVector(0.74, 1.04, 1.12), FVector(1.04, 1.0, 0.93), FVector(1.14, 0.99, 0.80) },
-	{ 1.f,   2.0f, 0.90f, 0.f, 0.95f, 0.f, 0.f,  1.40f, 1.22f, 0.30f, 0.f,   0.f,   0.85f, FVector(0.92, 0.94, 1.16), FVector(1.02, 1.0, 1.0),  FVector(1.06, 1.0, 0.92) },
-	{ 0.f,   1.f,  0.45f, 1.f, 0.f,   0.f, 0.f,  1.28f, 1.12f, 0.90f, 0.25f, 0.f,   0.55f, FVector(0.86, 0.94, 1.18), FVector(1.05, 1.0, 0.95), FVector(1.12, 1.0, 0.86) },
-	{ 0.f,   1.f,  0.f,   0.f, 0.f,   0.f, 0.f,  1.20f, 1.20f, 0.35f, 0.f,   0.f,   1.55f, FVector(0.96, 1.0, 1.06),  FVector(1.0, 1.01, 1.02), FVector(1.02, 1.01, 1.0) },
-	{ 0.45f, 1.f,  0.f,   0.f, 0.f,   1.f, 0.f,  1.10f, 1.30f, 1.10f, 0.65f, 0.55f, 0.35f, FVector(0.96, 1.0, 1.06),  FVector(1.0, 1.0, 1.0),   FVector(1.06, 1.0, 0.95) },
-	{ 1.f,   1.4f, 0.90f, 0.f, 0.f,   0.f, 1.f,  1.25f, 1.10f, 0.40f, 0.f,   0.f,   0.80f, FVector(0.95, 1.0, 1.10),  FVector(1.02, 1.0, 1.0),  FVector(1.06, 1.0, 0.94) },
+	{ 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.86f, 1.16f, 0.95f, 0.50f, 0.30f, 0.f,   FVector(0.74, 1.04, 1.12), FVector(1.04, 1.0, 0.93), FVector(1.14, 0.99, 0.80) },
+	{ 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.86f, 1.16f, 0.95f, 0.50f, 0.30f, 0.f,   FVector(0.74, 1.04, 1.12), FVector(1.04, 1.0, 0.93), FVector(1.14, 0.99, 0.80) },
+	{ 1.f, 2.0f, 0.90f, 0.f, 0.95f, 0.f, 0.f, 0.f, 1.40f, 1.22f, 0.30f, 0.f,   0.f,   0.85f, FVector(0.92, 0.94, 1.16), FVector(1.02, 1.0, 1.0),  FVector(1.06, 1.0, 0.92) },
+	{ 0.f, 1.f, 0.45f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.28f, 1.12f, 0.90f, 0.25f, 0.f,   0.55f, FVector(0.86, 0.94, 1.18), FVector(1.05, 1.0, 0.95), FVector(1.12, 1.0, 0.86) },
+	{ 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 1.20f, 1.20f, 0.35f, 0.f,   0.f,   1.55f, FVector(0.96, 1.0, 1.06),  FVector(1.0, 1.01, 1.02), FVector(1.02, 1.01, 1.0) },
+	{ 0.45f, 1.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 1.10f, 1.30f, 1.10f, 0.65f, 0.55f, 0.35f, FVector(0.96, 1.0, 1.06),  FVector(1.0, 1.0, 1.0),   FVector(1.06, 1.0, 0.95) },
+	{ 1.f, 1.4f, 0.90f, 0.f, 0.f, 0.f, 1.f, 0.f, 1.25f, 1.10f, 0.40f, 0.f,   0.f,   0.80f, FVector(0.95, 1.0, 1.10),  FVector(1.02, 1.0, 1.0),  FVector(1.06, 1.0, 0.94) },
 };
 
 void BLLook::Grade(FPostProcessSettings& Look, int32 Style)
 {
 	const FStyle& It = GStyles[FMath::Clamp(Style, 0, NumStyles - 1)];
-	const bool bFilm = Style == 0;
+	const bool bFilm = Style <= 1;
 #define BL_SET(Name, Value) Look.bOverride_##Name = true; Look.Name = Value
 	BL_SET(ColorSaturation, FVector4(It.Colour, It.Colour, It.Colour, 1.0));
 	BL_SET(ColorContrast, FVector4(It.Contrast, It.Contrast, It.Contrast, 1.0));
@@ -284,7 +285,7 @@ void BLLook::Grade(FPostProcessSettings& Look, int32 Style)
 		Look.WeightedBlendables.Array.Add(FWeightedBlendable(1.f, Mat));
 	};
 	if (It.Ink + It.Toon > 0.f) { Pass(TEXT("M_Ink"), { { TEXT("Ink"), It.Ink }, { TEXT("Width"), It.Width }, { TEXT("Toon"), It.Toon } }); }
-	if (It.Paint + It.Dots + It.Keep + It.Print > 0.f) { Pass(TEXT("M_Style"), { { TEXT("Paint"), It.Paint }, { TEXT("Dots"), It.Dots }, { TEXT("Keep"), It.Keep }, { TEXT("Print"), It.Print } }); }
+	if (It.Paint + It.Dots + It.Keep + It.Print + It.Mute > 0.f) { Pass(TEXT("M_Style"), { { TEXT("Paint"), It.Paint }, { TEXT("Dots"), It.Dots }, { TEXT("Keep"), It.Keep }, { TEXT("Print"), It.Print }, { TEXT("Mute"), It.Mute } }); }
 }
 
 void BLLook::SetStyle(UWorld* World, int32 Style)

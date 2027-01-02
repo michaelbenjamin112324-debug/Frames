@@ -121,7 +121,7 @@ def _import_all(force):
 
 
 # What changed since an older build, so it is made again once. The number is kept in Saved/frames_look.txt.
-STAMP = 32
+STAMP = 33
 CHANGED = ("M_Ink", "M_Style")  # every name that begins like this
 GONE = ("S_Music_Pads", "S_Music_Pulse", "S_Music_Arp", "S_Music_Drums", "S_Music_Horn")  # the game has no music any more
 
@@ -475,7 +475,7 @@ def _build_style():
     ids = unreal.SceneTextureId
     for name, code, needs, numbers, place in (
             ("M_Ink", "ink.hlsl", (ids.PPI_POST_PROCESS_INPUT0, ids.PPI_SCENE_DEPTH, ids.PPI_WORLD_NORMAL), (("Ink", 1.0), ("Width", 1.0), ("Toon", 0.0)), "BL_SCENE_COLOR_AFTER_DOF"),
-            ("M_Style", "style.hlsl", (ids.PPI_POST_PROCESS_INPUT0,), (("Paint", 0.0), ("Dots", 0.0), ("Keep", 0.0), ("Print", 0.0)), None)):
+            ("M_Style", "style.hlsl", (ids.PPI_POST_PROCESS_INPUT0,), (("Paint", 0.0), ("Dots", 0.0), ("Keep", 0.0), ("Print", 0.0), ("Mute", 0.0)), None)):
         material = _new_material(name)
         material.set_editor_property("material_domain", unreal.MaterialDomain.MD_POST_PROCESS)
         if place:

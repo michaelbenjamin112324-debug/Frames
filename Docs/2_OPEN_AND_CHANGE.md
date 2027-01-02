@@ -122,7 +122,7 @@ Everything is in `Source/Frames`, in seven folders.
 | BLScenery | Sky dome, ship, cranes, spire, wall fittings, loose canisters and cases |
 | BLSounds | Sound effects. There is no music |
 | BLAir, BLAirDsp.h | Wind that rises with your speed and a heartbeat when little health is left, synthesized live. Tests/air_test.cpp checks it |
-| BLLook | Materials, suit colours, the six art styles (`GStyles`), the colour of the picture (`Grade`) |
+| BLLook | Materials, suit colours, the seven art styles (`GStyles`), the colour of the picture (`Grade`) |
 
 ### Beside them
 

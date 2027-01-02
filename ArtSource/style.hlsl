@@ -1,4 +1,4 @@
-// What the finished picture is made of: brush strokes, printed dots, one colour in the dark, or five inks on paper.
+// What the finished picture is made of: brush strokes, printed dots, one colour in the dark, muted streets under loud neon, or five inks on paper.
 float2 Uv = GetViewportUV(Parameters);
 float2 Px = View.ViewSizeAndInvSize.zw;
 float Scale = View.ViewSizeAndInvSize.y / 1080.0;
@@ -29,6 +29,13 @@ if (Keep > 0.01) // everything grey, only hot colours stay
 	float Hot = saturate((C.r - max(C.g * 1.12, C.b)) * 5.0);
 	float3 Grey = L * float3(0.96, 0.99, 1.06);
 	C = lerp(C, lerp(Grey, float3(C.r * 1.15, C.g * 0.8, C.b * 0.7), Hot), Keep);
+}
+if (Mute > 0.01) // the quiet colours go grey, the loud ones get louder: 0.5 is nearer to the street film, 1.5 to noir
+{
+	float L = dot(C, Eye), Loud = max(C.r, max(C.g, C.b)) - min(C.r, min(C.g, C.b));
+	float3 Quiet = lerp(C, L * float3(0.96, 0.99, 1.06), saturate(1.0 - pow(0.22, Mute)));
+	C = saturate(lerp(Quiet, L + (C - L) * (1.0 + 0.35 * saturate(Mute)), smoothstep(0.08 * Mute, 0.28 * Mute, Loud)));
+	C = lerp(C, C * C * (3.0 - 2.0 * C), saturate(0.5 * Mute)); // black blacks
 }
 if (Dots > 0.01) // dots that grow in the shadows
 {
