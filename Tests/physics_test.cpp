@@ -1,7 +1,7 @@
 // What bodies must do, without Unreal. From the project's folder:
 //   g++ -std=c++20 -O2 -msse4.2 -DNDEBUG -fno-rtti -ISource/FramesPhysics Tests/physics_test.cpp Source/FramesPhysics/BLPhysics.cpp $(find Source/FramesPhysics/Jolt -name "*.cpp") -o physics -lpthread && ./physics
 #include "../Source/FramesPhysics/BLPhysics.h"
-#include "../Source/Frames/BLManShape.h"
+#include "../Source/Frames/Body/BLManShape.h"
 #include <chrono>
 #include <cmath>
 #include <cstdio>

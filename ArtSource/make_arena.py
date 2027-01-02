@@ -1,4 +1,4 @@
-"""Writes Source/Frames/BLArenaPieces.inl. Run it again after changing the layout. Centimetres, X forward, Y right, Z up."""
+"""Writes Source/Frames/Game/BLArenaPieces.inl. Run it again after changing the layout. Centimetres, X forward, Y right, Z up."""
 import json, os, random
 rnd = random.Random(4)
 CONC, PAINT, STEEL, GLOW = 'Concrete', 'Panel', 'Steel', 'Glow'
@@ -85,7 +85,7 @@ for i in range(46):
 here = os.path.dirname(os.path.abspath(__file__))
 f = lambda v: f'{v:.4g}f' if ('.' in f'{v:.4g}' or 'e' in f'{v:.4g}') else f'{v:.4g}.f'
 n = lambda v: f'{v:.1f}f'
-with open(os.path.join(here, '../Source/Frames/BLArenaPieces.inl'), 'w') as o:
+with open(os.path.join(here, '../Source/Frames/Game/BLArenaPieces.inl'), 'w') as o:
     o.write('// Made by ArtSource/make_arena.py. Change the layout there, not here.\n')
     o.write('// centre, size, pitch, colour, surface, blocks players?, wear (or glow strength)\nstatic const FBLPiece GPieces[] =\n{\n')
     for p in P: o.write('\t{ ' + ', '.join(['{ ' + ', '.join(map(n, p['c'])) + ' }', '{ ' + ', '.join(map(n, p['s'])) + ' }', n(p['pitch']), '{ ' + ', '.join(map(f, p['col'])) + ' }', 'EBLSurface::' + p['k'], 'true' if p['solid'] else 'false', f(p['wear'])]) + ' },\n')

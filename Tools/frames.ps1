@@ -1,4 +1,4 @@
-# One door to every step of the map workflow. See WORKFLOW.md.
+# One door to every step of the map workflow. See Docs/3_TEST.md.
 #   Tools\frames compile            build the C++ code
 #   Tools\frames look               import new models and sounds from ArtSource
 #   Tools\frames people             copies Epic's Manny and Quinn out of this Unreal into the project, for the soldiers
@@ -110,7 +110,7 @@ switch ($Do) {
         "Pictures: $Logs\$Level-menu.png and $Level-match.png"
     }
     'film' {
-        if (-not ($Eyes -or $Falls -or $Menu)) { Copy-Item "$PSScriptRoot\film\$Short.txt" "$Logs\film.txt" -Force }; if ($Styles) { $Eyes = $true }; if ($Styles -or $Menu) { $Height = 1080 } else { $Width = 1080; $Height = 1920 }; $shots = "$Game\Saved\Screenshots\WindowsEditor"
+        if (-not ($Eyes -or $Falls -or $Menu)) { Copy-Item "$PSScriptRoot\film\$Short.txt" "$Logs\film.txt" -Force }; if ($Styles) { $Eyes = $true }; if ($Styles -or $Menu -or $Hang) { $Height = 1080 } else { $Width = 1080; $Height = 1920 }; $shots = "$Game\Saved\Screenshots\WindowsEditor"
         Remove-Item "$shots\ak_photo_*.png" -ErrorAction SilentlyContinue
         Invoke-WithoutSaving { Start-Match $Level $(if ($Eyes) { "bl.PhotoTour=$(if ($Styles) { 'styles' } else { 'eyes' }),bl.AutoPlay=$(if ($Hang) { 3 } elseif ($Sneak) { 2 } else { 1 }),bl.Graphics=2" } elseif ($Falls) { 'bl.PhotoTour=falls,bl.Graphics=2' } elseif ($Menu) { 'bl.PhotoTour=menu,bl.AutoStart=0,bl.Graphics=2' } else { 'bl.PhotoTour=film,bl.Graphics=2' }) 'photo tour done' 900 }
         $to = "$Game\Saved\Film\$Short$(if ($Styles) { 'Styles' } elseif ($Hang) { 'Hang' } elseif ($Sneak) { 'Sneak' } elseif ($Eyes) { 'Eyes' } elseif ($Falls) { 'Falls' } elseif ($Menu) { 'Menu' })"; New-Item -ItemType Directory -Force $to | Out-Null; Move-Item "$shots\ak_photo_*.png" $to -Force; "Pictures: $((Get-ChildItem $to).Count) in $to"

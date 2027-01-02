@@ -35,7 +35,7 @@ int32 UBLMovementComponent::GetHooks() const
 {
 	int32 Ready = 0;
 	for (const double At : HookBackAt) { Ready += Now() >= At; }
-	return Ready;
+	return IsGrappling() ? FMath::Max(0, Ready - 1) : Ready; // the one he swings on is out
 }
 
 float UBLMovementComponent::GetMaxSpeed() const
@@ -956,7 +956,7 @@ bool UBLMovementComponent::Hang()
 	Velocity = FVector(Along.X, Along.Y, FMath::Clamp(Velocity.Z, -150.0, 150.0));
 	const FVector Rest = Along.GetClampedToMaxSize2D(1400.0) / HangStop; // he comes to rest here: the hand goes there first
 	const FVector Ahead = (Along.SizeSquared2D() > 2500.0 ? Along : FVector::VectorPlaneProject(Eyes, WallNormal)).GetSafeNormal2D(); // and a little in front of him, where he sees it
-	HangPoint = High.ImpactPoint + Rest.GetClampedToMaxSize(70.0) + Ahead * 42.0 - FVector::UpVector * 10.0;
+	HangPoint = High.ImpactPoint + Rest + Ahead * 52.0 - FVector::UpVector * 10.0;
 	SetMovementMode(MOVE_Custom, EBLMove::Hang);
 	return true;
 }

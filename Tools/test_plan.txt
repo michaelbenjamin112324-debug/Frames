@@ -1,7 +1,6 @@
-# What TEST ON THIS PC.bat does, one step per line
+# What 3 TEST ON THIS PC.bat does, one step per line
 compile
-film HighWire -Eyes -Hang
-play HighWire -Hang
 play HighWire
+film HighWire -Eyes -Hang
 package
 play HighWire -Packaged

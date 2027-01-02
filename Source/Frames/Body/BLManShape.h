@@ -1,7 +1,7 @@
 #pragma once
 
 // A man as the physics sees him: thirteen limbs and a gun, their sizes, weights and how far each joint goes. Plain numbers, tested in Tests/physics_test.cpp.
-#include "../FramesPhysics/BLPhysics.h"
+#include "../../FramesPhysics/BLPhysics.h"
 #include <cmath>
 
 namespace BLMan

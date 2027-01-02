@@ -149,8 +149,8 @@ def export(o, name):
 def table(fits, frames):
     """Writes where everything sits into the game's own tables."""
     order = ('AR', 'Shotgun', 'SMG', 'Sniper', 'DMR', 'Compact', 'Pistol'); row = lambda f: '{ %.1f, %.1f, %.1f,  %.1f, %.1f,  %.1f, %.1f,  %.1f, %.1f,  %.1f, %.1f }' % (f['Low'][0], f['Low'][2], f['High'][0] - f['Low'][0], f['MuzzleX'], f['MuzzleZ'], f['OpticX'], f['Top'], f['GripX'], f['Under'], f['MagazineX'], f['MagazineBottom'])
-    open(frames + '/BLGunModels.inl', 'w').write('// Made by ArtSource/Blender/make_guns.py, in centimetres and in the order of BLWeapons::Guns.\n// back, bottom, length | muzzle X Z | optic X, top Z | foregrip X, underside Z | magazine X, bottom Z (0 = none)\nstatic const FBLGunFit GGunFits[] =\n{\n' + ''.join('\t%s, // %s\n' % (row(fits[n]), n) for n in order) + '};\n')
-    path = frames + '/BLModels.inl'; text = open(path).read(); import re
+    open(frames + '/Guns/BLGunModels.inl', 'w').write('// Made by ArtSource/Blender/make_guns.py, in centimetres and in the order of BLWeapons::Guns.\n// back, bottom, length | muzzle X Z | optic X, top Z | foregrip X, underside Z | magazine X, bottom Z (0 = none)\nstatic const FBLGunFit GGunFits[] =\n{\n' + ''.join('\t%s, // %s\n' % (row(fits[n]), n) for n in order) + '};\n')
+    path = frames + '/World/BLModels.inl'; text = open(path).read(); import re
     for n in ('HandL', 'HandR'):  # Blender's left is Unreal's minus
         f = fits[n]; lo = (f['Low'][0], -f['High'][1], f['Low'][2]); size = [b - a for a, b in zip(f['Low'], f['High'])]; text = re.sub(r'\{ TEXT\("SM_%s"\).*' % n, '{ TEXT("SM_%s"), { %.2ff, %.2ff, %.2ff }, { %.2ff, %.2ff, %.2ff } },' % (n, *lo, *size), text)
     open(path, 'w').write(text)

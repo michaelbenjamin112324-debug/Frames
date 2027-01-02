@@ -1,4 +1,4 @@
-# Everything in one go, for TEST ON THIS PC.bat. Reads Tools\test_plan.txt: one line per step, such as "build DryDock".
+# Everything in one go, for 3 TEST ON THIS PC.bat. Reads Tools\test_plan.txt: one line per step, such as "build DryDock".
 # The report is written step by step, so it can be read while the test runs.
 # After every step that works the graphics card, the PC rests: at least a minute, and until the card is back at 52 degrees (six minutes at most).
 $Game = Split-Path $PSScriptRoot; $Logs = "$Game\Saved\Workflow"; $Report = "$Logs\report.txt"; $Heat = "$Logs\heat.txt"

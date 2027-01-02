@@ -1,4 +1,4 @@
-# For KEEP TESTING.bat: takes in every update.zip that arrives in the game's folder and runs Tools\test_plan.txt, until midnight.
+# For 4 KEEP TESTING.bat: takes in every update.zip that arrives in the game's folder and runs Tools\test_plan.txt, until midnight.
 $Game = Split-Path $PSScriptRoot; $Zip = "$Game\update.zip"; $Logs = "$Game\Saved\Workflow"; $End = (Get-Date).Date.AddDays(1)
 New-Item -ItemType Directory -Force $Logs | Out-Null; Set-Location $Game
 Write-Host "Waiting for updates until midnight. Close this window to stop." -ForegroundColor Cyan

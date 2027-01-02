@@ -59,9 +59,9 @@ collision and no lamps: its light is painted on. The signs are drawn by `make_ci
 | `street.py` | Shared: placing, outer walls, city, night, rain, starts |
 | `build_map_low_tide.py`, `build_map_last_rites.py`, `build_map_high_rent.py` | One map each. Most of it is written once and built for both teams |
 
-The commands are in WORKFLOW.md in the project folder: `Tools\frames build LowTide`, then `check` and `play`. **Building rebuilds the whole map and wipes changes made by hand**, so work on a copy if you edit in the editor.
+The commands are in Docs/4_MAKE_A_MAP.md: `Tools\frames build LowTide`, then `check` and `play`. **Building rebuilds the whole map and wipes changes made by hand**, so work on a copy if you edit in the editor.
 A door in a wall that bots must use has to lie between their walking points: x at multiples of 300 (0, +-300 ... +-2700, +-3000) works best.
-A new map shows up in the game's menu once it has a line in `Source/Frames/BLMaps.h`. `Tools\frames tour` plays a while on every map in turn.
+A new map shows up in the game's menu once it has a line in `Source/Frames/Game/BLMaps.h`. `Tools\frames tour` plays a while on every map in turn.
 Everything in `/Game/ArenaKit` is set to go into a packaged build (`Config/DefaultGame.ini`). No packaged build has been made yet.
 
 ## Not tested

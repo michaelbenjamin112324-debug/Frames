@@ -1,5 +1,5 @@
 // g++ -std=c++20 Tests/smooth_test.cpp -o smooth && ./smooth    Bodies never jump between two poses, without Unreal.
-#include "../Source/Frames/BLSmooth.h"
+#include "../Source/Frames/Body/BLSmooth.h"
 #include <cstdio>
 #include <initializer_list>
 static int Bad = 0;

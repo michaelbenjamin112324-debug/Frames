@@ -6,7 +6,7 @@ runs them on Mike's PC and reads the results. This page lists the prompts, the t
 ## The loop
 1. Mike says what he wants, in one message.
 2. Claude changes the scripts. There is a script for every model, texture, map and test, so nothing is made by hand twice.
-3. `KEEP TESTING.bat` on the PC takes in the change, compiles it in Unreal 5.9, builds the maps and lets the bots play.
+3. `4 KEEP TESTING.bat` on the PC takes in the change, compiles it in Unreal 5.9, builds the maps and lets the bots play.
 4. The report holds crashes, frames per second, the time per frame, the warmest the graphics card got, and two pictures per map.
 5. Claude reads it, fixes what is wrong or slow, and starts again. After every match the PC rests until the card is cool.
 
@@ -53,7 +53,7 @@ Mike's own words where they are in quotation marks, spelling included. The older
 | Jan 1 | "also add cloth simulation" |
 | Jan 1 | "also since you can browse the internet keep track of what works with my youtube shorts on my youtube" |
 
-What each art wish turned into, and why: [ART_DECISIONS.md](ART_DECISIONS.md). How the reels did: [REELS.md](REELS.md).
+What each art wish turned into, and why: [ART_DECISIONS.md](ART_DECISIONS.md). How the reels did: [REELS.md](../REELS.md).
 
 Reference pictures from other games set the mood only. Every character, sign, sound and map here was made for this project.
 

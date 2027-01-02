@@ -1041,7 +1041,7 @@ void ABLCharacter::PlaceCamera(float DeltaSeconds)
 		else if (Kit->IsCoverLow()) { Want = Up * FMath::Clamp(Kit->GetCoverTop() + 22.0 - Head.Z, 0.0, 100.0); }
 	}
 	const bool bHangs = Kit->IsHanging();
-	if (bHangs) { Want = Kit->GetWallNormal() * 24.0 + Up * 4.0; } // leans out on his arm
+	if (bHangs) { Want = Kit->GetWallNormal() * 6.0 + Up * 3.0; } // leans out on his arm
 	PeekShown = FMath::VInterpTo(PeekShown, Want, DeltaSeconds, bHangs ? 9.f : bCovered ? 13.f : 18.f);
 	bCoverClear = !bCovered || (CoverView < 0.15f && FVector::Dist(PeekShown, Want) < 12.0);
 

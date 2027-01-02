@@ -242,8 +242,13 @@ void ABLCharacter::HangPlay(float DeltaSeconds)
 		break;
 	case 3: // one hook, and while it recharges the other
 	case 4:
-		Look = FRotator(28.0, GetControlRotation().Yaw, 0.0).Vector();
-		if (Auto.Since > 0.25f && !Kit->IsGrappling() && Auto.Since < 1.f) { for (const double Turn : { 0.0, 15.0, -15.0, 30.0, -30.0 }) { if (Hits(EyeAt(), EyeAt() + FRotator(24.0, GetControlRotation().Yaw + Turn, 0.0).Vector() * Kit->GrappleRange, Hit) && Hit.Distance > 500.f && Kit->StartGrapple(Hit)) { UE_LOG(LogTemp, Display, TEXT("BOTLOG hook %d, %d left"), Auto.Phase - 2, Kit->GetHooks()); break; } } }
+		if (Auto.Since > 0.2f && !Kit->IsGrappling() && Auto.Since < 1.f)
+		{
+			FHitResult Best; // the furthest thing in reach, all around
+			for (double Yaw = 0.0; Yaw < 360.0; Yaw += 20.0) { if (Hits(EyeAt(), EyeAt() + FRotator(18.0, Yaw, 0.0).Vector() * Kit->GrappleRange, Hit) && Hit.Distance > FMath::Max(500.f, Best.Distance)) { Best = Hit; } }
+			if (Best.bBlockingHit && Kit->StartGrapple(Best)) { Auto.Way = (Best.ImpactPoint - EyeAt()).Rotation().Yaw; UE_LOG(LogTemp, Display, TEXT("BOTLOG hook %d, %d left"), Auto.Phase - 2, Kit->GetHooks()); }
+		}
+		if (Kit->IsGrappling()) { Look = FRotator(14.0, Auto.Way, 0.0).Vector(); }
 		if (Auto.Since > 1.f) { UE_LOG(LogTemp, Display, TEXT("BOTLOG let go, hooks ready %d, %.0f km/h"), Kit->GetHooks(), GetVelocity().Size() * 0.036f); GrappleReleased(); Next(Auto.Phase == 3 ? 4 : 5); }
 		break;
 	default:

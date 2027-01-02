@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "../FramesPhysics/BLPhysics.h"
+#include "../../FramesPhysics/BLPhysics.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "BLJolt.generated.h"
 

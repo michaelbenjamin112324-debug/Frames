@@ -11,7 +11,7 @@ Saved/
 __pycache__/
 *.pyc
 
-# What BUILD AND OPEN.bat leaves behind
+# What 2 OPEN IN UNREAL.bat leaves behind
 build_log.txt
 build_errors.txt
 update.zip

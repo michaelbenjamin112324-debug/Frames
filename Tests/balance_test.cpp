@@ -1,11 +1,11 @@
-// Checks the weapon balance in Source/Frames/BLWeaponData.h for every gun with every set of attachments that fits it.
+// Checks the weapon balance in Source/Frames/Guns/BLWeaponData.h for every gun with every set of attachments that fits it.
 // g++ -std=c++20 Tests/balance_test.cpp -o balance && ./balance
 #include <algorithm>
 #include <cstdio>
 #include <vector>
 #define TCHAR char
 #define TEXT(x) x
-#include "../Source/Frames/BLWeaponData.h"
+#include "../Source/Frames/Guns/BLWeaponData.h"
 using namespace BLWeapons;
 
 int Failed = 0;

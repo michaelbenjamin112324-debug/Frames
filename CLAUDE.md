@@ -1,16 +1,16 @@
 # Frames
 
 A single player movement shooter in Unreal Engine 5.9, C++, by BuiltbyMikeB. Seven maps in a cyberpunk slum, one frame
-that takes any trait, gun and look, bots. Bodies and loose things move in Jolt (`Source/FramesPhysics`). Read README.md for the game and WORKFLOW.md for maps.
+that takes any trait, gun and look, bots. Bodies and loose things move in Jolt (`Source/FramesPhysics`). README.md has the five steps; details in `Docs/1_PLAY.md` to `5_SHARE.md`. Code is in `Source/Frames`: Game, Player, Bots, Body, Guns, Menus, World.
 
 ## Work on it
 
-- `TEST ON THIS PC.bat` runs every step in `Tools/test_plan.txt` and writes `Saved/Workflow/report.txt`. Read the report, fix, run again.
-- `KEEP TESTING.bat` waits for update.zip until midnight and does the same with each one. The PC rests after every match.
+- `3 TEST ON THIS PC.bat` runs every step in `Tools/test_plan.txt` and writes `Saved/Workflow/report.txt`. Read the report, fix, run again.
+- `4 KEEP TESTING.bat` waits for update.zip until midnight and does the same with each one. The PC rests after every match.
 - One step: `Tools\frames compile | look | kit | build <Map> | check <Map> | play <Map> [-Graphics 0..2] [-Width 2560] [-Try "r.X=1"] [-Packaged] [-Stats] | film <Map> [-Eyes] | package | tour`.
-- `PLAY THE GAME.bat` starts the finished game, and packs it first when it is not there. In tests the player plays by himself (`BLAutoPlay.cpp`).
-- Gun numbers: `Source/Frames/BLWeaponData.h`, then `g++ -std=c++20 Tests/balance_test.cpp -o balance && ./balance`.
-- Movement numbers: `Source/Frames/BLMovementComponent.h`. Hands, soldiers and guns: `ArtSource/Blender/make_people.py` (on Manny and Quinn, `Tools\frames people` first; `make_humans.py` has the heads) and
+- `1 PLAY THE GAME.bat` starts the finished game, and packs it first when it is not there. In tests the player plays by himself (`BLAutoPlay.cpp`).
+- Gun numbers: `Source/Frames/Guns/BLWeaponData.h`, then `g++ -std=c++20 Tests/balance_test.cpp -o balance && ./balance`.
+- Movement numbers: `Source/Frames/Player/BLMovementComponent.h`. Hands, soldiers and guns: `ArtSource/Blender/make_people.py` (on Manny and Quinn, `Tools\frames people` first; `make_humans.py` has the heads) and
   `make_guns.py` (need `pip install bpy` and MakeHuman's data, CC0). Murals: `ArtSource/ArenaKit/make_graffiti.py`.
 - The colour of the picture: `BLLook::Grade`, once for all maps. City, garrison and night: `ArtSource/ArenaKit/street.py`.
 - Maps are scripts in `ArtSource/ArenaKit`. Building one wipes changes made by hand in the editor.

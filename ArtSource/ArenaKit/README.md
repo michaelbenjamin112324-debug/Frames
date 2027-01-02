@@ -80,7 +80,7 @@ Loose cans and boxes (Target Points tagged `Loose`) clatter when kicked, and bot
 
 ## Using the kit
 
-Making a map step by step: WORKFLOW.md in the project folder.
+Making a map step by step: Docs/4_MAKE_A_MAP.md.
 
 Everything is in `/Game/ArenaKit`: 91 meshes, 104 textures, 17 master materials, 237 material instances, 5 sounds.
 

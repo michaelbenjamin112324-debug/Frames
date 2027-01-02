@@ -48,7 +48,7 @@ for f in ("Arms.glb", "Scenery.glb"):  # the hands only keep their lines in the 
         for pr in g["meshes"][node["mesh"]]["primitives"]: add(prims, g["materials"][pr["material"]]["name"].split(".")[0], pack(get(pr["attributes"]["POSITION"]), get(pr["attributes"]["NORMAL"]), get(pr["indices"]).reshape(-1, 3).astype(int)))
         name = "SM_" + node["name"]; lo, size = write(name, prims); props.append((name, lo, size))
 f3 = lambda v: "{ " + ", ".join("%.2ff" % x for x in v) + " }"
-with open(os.path.join(HERE, "..", "Source", "Frames", "BLModels.inl"), "w", newline="\n") as o:
+with open(os.path.join(HERE, "..", "Source", "Frames", "World", "BLModels.inl"), "w", newline="\n") as o:
     o.write("// Made by ArtSource/split_models.py. Centimetres, X forward, Y right, Z up.\n\n// where each bone sits when the soldier stands still, measured from between the feet\nstatic const FVector GBoneRest[] =\n{\n")
     for b in USED: v = joint[b][[0, 2, 1]] * 100; o.write("\tFVector(%.2f, %.2f, %.2f), // %s\n" % (*v, b))
     o.write("};\n\n// hands, scenery and loose props: lowest corner and size measured from their own origin\nstatic const FBLModelFit GModelFits[] =\n{\n")
