@@ -6,7 +6,7 @@ What was decided, why, and what was thrown away. Newest first. Mike decides, Cla
 
 Mike likes Street film and Noir and asked for both in one: muted tones, vibrant surroundings. Neon noir is the grade of Street film, then one pass
 (`Mute` in `ArtSource/style.hlsl`): what has little colour (concrete, sky, rain, floor) goes grey and darker, what has much (neon, screens, red metal, enemy
-lights) gets a third more. It is now the first style and what everybody starts with. `Mute` 0.5 brings it nearer to the film, 1.5 nearer to noir.
+lights) gets two fifths more. Of three strengths he chose the one nearest to noir. It is now the first style and what everybody starts with. `Mute` 0.5 brings it nearer to the film.
 The other six stay on F6 until he says they may go.
 
 ## 2027-01-01, evening: six looks to choose from, cover, bodies that hold together

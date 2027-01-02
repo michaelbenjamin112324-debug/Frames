@@ -30,12 +30,12 @@ if (Keep > 0.01) // everything grey, only hot colours stay
 	float3 Grey = L * float3(0.96, 0.99, 1.06);
 	C = lerp(C, lerp(Grey, float3(C.r * 1.15, C.g * 0.8, C.b * 0.7), Hot), Keep);
 }
-if (Mute > 0.01) // the quiet colours go grey, the loud ones get louder: 0.5 is nearer to the street film, 1.5 to noir
+if (Mute > 0.01) // the quiet colours go grey, the loud ones get louder: 1 is the look Mike chose, 0.5 is nearer to the street film
 {
 	float L = dot(C, Eye), Loud = max(C.r, max(C.g, C.b)) - min(C.r, min(C.g, C.b));
-	float3 Quiet = lerp(C, L * float3(0.96, 0.99, 1.06), saturate(1.0 - pow(0.22, Mute)));
-	C = saturate(lerp(Quiet, L + (C - L) * (1.0 + 0.35 * saturate(Mute)), smoothstep(0.08 * Mute, 0.28 * Mute, Loud)));
-	C = lerp(C, C * C * (3.0 - 2.0 * C), saturate(0.5 * Mute)); // black blacks
+	float3 Quiet = lerp(C, L * float3(0.96, 0.99, 1.06), saturate(1.0 - pow(0.08, Mute)));
+	C = saturate(lerp(Quiet, L + (C - L) * (1.0 + 0.40 * saturate(Mute)), smoothstep(0.16 * Mute, 0.42 * Mute, Loud)));
+	C = lerp(C, C * C * (3.0 - 2.0 * C), saturate(0.65 * Mute)); // black blacks
 }
 if (Dots > 0.01) // dots that grow in the shadows
 {
