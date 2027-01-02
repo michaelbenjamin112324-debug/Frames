@@ -89,6 +89,7 @@ int main()
 		const FFrameSetup Fixed = Repair(Try);
 		bRepair &= Legal(Fixed) && Same(Repair(Fixed), Fixed) && (A < 0 || A >= NumGuns || Fixed.Weapons[0].Gun == A) && (P < 0 || P >= NumTraits || Fixed.Trait == P);
 	}
+	for (const FSkin& Skin : Skins) { FFrameSetup Try = Default; Try.Suit = Skin.Suit; bRepair &= Legal(Try); }
 	Check(bRepair, "Broken save files are repaired, legal setups stay as they are");
 	return Failed;
 }

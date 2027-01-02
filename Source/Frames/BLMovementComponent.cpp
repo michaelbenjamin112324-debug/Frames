@@ -955,7 +955,8 @@ bool UBLMovementComponent::Hang()
 	bLetGo = false;
 	Velocity = FVector(Along.X, Along.Y, FMath::Clamp(Velocity.Z, -150.0, 150.0));
 	const FVector Rest = Along.GetClampedToMaxSize2D(1400.0) / HangStop; // he comes to rest here: the hand goes there first
-	HangPoint = High.ImpactPoint + Rest.GetClampedToMaxSize(70.0) + FVector::UpVector * 12.0;
+	const FVector Ahead = (Along.SizeSquared2D() > 2500.0 ? Along : FVector::VectorPlaneProject(Eyes, WallNormal)).GetSafeNormal2D(); // and a little in front of him, where he sees it
+	HangPoint = High.ImpactPoint + Rest.GetClampedToMaxSize(70.0) + Ahead * 42.0 - FVector::UpVector * 10.0;
 	SetMovementMode(MOVE_Custom, EBLMove::Hang);
 	return true;
 }

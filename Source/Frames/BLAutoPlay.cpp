@@ -9,13 +9,14 @@
 
 // Plays the player's part in tests and films: runs, hops, slides, grapples and shoots with the same functions the keys call.
 // A match where the player stands still says little about speed, and nothing about the moves.
-static TAutoConsoleVariable<int32> CVarAutoPlay(TEXT("bl.AutoPlay"), 0, TEXT("1: the player runs and fights by himself, for tests and films. 2: he sneaks from cover to cover"));
+static TAutoConsoleVariable<int32> CVarAutoPlay(TEXT("bl.AutoPlay"), 0, TEXT("1: the player runs and fights by himself, for tests and films. 2: he sneaks from cover to cover. 3: wall hangs, then both hooks"));
 
 void ABLCharacter::AutoPlay(float DeltaSeconds)
 {
 	const ABLPlayerController* Control = Cast<ABLPlayerController>(GetController());
 	if (CVarAutoPlay.GetValueOnGameThread() == 0 || !Control || !Control->IsMatchRunning() || Control->IsMenuOpen() || Health <= 0.f || IsHidden()) { return; }
 	if (CVarAutoPlay.GetValueOnGameThread() == 2) { SneakPlay(DeltaSeconds); return; }
+	if (CVarAutoPlay.GetValueOnGameThread() == 3) { HangPlay(DeltaSeconds); return; }
 	const FVector Here = GetActorLocation(), Eye = EyeAt();
 	const float Speed = static_cast<float>(GetVelocity().Size());
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BLAutoPlay), false, this);
@@ -192,4 +193,64 @@ void ABLCharacter::SneakPlay(float DeltaSeconds)
 		Auto.Clock = 0.f;
 		UE_LOG(LogTemp, Display, TEXT("BOTLOG me covers %d  dashes %d  ends reached %d  now %s%s  noticed %.1f  kills %d  deaths %d  at %s"), Auto.Covers, Auto.Dashes, Auto.Ends, Kit->IsInCover() ? (Kit->IsCoverLow() ? TEXT("behind a low wall") : TEXT("behind a wall")) : TEXT("walking"), IsLeaningOut() ? TEXT(", leaning out") : TEXT(""), Noticed, Stats.Kills, Stats.Deaths, *Here.ToCompactString());
 	}
+}
+
+/** Starts beside a tall wall with the speed of a wall run, hangs on, shoots, runs on or kicks off, and swings with one hook after the other. */
+void ABLCharacter::HangPlay(float DeltaSeconds)
+{
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BLHangPlay), false, this);
+	const FCollisionObjectQueryParams Walls(ECC_WorldStatic);
+	const auto Hits = [&](const FVector& From, const FVector& To, FHitResult& Out) { return GetWorld()->LineTraceSingleByObjectType(Out, From, To, Walls, Params); };
+	const auto Next = [this](int32 Phase) { Auto.Phase = Phase; Auto.Since = 0.f; };
+	FHitResult Hit;
+	Health = 100.f; // here to hang, not to fight
+	Auto.Since += DeltaSeconds;
+	FVector Look = GetControlRotation().Vector();
+	const FVector Normal = Kit->GetWallNormal(), Along = FVector::CrossProduct(Normal, FVector::UpVector) * Auto.Side;
+	switch (Auto.Phase)
+	{
+	case 0:
+	{
+		if (Auto.Since < 0.4f) { break; }
+		Auto.Since = 0.35f;
+		TArray<FVector> Places;
+		for (TActorIterator<ABLBot> It(GetWorld()); It; ++It) { Places.Add(It->GetActorLocation()); }
+		if (Places.IsEmpty()) { break; }
+		const FVector From = Places[FMath::RandHelper(Places.Num())] + FVector(0, 0, 190), Way = FRotator(0.0, FMath::FRandRange(0.0, 360.0), 0.0).Vector();
+		if (!Hits(From, From + Way * 2500.0, Hit) || Hit.bStartPenetrating || Hit.Distance < 300.f || FMath::Abs(Hit.ImpactNormal.Z) > 0.1) { break; }
+		const FVector Out = Hit.ImpactNormal.GetSafeNormal2D(), Side = FVector::CrossProduct(Out, FVector::UpVector) * (Auto.Hangs % 2 ? 1.0 : -1.0), At = Hit.ImpactPoint + Out * 46.0;
+		if (!Hits(At + FVector(0, 0, 200), At + FVector(0, 0, 200) - Out * 90.0, Hit) || !Hits(At + Side * 350.0, At + Side * 350.0 - Out * 90.0, Hit) || Hits(At, At + Side * 700.0, Hit)) { break; }
+		Auto.Side = Auto.Hangs % 2 ? 1.0 : -1.0;
+		SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+		GetController()->SetControlRotation(Side.Rotation());
+		Kit->SetMovementMode(MOVE_Falling);
+		Kit->Velocity = Side * 900.0;
+		Next(1);
+		break;
+	}
+	case 1: // along the wall
+		AddMovementInput(GetActorForwardVector());
+		if (Auto.Since > 0.45f) { CoverPressed(); UE_LOG(LogTemp, Display, TEXT("BOTLOG hang %d: %s"), Auto.Hangs, Kit->IsHanging() ? TEXT("holds") : TEXT("slipped")); if (Kit->IsHanging()) { ++Auto.Hangs; Next(2); } else { Next(0); } }
+		break;
+	case 2:
+		Look = Auto.Since < 1.f ? (Along + Normal * 0.15).GetSafeNormal() : (Normal * 0.6 + Along - FVector(0, 0, 0.12)).GetSafeNormal();
+		if (Auto.Since > 0.5f && Auto.Since < 1.9f && !bFiring) { FirePressed(); }
+		if (Auto.Since > 1.9f && bFiring) { FireReleased(); }
+		if (Auto.Since > 2.1f) { Look = (Along + Normal * 0.25).GetSafeNormal(); }
+		if (!Kit->IsHanging()) { FireReleased(); Next(0); }
+		else if (Auto.Since > 2.7f) { if (Auto.Hangs % 3 == 0) { CoverPressed(); Next(5); } else { JumpPressed(); JumpReleased(); Next(3); } }
+		break;
+	case 3: // one hook, and while it recharges the other
+	case 4:
+		Look = FRotator(28.0, GetControlRotation().Yaw, 0.0).Vector();
+		if (Auto.Since > 0.25f && !Kit->IsGrappling() && Auto.Since < 1.f) { for (const double Turn : { 0.0, 15.0, -15.0, 30.0, -30.0 }) { if (Hits(EyeAt(), EyeAt() + FRotator(24.0, GetControlRotation().Yaw + Turn, 0.0).Vector() * Kit->GrappleRange, Hit) && Hit.Distance > 500.f && Kit->StartGrapple(Hit)) { UE_LOG(LogTemp, Display, TEXT("BOTLOG hook %d, %d left"), Auto.Phase - 2, Kit->GetHooks()); break; } } }
+		if (Auto.Since > 1.f) { UE_LOG(LogTemp, Display, TEXT("BOTLOG let go, hooks ready %d, %.0f km/h"), Kit->GetHooks(), GetVelocity().Size() * 0.036f); GrappleReleased(); Next(Auto.Phase == 3 ? 4 : 5); }
+		break;
+	default:
+		AddMovementInput(GetActorForwardVector());
+		if (Auto.Since > 1.2f) { Next(0); }
+		break;
+	}
+	if (Ammo == 0) { Reload(); }
+	GetController()->SetControlRotation(FMath::RInterpTo(GetControlRotation(), Look.Rotation(), DeltaSeconds, 6.f));
 }

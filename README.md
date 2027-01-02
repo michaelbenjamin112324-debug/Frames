@@ -137,7 +137,7 @@ All these numbers, and the field of view, are at the top of BLCharacter.cpp.
 ## Frames and balance
 Play opens the frame screen. There is one frame and it is yours: any two guns, any attachments that fit, any one trait, two
 pieces of equipment, and a suit in five parts: head, chest, left arm, right arm and legs,
-each from Plated, Runner or Long coat and in one of six colours. Shuffle rolls a new one. Looks change nothing but the look.
+each from Plated, Runner or Long coat and in one of six colours. The page Suit has eight ready-made skins to start from, and Shuffle rolls a new one. Looks change nothing but the look.
 
 | Trait | What it does |
 |---|---|

@@ -48,6 +48,9 @@ public:
 	bool IsOver() const { return bOver; }
 	/** The class screen says which of the two guns to show. */
 	void PreviewWeapon(int32 Slot);
+	/** The class screen has two pages: the guns, and the suit with the whole man beside it. */
+	void ShowSuit(bool bOn);
+	bool IsSuitShown() const { return bSuit; }
 
 	bool IsMenuOpen() const { return Menu.IsValid(); }
 	bool IsMatchRunning() const { return bMatchRunning; }
@@ -78,4 +81,6 @@ private:
 	bool bMatchRunning = false;
 	bool bScoreboardHeld = false;
 	bool bHasLastMatch = false;
+
+	bool bSuit = false;
 };

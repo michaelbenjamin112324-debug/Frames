@@ -184,6 +184,7 @@ private:
 	/** Tests and films only, see BLAutoPlay.cpp. */
 	void AutoPlay(float DeltaSeconds);
 	void SneakPlay(float DeltaSeconds);
+	void HangPlay(float DeltaSeconds);
 	struct FAuto { float Think = 0.f, Jump = 0.5f, Hook = 2.f, Hang = 0.f, Top = 0.f, Way5 = 0.f, Clock = 0.f, Road = 0.f, Nade = 3.f, Yank = 5.f; TArray<FVector> Path; double Way = 0.0, Next = 0.0; bool bSees = false, bDown = false; TWeakObjectPtr<class ABLBot> Foe; int32 Phase = 0, Covers = 0, Ends = 0, Hangs = 0, Dashes = 0; float Cling = 0.f; float Since = 0.f; double Side = 1.0; } Auto;
 	/** Sounds and particles that follow from how he moves. */
 	void UpdateEffects(float DeltaSeconds);

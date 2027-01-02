@@ -79,7 +79,8 @@ void ABLStage::Show(EShow What)
 	SetActorTickEnabled(What != EShow::Nothing);
 	FPostProcessSettings& Lens = Camera->PostProcessSettings; // a wide open lens: the soldiers are sharp, the city behind them is not
 	Lens.bOverride_DepthOfFieldFocalDistance = Lens.bOverride_DepthOfFieldFstop = Lens.bOverride_DepthOfFieldSensorWidth = true;
-	Lens.DepthOfFieldFocalDistance = What == EShow::Class ? 215.f : 400.f;
+	Lens.DepthOfFieldFocalDistance = What == EShow::Class ? 215.f : What == EShow::Suit ? 318.f : 400.f;
+	KeyLight->SetIntensity(What == EShow::Suit ? 10500.f : 6500.f); // to see what he wears
 	Lens.DepthOfFieldFstop = What == EShow::Class ? 1.8f : 1.0f;
 	Lens.DepthOfFieldSensorWidth = 36.f;
 	if (GEngine) { GEngine->SetMaxFPS(What == EShow::Nothing ? 0.f : 60.f); } // the card may rest in the menu
@@ -150,17 +151,18 @@ void ABLStage::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Age += DeltaSeconds;
-	const bool bClass = Showing == EShow::Class;
+	const bool bClass = Showing == EShow::Class, bSuit = Showing == EShow::Suit;
 	const UBLLoadouts* Data = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBLLoadouts>() : nullptr;
 	const BLWeapons::FOutfit Suit = Data ? Data->Get().Suit : BLWeapons::FOutfit();
 	if (Squad.Num() > 1 && (!bDressed || !(Worn == Suit))) { bDressed = true; Worn = Suit; Squad[1]->Dress(Suit); }
 	for (int32 Index = 0; Index < Squad.Num(); ++Index)
 	{
 		UBLBody* Body = Squad[Index];
-		const bool bShow = !bClass || Index == 1;
+		const bool bShow = Showing == EShow::Squad || Index == 1;
 		if (Body->IsVisible() != bShow) { Body->SetVisibility(bShow, true); }
-		const double Off = bClass ? 0.0 : Index - 1.0;
+		const double Off = bClass || bSuit ? 0.0 : Index - 1.0;
 		Body->SetRelativeLocationAndRotation(bClass ? FVector(262, 66, -134) : FVector(405 + FMath::Abs(Off) * 74, 64 + Off * 92, -112), FRotator(0.0, 180.0 + (bClass ? -24.0 : 16.0 - Off * 9.0), 0.0));
+		if (bSuit) { Body->SetRelativeLocationAndRotation(FVector(318, 96, -94), FRotator(0.0, 155.0 + Age * 26.0, 0.0)); } // turns, to be seen from all sides
 		FBLStance Stance;
 		Stance.Time = Age + Index * 2.3f;
 		Stance.Aim = -0.42f; // gun lowered

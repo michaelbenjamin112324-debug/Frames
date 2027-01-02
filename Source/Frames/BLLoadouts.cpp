@@ -1,6 +1,5 @@
 #include "BLLoadouts.h"
 #include "Kismet/GameplayStatics.h"
-#include "Misc/CommandLine.h"
 
 static const TCHAR* LoadoutSlot = TEXT("FramesLoadouts");
 
@@ -32,7 +31,6 @@ void UBLLoadouts::Initialize(FSubsystemCollectionBase& Collection)
 void UBLLoadouts::Keep(const BLWeapons::FFrameSetup& New)
 {
 	Setup = BLWeapons::Repair(New); // drops parts that do not fit a new gun
-	if (FCString::Stristr(FCommandLine::Get(), TEXT("PhotoTour"))) { return; } // a film tries everything on: his own frame stays as it was
 	UBLLoadoutSave* File = Cast<UBLLoadoutSave>(UGameplayStatics::CreateSaveGameObject(UBLLoadoutSave::StaticClass()));
 	for (const BLWeapons::FWeaponSetup& Weapon : Setup.Weapons)
 	{
@@ -65,6 +63,7 @@ bool UBLLoadouts::CanPart(int32 WeaponSlot, int32 Slot, int32 Choice) const { re
 
 void UBLLoadouts::SetTrait(int32 Trait) { BLWeapons::FFrameSetup New = Setup; New.Trait = Trait; Keep(New); }
 void UBLLoadouts::Dress(int32 Part, int32 Look, int32 Color) { BLWeapons::FFrameSetup New = Setup; New.Suit.Set(Part, Look, Color); Keep(New); }
+void UBLLoadouts::Dress(const BLWeapons::FOutfit& Suit) { BLWeapons::FFrameSetup New = Setup; New.Suit = Suit; Keep(New); }
 
 void UBLLoadouts::Shuffle()
 {

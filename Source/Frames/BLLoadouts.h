@@ -32,6 +32,7 @@ public:
 	void SetTrait(int32 Trait);
 	/** Part of BLWeapons::EBody, or -1 for all of him. A look or colour of -1 stays as it is. */
 	void Dress(int32 Part, int32 Look, int32 Color);
+	void Dress(const BLWeapons::FOutfit& Suit);
 	void Shuffle();
 	void SetPart(int32 WeaponSlot, int32 Slot, int32 Choice);
 	/** False when it does not fit this gun. */

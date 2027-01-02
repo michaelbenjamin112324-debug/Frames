@@ -207,6 +207,25 @@ namespace BLWeapons
 		}
 	};
 
+	/** Ready-made suits to start from. Looks: 0 Plated, 1 Runner, 2 Long coat. Colours: red, cyan, green, violet, yellow, white. */
+	struct FSkin
+	{
+		const TCHAR* Name;
+		FOutfit Suit; // head, chest, left arm, right arm, legs
+	};
+	constexpr int NumSkins = 8;
+	constexpr FSkin Skins[NumSkins] =
+	{
+		{ TEXT("Breacher"),    { { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 } } },
+		{ TEXT("Volt"),        { { 1, 1, 1, 1, 1 }, { 1, 1, 1, 1, 1 } } },
+		{ TEXT("Undertaker"),  { { 2, 2, 2, 2, 2 }, { 2, 2, 2, 2, 2 } } },
+		{ TEXT("Courier"),     { { 1, 2, 1, 2, 1 }, { 4, 4, 3, 4, 3 } } },
+		{ TEXT("Scrapper"),    { { 0, 1, 0, 2, 0 }, { 4, 0, 4, 0, 4 } } },
+		{ TEXT("Night shift"), { { 2, 1, 2, 2, 1 }, { 3, 3, 1, 1, 3 } } },
+		{ TEXT("White noise"), { { 1, 0, 1, 1, 0 }, { 5, 5, 0, 0, 5 } } },
+		{ TEXT("Acid rain"),   { { 2, 0, 0, 1, 1 }, { 2, 3, 2, 3, 2 } } },
+	};
+
 	struct FWeaponSetup
 	{
 		int Gun = AR;

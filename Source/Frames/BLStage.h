@@ -22,7 +22,7 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void Tick(float DeltaSeconds) override;
 
-	enum class EShow : uint8 { Nothing, Squad, Class };
+	enum class EShow : uint8 { Nothing, Squad, Class, Suit };
 	void Show(EShow What);
 	/** The weapon slot open on the class screen. */
 	int32 WeaponSlot = 0;

@@ -38,7 +38,7 @@ private:
 	/** A button that lights up in the frame's colour while its choice is the active one. */
 	TSharedRef<SButton> Card(TFunction<bool()> Active, TFunction<void()> Click, const TSharedRef<SWidget>& Content) const;
 	TSharedRef<SButton> PartCard(TFunction<bool()> Active, int32 Slot, int32 Choice, TFunction<void()> Click, const TSharedRef<SWidget>& Content) const;
-	TSharedRef<SWidget> LookRow();
+	TSharedRef<SWidget> SuitPage();
 	TSharedRef<SWidget> WeaponTabs();
 	TSharedRef<SWidget> PartGrid();
 	TSharedRef<SWidget> GearRows();
@@ -49,5 +49,4 @@ private:
 	TWeakObjectPtr<ABLPlayerController> Owner;
 	TSharedPtr<SButton> FirstButton;
 	int32 WeaponSlot = 0;
-	int32 BodyPart = -1; // what the looks and colours go on, -1 for all of him
 };

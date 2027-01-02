@@ -61,7 +61,7 @@ TSharedRef<SWidget> SBLClassMenu::Words(TFunction<FString()> Get, int32 Size, bo
 TSharedRef<SButton> SBLClassMenu::Card(TFunction<bool()> Active, TFunction<void()> Click, const TSharedRef<SWidget>& Content) const
 {
 	return SNew(SButton)
-		.ContentPadding(FMargin(14.f, 9.f))
+		.ContentPadding(FMargin(9.f, 9.f))
 		.ButtonColorAndOpacity_Lambda([this, Active]() { return FSlateColor(Active() ? ABLCharacter::FrameAccent(ColorNow()) * 0.8f : ClassCard); })
 		.OnClicked_Lambda([Click]() { Click(); return FReply::Handled(); })
 		[ Content ];
@@ -75,64 +75,70 @@ TSharedRef<SButton> SBLClassMenu::PartCard(TFunction<bool()> Active, int32 Slot,
 	return Button;
 }
 
-TSharedRef<SWidget> SBLClassMenu::LookRow()
+TSharedRef<SWidget> SBLClassMenu::SuitPage()
 {
-	// First which part of him, then its look and its colour
-	TSharedRef<SHorizontalBox> Parts = SNew(SHorizontalBox), Row = SNew(SHorizontalBox);
-	Parts->AddSlot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).WidthOverride(84.f)[ Words([]() { return FString(TEXT("Suit")); }, 14, false, ClassGrey) ] ];
-	for (int32 Part = -1; Part < BLWeapons::NumBody; ++Part)
+	const auto Label = [this](const FString& Text) { return SNew(SBox).WidthOverride(110.f)[ Words([Text]() { return Text; }, 14, false, ClassGrey) ]; };
+	const TSharedRef<SVerticalBox> Page = SNew(SVerticalBox);
+
+	// Whole suits to start from
+	for (int32 First = 0; First < BLWeapons::NumSkins; First += 4)
 	{
-		const TSharedRef<SButton> Button = Card([this, Part]() { return BodyPart == Part; }, [this, Part]() { BodyPart = Part; },
-			Words([Part]() { return FString(Part < 0 ? TEXT("All of it") : BLWeapons::BodyNames[Part]); }, 12, true, FLinearColor::White));
-		if (Part < 0) { FirstButton = Button; }
-		Parts->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[ SNew(SBox).WidthOverride(122.f)[ Button ] ];
+		const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+		Row->AddSlot().AutoWidth().VAlign(VAlign_Center)[ Label(First == 0 ? TEXT("Skins") : TEXT("")) ];
+		for (int32 Skin = First; Skin < First + 4; ++Skin)
+		{
+			Row->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)
+			[
+				SNew(SBox).WidthOverride(190.f).HeightOverride(54.f)
+				[
+					Card([this, Skin]() { const UBLLoadouts* Data = Loadouts(); return Data && Data->Get().Suit == BLWeapons::Skins[Skin].Suit; },
+						[this, Skin]() { if (UBLLoadouts* Data = Loadouts()) { Data->Dress(BLWeapons::Skins[Skin].Suit); } },
+						Words([Skin]() { return FString(BLWeapons::Skins[Skin].Name); }, 15, true, FLinearColor::White))
+				]
+			];
+		}
+		Page->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)[ Row ];
 	}
-	Parts->AddSlot().AutoWidth().Padding(12.f, 0.f, 0.f, 0.f)
+	Page->AddSlot().AutoHeight().Padding(110.f, 4.f, 0.f, 22.f)
 	[
-		SNew(SBox).WidthOverride(122.f)
+		SNew(SBox).WidthOverride(190.f).HAlign(HAlign_Left)
 		[
-			Card([]() { return false; }, [this]() { if (UBLLoadouts* Data = Loadouts()) { Data->Shuffle(); } }, Words([]() { return FString(TEXT("Shuffle")); }, 12, true, FLinearColor(1.f, 0.45f, 0.12f)))
+			Card([]() { return false; }, [this]() { if (UBLLoadouts* Data = Loadouts()) { Data->Shuffle(); } }, Words([]() { return FString(TEXT("Shuffle the parts")); }, 15, true, FLinearColor(1.f, 0.45f, 0.12f)))
 		]
 	];
 
-	const auto Wears = [this](int32 Look, int32 Color) // "all of it" lights up when every part has it
+	// Then every part on its own
+	for (int32 Part = 0; Part < BLWeapons::NumBody; ++Part)
 	{
-		const UBLLoadouts* Data = Loadouts();
-		if (!Data) { return false; }
-		const BLWeapons::FOutfit& Suit = Data->Get().Suit;
-		for (int32 Part = 0; Part < BLWeapons::NumBody; ++Part)
+		const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+		Row->AddSlot().AutoWidth().VAlign(VAlign_Center)[ Label(BLWeapons::BodyNames[Part]) ];
+		for (int32 Look = 0; Look < BLWeapons::NumLooks; ++Look)
 		{
-			if (BodyPart >= 0 && BodyPart != Part) { continue; }
-			if ((Look >= 0 && Suit.Look[Part] != Look) || (Color >= 0 && Suit.Color[Part] != Color)) { return false; }
+			Row->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)
+			[
+				SNew(SBox).WidthOverride(146.f).HeightOverride(54.f)
+				[
+					Card([this, Part, Look]() { const UBLLoadouts* Data = Loadouts(); return Data && Data->Get().Suit.Look[Part] == Look; },
+						[this, Part, Look]() { if (UBLLoadouts* Data = Loadouts()) { Data->Dress(Part, Look, -1); } },
+						Words([Look]() { return FString(BLWeapons::Looks[Look]); }, 15, true, FLinearColor::White))
+				]
+			];
 		}
-		return true;
-	};
-	Row->AddSlot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).WidthOverride(84.f)[ Words([]() { return FString(TEXT("Look")); }, 14, false, ClassGrey) ] ];
-	for (int32 Look = 0; Look < BLWeapons::NumLooks; ++Look)
-	{
-		Row->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)
-		[
-			SNew(SBox).WidthOverride(122.f)
+		for (int32 Color = 0; Color < BLWeapons::NumColors; ++Color) // a patch of each colour, the chosen one stands taller
+		{
+			Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(Color == 0 ? 14.f : 0.f, 0.f, 5.f, 0.f)
 			[
-				Card([Wears, Look]() { return Wears(Look, -1); }, [this, Look]() { if (UBLLoadouts* Data = Loadouts()) { Data->Dress(BodyPart, Look, -1); } },
-					Words([Look]() { return FString(BLWeapons::Looks[Look]); }, 12, true, FLinearColor::White))
-			]
-		];
+				SNew(SBox).WidthOverride(50.f).HeightOverride_Lambda([this, Part, Color]() { const UBLLoadouts* Data = Loadouts(); return FOptionalSize(Data && Data->Get().Suit.Color[Part] == Color ? 54.f : 26.f); })
+				[
+					SNew(SButton).ButtonColorAndOpacity(ABLCharacter::FrameAccent(Color) * 1.6f)
+					.OnClicked_Lambda([this, Part, Color]() { if (UBLLoadouts* Data = Loadouts()) { Data->Dress(Part, -1, Color); } return FReply::Handled(); })
+				]
+			];
+		}
+		Page->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)[ Row ];
 	}
-	for (int32 Color = 0; Color < BLWeapons::NumColors; ++Color) // a patch of each colour, the chosen one stands taller
-	{
-		Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(Color == 0 ? 18.f : 0.f, 0.f, 6.f, 0.f)
-		[
-			SNew(SBox).WidthOverride(44.f).HeightOverride_Lambda([Wears, Color]() { return FOptionalSize(Wears(-1, Color) ? 40.f : 22.f); })
-			[
-				SNew(SButton).ButtonColorAndOpacity(ABLCharacter::FrameAccent(Color))
-				.OnClicked_Lambda([this, Color]() { if (UBLLoadouts* Data = Loadouts()) { Data->Dress(BodyPart, -1, Color); } return FReply::Handled(); })
-			]
-		];
-	}
-	return SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)[ Parts ]
-		+ SVerticalBox::Slot().AutoHeight()[ Row ];
+	Page->AddSlot().AutoHeight().Padding(110.f, 4.f, 0.f, 0.f)[ Words([]() { return FString(TEXT("The chest's colour is also the colour of your gun and your screen. Suits change nothing but the look.")); }, 11, false, ClassGrey) ];
+	return Page;
 }
 
 TSharedRef<SWidget> SBLClassMenu::WeaponTabs()
@@ -156,7 +162,7 @@ TSharedRef<SWidget> SBLClassMenu::WeaponTabs()
 			const TSharedRef<SButton> Button = Card([this, Slot, Gun]() { const UBLLoadouts* Data = Loadouts(); return Data && Data->Get().Weapons[Slot].Gun == Gun; },
 				[this, Slot, Gun]() { WeaponSlot = Slot; if (UBLLoadouts* Data = Loadouts()) { Data->SetGun(Slot, Gun); } ShowWeapon(); },
 				Words([Name]() { return Name; }, 12, true, FLinearColor::White));
-			Row->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[ SNew(SBox).WidthOverride(122.f)[ Button ] ];
+			Row->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[ SNew(SBox).WidthOverride(130.f)[ Button ] ];
 		}
 		Rows->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)[ Row ];
 	}
@@ -306,6 +312,18 @@ void SBLClassMenu::Construct(const FArguments& InArgs)
 	const FSlateBrush* Plain = FCoreStyle::Get().GetBrush("WhiteBrush");
 	const FLinearColor Dark(0.002f, 0.005f, 0.008f, 0.88f);
 
+	// Two pages: what he carries, and what he wears
+	const auto Shown = [this]() { const ABLPlayerController* PC = Owner.Get(); return PC && PC->IsSuitShown(); };
+	const TAttribute<EVisibility> SuitOnly = TAttribute<EVisibility>::CreateLambda([Shown]() { return Shown() ? EVisibility::Visible : EVisibility::Collapsed; });
+	const TAttribute<EVisibility> GunsOnly = TAttribute<EVisibility>::CreateLambda([Shown]() { return Shown() ? EVisibility::Collapsed : EVisibility::Visible; });
+	const auto Tab = [this, Shown](const TCHAR* Name, bool bSuit)
+	{
+		const FString Text = Name;
+		return Card([Shown, bSuit]() { return Shown() == bSuit; }, [this, bSuit]() { if (ABLPlayerController* PC = Owner.Get()) { PC->ShowSuit(bSuit); } }, Words([Text]() { return Text; }, 20, true, FLinearColor::White));
+	};
+	const TSharedRef<SButton> Guns = Tab(TEXT("Guns and trait"), false);
+	FirstButton = Guns;
+
 	// Left: everything to choose from. Right: the soldier and the gun on the stage, with the numbers below them.
 	ChildSlot
 	[
@@ -319,11 +337,21 @@ void SBLClassMenu::Construct(const FArguments& InArgs)
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()[ Words([]() { return FString(TEXT("Build your frame")); }, 34, true, FLinearColor::White) ]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)[ Words([]() { return FString(TEXT("Any two guns, any trait, any equipment. Every attachment has a drawback.")); }, 15, true, FLinearColor(1.f, 0.45f, 0.12f)) ]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)[ LookRow() ]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)[ WeaponTabs() ]
-					+ SVerticalBox::Slot().AutoHeight()[ TraitCards() ]
-					+ SVerticalBox::Slot().AutoHeight()[ GearRows() ]
-					+ SVerticalBox::Slot().AutoHeight()[ PartGrid() ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[ SNew(SBox).WidthOverride(230.f)[ Guns ] ]
+						+ SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).WidthOverride(190.f)[ Tab(TEXT("Suit"), true) ] ]
+					]
+					+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).Visibility(SuitOnly)[ SuitPage() ] ]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(SVerticalBox).Visibility(GunsOnly)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)[ WeaponTabs() ]
+						+ SVerticalBox::Slot().AutoHeight()[ TraitCards() ]
+						+ SVerticalBox::Slot().AutoHeight()[ GearRows() ]
+						+ SVerticalBox::Slot().AutoHeight()[ PartGrid() ]
+					]
 				]
 			]
 		]
@@ -334,7 +362,7 @@ void SBLClassMenu::Construct(const FArguments& InArgs)
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
 			[
-				SNew(SBorder).BorderImage(Plain).BorderBackgroundColor(Dark).Padding(FMargin(22.f, 16.f))
+				SNew(SBorder).Visibility(GunsOnly).BorderImage(Plain).BorderBackgroundColor(Dark).Padding(FMargin(22.f, 16.f))
 				[
 					SNew(SBox).WidthOverride(430.f)[ StatSheet() ]
 				]

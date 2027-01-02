@@ -155,11 +155,18 @@ void ABLMapGameMode::FilmMenu()
 	if (!Control || !Frame) { return; }
 	if (Stop == 0) { Control->OpenClasses(); }
 	const int32 Turn = Stop / 14; // about half a second for each choice
+	if (Stop % 14 == 0) { Control->ShowSuit(Turn < 14); }
 	if (Stop % 14 != 7) { return; }
+	if (Turn < 14) // suits first: the ready-made ones, then single parts
+	{
+		if (Turn < BLWeapons::NumSkins) { Frame->Dress(BLWeapons::Skins[Turn].Suit); }
+		else { Frame->Dress(Turn % BLWeapons::NumBody, Turn % BLWeapons::NumLooks, Turn % BLWeapons::NumColors); }
+		return;
+	}
 	switch (Turn % 6)
 	{
-	case 0: Frame->Shuffle(); break;
-	case 1: Frame->Dress(Turn / 6 % BLWeapons::NumBody, (Turn / 6 + 1) % BLWeapons::NumLooks, (Turn / 6 * 2 + 1) % BLWeapons::NumColors); break;
+	case 0: Frame->SetPart(0, BLWeapons::Barrel, Turn / 6 % 3); break;
+	case 1: Frame->SetPart(0, BLWeapons::Grip, (Turn / 6 + 1) % 3); break;
 	case 2: Frame->SetGun(0, (Turn / 6 * 2 + 3) % BLWeapons::NumGuns); break;
 	case 3: Frame->SetPart(0, BLWeapons::Optic, (Turn / 6 + 2) % 3); break;
 	case 4: Frame->SetTrait((Turn / 6 + 1) % BLWeapons::NumTraits); break;

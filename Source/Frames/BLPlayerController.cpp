@@ -217,7 +217,8 @@ void ABLPlayerController::OpenClasses()
 	if (bMatchRunning) { return; } // one class per match
 	const TSharedRef<SBLClassMenu> Classes = SNew(SBLClassMenu).Owner(this);
 	ShowWidget(Classes, Classes->GetFirstButton(), false);
-	if (Stage()) { Stage()->WeaponSlot = 0; Stage()->Show(ABLStage::EShow::Class); }
+	if (Stage()) { Stage()->WeaponSlot = 0; }
+	ShowSuit(false);
 }
 
 void ABLPlayerController::CloseClasses()
@@ -230,6 +231,12 @@ ABLStage* ABLPlayerController::Stage()
 	// Open ground behind the friendly side, looking down the yard
 	if (!MenuStage) { MenuStage = GetWorld()->SpawnActor<ABLStage>(FVector(-3600, -450, 106), FRotator(0.f, 4.f, 0.f)); }
 	return MenuStage;
+}
+
+void ABLPlayerController::ShowSuit(bool bOn)
+{
+	bSuit = bOn;
+	if (Stage()) { Stage()->Show(bOn ? ABLStage::EShow::Suit : ABLStage::EShow::Class); }
 }
 
 void ABLPlayerController::PreviewWeapon(int32 Slot)
