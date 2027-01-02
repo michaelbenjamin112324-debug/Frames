@@ -97,9 +97,10 @@ ABLCharacter::ABLCharacter(const FObjectInitializer& ObjectInitializer)
 	// Models from ArtSource/Guns when they have been imported, bevelled blocks otherwise. ShapeGun puts them in place.
 	GunModel = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GunModel"));
 	ScopeModel = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ScopeModel"));
+	MagazineModel = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MagazineModel"));
 	GloveR = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GloveR"));
 	GloveL = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GloveL"));
-	for (UStaticMeshComponent* Model : { GunModel.Get(), ScopeModel.Get(), GloveR.Get(), GloveL.Get() })
+	for (UStaticMeshComponent* Model : { GunModel.Get(), ScopeModel.Get(), MagazineModel.Get(), GloveR.Get(), GloveL.Get() })
 	{
 		Model->SetupAttachment(GunRoot);
 		BLLook::OnlyForShow(Model);
@@ -350,11 +351,15 @@ void ABLCharacter::SlideReleased() { Kit->SetSlideHeld(false); }
 
 void ABLCharacter::CoverPressed()
 {
-	if (Kit->IsInCover()) { Kit->LeaveCover(); return; }
-	if (!Kit->TakeCover()) { return; }
-	PeekShown = FVector::ZeroVector;
-	SelfYaw = static_cast<float>(Kit->GetCoverNormal().Rotation().Yaw);
-	UBLSounds::Play(this, TEXT("Mantle"), 0.25f, 0.85f);
+	if (Kit->IsHanging()) { Kit->RunOn(); return; }
+	if (Kit->IsInCover()) // with a direction held: on to the next one
+	{
+		const bool bGoes = !GetLastMovementInputVector().IsNearlyZero();
+		Kit->LeaveCover();
+		if (bGoes) { Kit->DashToCover(); }
+		return;
+	}
+	Kit->TakeCover();
 }
 
 /** What the movement does to people: a fast slide sweeps them off their feet. */
@@ -432,7 +437,7 @@ void ABLCharacter::EquipFrame()
 	const BLWeapons::FFrameSetup Setup = Data ? Data->Get() : BLWeapons::Default;
 
 	Current.Name = BLWeapons::Traits[Setup.Trait].Name; // the trait is what he is
-	Current.Accent = FrameAccent(Setup.Color);
+	Current.Accent = FrameAccent(Setup.Suit.Color[BLWeapons::BodyChest]);
 	Current.Health = BLWeapons::FullHealth;
 	Trait = Setup.Trait;
 	LoaderUntil = RunnerUntil = -10.0;
@@ -456,8 +461,7 @@ void ABLCharacter::EquipFrame()
 	TakeInHand(0);
 	SwapLeft = 0.f;
 
-	if (SelfLook != Setup.Look) { Self->Strip(); Self->Build(FBLUniform::ForFrame(Setup.Look, Setup.Color), Setup.Look); SelfLook = Setup.Look; SelfColor = Setup.Color; SelfGun = -1; Self->SetVisibility(false, true); }
-	else if (SelfColor != Setup.Color) { Self->Wear(FBLUniform::ForFrame(Setup.Look, Setup.Color)); SelfColor = Setup.Color; }
+	if (!bSelfDressed || !(SelfSuit == Setup.Suit)) { Self->Dress(Setup.Suit); SelfSuit = Setup.Suit; bSelfDressed = true; SelfGun = -1; Self->SetVisibility(false, true); }
 	if (SelfGun != Held[InHand].Setup.Gun) { SelfGun = Held[InHand].Setup.Gun; Self->Carry(SelfGun); }
 }
 
@@ -485,7 +489,7 @@ void ABLCharacter::TakeInHand(int32 Slot)
 	Kit->MobilityScale = Weapon.Gun.Mobility;
 	Recoil->SetRecoilPattern(RecoilPatterns[Slot]);
 	ShapeGun();
-	if (SelfLook >= 0) { SelfGun = Held[Slot].Setup.Gun; Self->Carry(SelfGun); }
+	if (bSelfDressed) { SelfGun = Held[Slot].Setup.Gun; Self->Carry(SelfGun); }
 	GunPlace = FVector(36, 17, -42); // comes up from below
 	GunTurn = FRotator(-35.f, 0.f, 0.f);
 	HeadRow = 0;
@@ -534,6 +538,11 @@ void ABLCharacter::ShapeGun()
 		GunModel->SetRelativeLocation(FVector(Fit.Back - Box.Min.X * Scale, -Box.GetCenter().Y * Scale, Fit.Bottom - Box.Min.Z * Scale));
 		BLLook::PaintMan(GunModel, Weapon.Gun.Model, FBLUniform::ForGun(Current.Accent));
 	}
+	GunWhole = Model;
+	GunOpen = BLLook::FindMesh(FString::Printf(TEXT("SM_%s_Open"), Weapon.Gun.Model));
+	MagazineModel->SetStaticMesh(BLLook::FindMesh(FString::Printf(TEXT("SM_%s_Mag"), Weapon.Gun.Model)));
+	if (MagazineModel->GetStaticMesh()) { BLLook::PaintMan(MagazineModel, Weapon.Gun.Model, FBLUniform::ForGun(Current.Accent)); }
+	MagazineModel->SetVisibility(false);
 	const bool bBlocks = Model == nullptr;
 	const double Rear = FMath::Max(Fit.Back, -20.0), Middle = FMath::Min(Fit.MuzzleX - 10.0, 18.0), Front = Fit.MuzzleX - 6.0;
 	const double Tall = Fit.Top + 3.0, MidZ = Fit.Top - Tall / 2;
@@ -588,10 +597,16 @@ void ABLCharacter::ShapeGun()
 
 	// Armoured gloves instead of blocks, once the models are there
 	const UBLLoadouts* Worn = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBLLoadouts>() : nullptr;
-	FBLUniform Uniform = FBLUniform::ForFrame(Worn ? Worn->Get().Look : 0, Worn ? Worn->Get().Color : 0);
-	Uniform.Paint = Current.Accent * 0.42f;
-	Uniform.Glow = Current.Accent * 1.1f;
-	Uniform.Rim = 0.f;
+	const auto Sleeve = [Worn](int32 Part)
+	{
+		const BLWeapons::FOutfit Suit = Worn ? Worn->Get().Suit : BLWeapons::FOutfit();
+		FBLUniform Out = FBLUniform::ForFrame(Suit.Look[Part], Suit.Color[Part]);
+		Out.Paint = FrameAccent(Suit.Color[Part]) * 0.42f;
+		Out.Glow = FrameAccent(Suit.Color[Part]) * 1.1f;
+		Out.Rim = 0.f;
+		return Out;
+	};
+	const FBLUniform Uniform = Sleeve(BLWeapons::BodyArmR), Left = Sleeve(BLWeapons::BodyArmL);
 	bool bGloves = true;
 	const auto Wear = [&](UStaticMeshComponent* Glove, const TCHAR* Name, const FVector& Place)
 	{
@@ -601,7 +616,7 @@ void ABLCharacter::ShapeGun()
 	};
 	const FVector LeftPalm(Fit.GripX, 0.0, Fit.Under - (Grip == 1 ? 5.5 : Grip == 2 ? 2.4 : 0.6));
 	const bool bArms = Hands->Build(); // real arms; the stiff gloves only while those are missing
-	if (bArms) { Hands->Wear(Uniform); Hands->Hold(LeftPalm); }
+	if (bArms) { Hands->Wear(Uniform, Left); Hands->Hold(LeftPalm); }
 	GloveR->SetVisibility(!bArms);
 	GloveL->SetVisibility(!bArms);
 	Wear(GloveR, TEXT("SM_HandR"), FVector(-12.0, 0.0, -6.6));
@@ -702,6 +717,9 @@ void ABLCharacter::UpdateEffects(float DeltaSeconds)
 	const FVector Low = Feet(), Going = GetVelocity();
 
 	if (bSliding && !bWasSliding) { UBLSounds::Play(this, TEXT("Slide"), 0.35f); }
+	const bool bHangs = Kit->IsHanging();
+	if (bHangs && !bWasHanging) { UBLSounds::Play(this, TEXT("Mantle"), 0.5f, 1.15f); ABLFx::Burst(World, EBLBurst::Land, Kit->GetHangPoint(), Kit->GetWallNormal()); Dip = 0.7f; }
+	bWasHanging = bHangs;
 	if (bWall && !bWasOnWall) { UBLSounds::Play(this, TEXT("Wall"), 0.4f); }
 	if (bMantle && !bWasMantling) { UBLSounds::Play(this, TEXT("Mantle"), 0.4f); Dip = 0.8f; }
 	if (bHook && !bWasGrappling)
@@ -780,7 +798,7 @@ void ABLCharacter::FireShot()
 	ShotCooldown += 1.f / Gun.ShotsPerSecond; // += keeps the true fire rate at any frame rate
 	--Ammo;
 
-	const float Spread = FMath::Lerp(Gun.HipSpread, Gun.AimSpread, AimAlpha);
+	const float Spread = FMath::Lerp(Gun.HipSpread, Gun.AimSpread, AimAlpha) * (Kit->IsHanging() ? 1.3f : 1.f); // one hand
 	const FVector Tip = MuzzleFlash->GetComponentLocation();
 	FBLShot Shot;
 	Shot.By = this;
@@ -996,12 +1014,23 @@ void ABLCharacter::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdj
 	if (Kit->bCrouchMaintainsBaseLocation) { CameraZ -= HalfHeightAdjust; }
 }
 
+bool ABLCharacter::IsLeaningOut() const { return Kit->IsInCover() && PeekShown.SizeSquared() > 600.0; }
+
 void ABLCharacter::PlaceCamera(float DeltaSeconds)
 {
 	const FRotator Turn = GetControlRotation();
 	const FVector Way = Turn.Vector(), Up = FVector::UpVector, Head = GetActorLocation() + Up * CameraZ;
 	const bool bCovered = Kit->IsInCover(), bOut = bCovered && (bAiming || bFiring || CookSlot >= 0 || Throwing > 0.f);
 	const FVector Normal = Kit->GetCoverNormal();
+	if (bCovered && !bWasCovered)
+	{
+		PeekShown = FVector::ZeroVector;
+		SelfYaw = static_cast<float>(Normal.Rotation().Yaw);
+		UBLSounds::Play(this, TEXT("Mantle"), 0.3f, 0.85f);
+		Shake(0.25f);
+		Dip = 0.6f;
+	}
+	bWasCovered = bCovered;
 	CoverView = FMath::FInterpTo(CoverView, bCovered && !bOut ? 1.f : 0.f, DeltaSeconds, bOut ? 15.f : 8.f);
 	if (CoverView < 0.004f) { CoverView = 0.f; }
 
@@ -1011,7 +1040,9 @@ void ABLCharacter::PlaceCamera(float DeltaSeconds)
 		if (const int32 End = Kit->GetCoverEnd(Way)) { Want = Kit->GetCoverRight() * (End * Kit->CoverOut) + Normal * 8.0; }
 		else if (Kit->IsCoverLow()) { Want = Up * FMath::Clamp(Kit->GetCoverTop() + 22.0 - Head.Z, 0.0, 100.0); }
 	}
-	PeekShown = FMath::VInterpTo(PeekShown, Want, DeltaSeconds, bCovered ? 13.f : 18.f);
+	const bool bHangs = Kit->IsHanging();
+	if (bHangs) { Want = Kit->GetWallNormal() * 24.0 + Up * 4.0; } // leans out on his arm
+	PeekShown = FMath::VInterpTo(PeekShown, Want, DeltaSeconds, bHangs ? 9.f : bCovered ? 13.f : 18.f);
 	bCoverClear = !bCovered || (CoverView < 0.15f && FVector::Dist(PeekShown, Want) < 12.0);
 
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BLCoverView), false, this);
@@ -1030,7 +1061,7 @@ void ABLCharacter::PlaceCamera(float DeltaSeconds)
 		const double Side = FVector::DotProduct(Right, Normal); // the shoulder that is away from the wall
 		CoverShoulder = FMath::FInterpTo(CoverShoulder, FMath::Abs(Side) > 0.25 ? (Side > 0.0 ? 1.f : -1.f) : CoverShoulder > 0.f ? 1.f : -1.f, DeltaSeconds, 5.f);
 		const FVector Neck = Head + Up * 10.0 + Normal * 10.0;
-		const FVector Behind = Free(Neck, Neck - Way * 205.0 + Right * (42.0 * CoverShoulder) + Normal * 26.0 + Up * 6.0, 11.0);
+		const FVector Behind = Free(Neck, Neck - Way * 220.0 + Right * (31.0 * CoverShoulder) + Normal * 26.0 + Up * 6.0, 11.0);
 		Place = FMath::Lerp(EyePlace, Behind, static_cast<double>(FMath::SmoothStep(0.f, 1.f, CoverView)));
 	}
 	Camera->SetWorldLocation(Place);
@@ -1083,6 +1114,7 @@ void ABLCharacter::UpdateView(float DeltaSeconds)
 	// Lean away from the wall, and a little into a slide.
 	float WantRoll = 0.f;
 	if (Kit->IsWallRunning()) { WantRoll = -13.f * Kit->GetWallSide(); }
+	else if (Kit->IsHanging()) { WantRoll = -8.f * static_cast<float>(FVector::DotProduct(-Kit->GetWallNormal(), GetActorRightVector())); }
 	else if (Kit->IsSliding()) { WantRoll = -3.5f; }
 	ViewRoll = FMath::FInterpTo(ViewRoll, WantRoll, DeltaSeconds, 9.f);
 	if (Controller)
@@ -1145,7 +1177,24 @@ void ABLCharacter::UpdateView(float DeltaSeconds)
 	GunRoot->SetRelativeRotation(GunTurn + FRotator(FMath::RadiansToDegrees(TiltPlace), SidePlace * 1.f, SidePlace * 2.9f));
 	const bool bHands = GetScopeView() == 0 && CoverView <= 0.35f;
 	if (Hands->IsBuilt() && Hands->IsVisible() != bHands) { Hands->SetVisibility(bHands, true); }
+	{
+		const FTransform Eyes = Camera->GetComponentTransform();
+		Hands->Cling(Kit->IsHanging(), Eyes.InverseTransformPositionNoScale(Kit->GetHangPoint()), Eyes.InverseTransformVectorNoScale(Kit->GetWallNormal()), Eyes.InverseTransformVectorNoScale(FVector::UpVector));
+	}
 	if (bHands) { Hands->Pose(GunRoot->GetRelativeTransform(), IsReloading() ? GetReloadFraction() : -1.f, DeltaSeconds); }
+	MoveMagazine();
+}
+
+void ABLCharacter::MoveMagazine()
+{
+	if (!GunOpen || !GunWhole || !MagazineModel->GetStaticMesh()) { return; }
+	FTransform Moved;
+	const UBLHands::EMagazine Now = IsReloading() ? Hands->Magazine(GetReloadFraction(), Moved) : UBLHands::EMagazine::InGun;
+	UStaticMesh* Want = Now == UBLHands::EMagazine::InGun ? GunWhole : GunOpen;
+	if (GunModel->GetStaticMesh() != Want) { GunModel->SetStaticMesh(Want); } // both were cut from one model and share its place
+	const bool bHeld = Now == UBLHands::EMagazine::InHand && CoverView <= 0.35f;
+	if (bHeld) { MagazineModel->SetRelativeTransform(GunModel->GetRelativeTransform() * Moved); }
+	if (MagazineModel->IsVisible() != bHeld) { MagazineModel->SetVisibility(bHeld); }
 }
 
 // ---------------------------------------------------------------- score

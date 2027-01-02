@@ -55,11 +55,11 @@ bool UBLHands::Build()
 	return true;
 }
 
-void UBLHands::Wear(const FBLUniform& Uniform)
+void UBLHands::Wear(const FBLUniform& OnRight, const FBLUniform& OnLeft)
 {
 	if (!IsBuilt()) { return; }
-	BLLook::PaintMan(Arm[0], TEXT("HandR"), Uniform);
-	BLLook::PaintMan(Arm[1], TEXT("HandL"), Uniform);
+	BLLook::PaintMan(Arm[0], TEXT("HandR"), OnRight);
+	BLLook::PaintMan(Arm[1], TEXT("HandL"), OnLeft);
 }
 
 void UBLHands::Stand(const FPose& Pose, TStaticArray<FTransform, NumBones>& All, FTransform& Grip) const
@@ -74,6 +74,35 @@ void UBLHands::Stand(const FPose& Pose, TStaticArray<FTransform, NumBones>& All,
 	Grip = FTransform(Hand * Wrist, All[HandR].GetLocation() + Hand.RotateVector(Palm[0] - Home[HandR]));
 }
 
+// When the hand of Epic's animation MM_Rifle_Reload does what, as parts of the whole
+static constexpr float Grabs = 0.12f, LetsGo = 0.27f, Takes = 0.31f, Seats = 0.48f;
+
+/** How far the left hand is moved over for this gun: fully at the fore-end, not at all once it has left it. */
+static FTransform Shifted(const FTransform& Moved, const FTransform& Resting, const FVector& Off)
+{
+	const double Away = FMath::SmoothStep(3.0, 16.0, FVector::Dist(Moved.GetLocation(), Resting.GetLocation()));
+	return FTransform(Moved.GetRotation(), Moved.GetLocation() + Off * (1.0 - Away));
+}
+
+FTransform UBLHands::LeftAt(float Reload) const
+{
+	FPose Moving;
+	TStaticArray<FTransform, NumBones> All;
+	FTransform Grip;
+	if (!Act(EAct::Reload, Reload, Moving)) { return FTransform::Identity; }
+	Stand(Moving, All, Grip);
+	const FTransform Resting = Calm[HandL].GetRelativeTransform(CalmGrip);
+	return Shifted(All[HandL].GetRelativeTransform(Grip), Resting, Left - UBLBody::GripAt() - Resting.TransformPositionNoScale(Palm[1] - Home[HandL])) * FTransform(UBLBody::GripAt());
+}
+
+UBLHands::EMagazine UBLHands::Magazine(float Reload, FTransform& OutMoved) const
+{
+	if (!IsBuilt() || Reload < Grabs || Reload >= Seats) { return EMagazine::InGun; }
+	if (Reload >= LetsGo && Reload < Takes) { return EMagazine::Away; }
+	OutMoved = FTransform::Identity.GetRelativeTransform(LeftAt(Reload < LetsGo ? Grabs : Seats)) * LeftAt(Reload);
+	return EMagazine::InHand;
+}
+
 void UBLHands::Pose(const FTransform& Gun, float Reload, float DeltaSeconds)
 {
 	if (!IsBuilt()) { return; }
@@ -81,6 +110,9 @@ void UBLHands::Pose(const FTransform& Gun, float Reload, float DeltaSeconds)
 	const float Want = Reload >= 0.f && Reload < 0.94f ? 1.f : 0.f;
 	Busy += (Want - Busy) * (1.f - FMath::Exp(-DeltaSeconds * 16.f));
 	if (Busy < 0.003f) { Busy = 0.f; }
+
+	Clings += ((bClings && Busy < 0.3f ? 1.f : 0.f) - Clings) * (1.f - FMath::Exp(-DeltaSeconds * 18.f));
+	if (Clings < 0.003f) { Clings = 0.f; }
 
 	TStaticArray<FTransform, NumBones> Doing = Calm;
 	FTransform DoingGrip = CalmGrip;
@@ -100,20 +132,26 @@ void UBLHands::Pose(const FTransform& Gun, float Reload, float DeltaSeconds)
 			if (Busy > 0.f)
 			{
 				const FTransform Moved = Doing[Hand].GetRelativeTransform(DoingGrip);
-				const double Away = FMath::SmoothStep(3.0, 16.0, FVector::Dist(Moved.GetLocation(), Held.GetLocation()));
-				FTransform Goes(Moved.GetRotation(), Moved.GetLocation() + Off * (1.0 - Away));
+				const FTransform Goes = Shifted(Moved, Held, Off);
 				Held.AddToTranslation(Off);
 				Held.BlendWith(Goes, Busy);
 			}
 			else { Held.AddToTranslation(Off); }
 		}
-		const FTransform At = Held * Grip;
+		FTransform At = Held * Grip;
+		if (Side && Clings > 0.f) // flat against the wall, fingers up
+		{
+			const FVector Long = Home[Hand + 7] - Home[Hand], Face = Palm[1] - Home[Hand] - Long * 0.85;
+			const FQuat Was = FRotationMatrix::MakeFromXZ(Long, Face).ToQuat(), Goes = FRotationMatrix::MakeFromXZ(WallUp, -WallOut).ToQuat();
+			const FQuat Turn = Goes * Was.Inverse();
+			At.BlendWith(FTransform(Turn, WallPoint + WallOut * 1.5 - Turn.RotateVector(Palm[1] - Home[Hand])), Clings);
+		}
 
 		// The arm: as long as it is, the shoulder comes along when the gun is too far out
 		const double One = FVector::Dist(Home[Upper], Home[Lower]), Two = FVector::Dist(Home[Lower], Home[Hand]);
 		FVector Shoulder = GShoulder[Side];
 		const FVector To = At.GetLocation() - Shoulder;
-		const double Far = FMath::Clamp(To.Size(), FMath::Abs(One - Two) + 6.0, (One + Two) * 0.94);
+		const double Far = FMath::Clamp(To.Size(), FMath::Abs(One - Two) + 6.0, (One + Two) * (Side ? 0.84 : 0.94)); // a bent elbow, not a pole
 		const FVector Way = To.GetSafeNormal();
 		Shoulder = At.GetLocation() - Way * Far;
 		const FVector Bend = FVector::VectorPlaneProject(GElbow[Side], Way).GetSafeNormal();

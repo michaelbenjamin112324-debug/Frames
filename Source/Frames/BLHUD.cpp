@@ -482,7 +482,7 @@ void ABLHUD::DrawMoves(const ABLCharacter& Player)
 		{ TEXT("Shift"), TEXT("Sprint"),   MakeArrayView(Sprint), bSprint },
 		{ TEXT("Space"), TEXT("Jump"),     MakeArrayView(Jump),   Kit->IsFalling() },
 		{ TEXT("C"),     TEXT("Slide"),    MakeArrayView(Slide),  Kit->IsSliding() },
-		{ TEXT("W"),     TEXT("Wall run"), MakeArrayView(Wall),   Kit->IsWallRunning() },
+		{ Kit->IsWallRunning() || Kit->IsHanging() ? TEXT("E") : TEXT("W"), Kit->IsHanging() ? TEXT("Run on") : Kit->IsWallRunning() ? TEXT("Hang") : TEXT("Wall run"), MakeArrayView(Wall), Kit->IsWallRunning() || Kit->IsHanging() },
 		{ TEXT("W"),     Kit->IsPeeking() ? TEXT("Peek") : TEXT("Climb"), MakeArrayView(Climb), Kit->IsMantling() || Kit->IsOnEdge() },
 		{ TEXT("Q"),     Kit->IsFrameGrappling() ? TEXT("Frame") : TEXT("Grapple"), MakeArrayView(Hook),   Kit->IsGrappling() },
 	};
@@ -496,6 +496,10 @@ void ABLHUD::DrawMoves(const ABLCharacter& Player)
 		if (Move.bOn) { Diamond(At, Y, R + 5.f * S, FLinearColor(Op.Accent.R, Op.Accent.G, Op.Accent.B, 0.35f), FLinearColor(0.f, 0.f, 0.f, 0.f)); }
 		Diamond(At, Y, R, bWait ? FLinearColor(0.75f, 0.88f, 0.95f, 0.35f) : Op.Accent, Move.bOn ? FLinearColor::White : FLinearColor(0.76f, 0.88f, 0.94f, bWait ? 0.3f : 0.65f), Move.bOn ? 1.f : bWait ? 1.f - Cool / Kit->GrappleCooldown : 0.f);
 		Stroke(At, Y, 15.f * S, Move.Icon, Ink);
+		if (Index == 5) // one mark for each hook that is ready
+		{
+			for (int32 One = 0; One < UBLMovementComponent::NumHooks; ++One) { DrawRect(One < Kit->GetHooks() ? Op.Accent : HudGlass, At + (One ? 3.f : -17.f) * S, Y - R - 12.f * S, 14.f * S, 5.f * S); }
+		}
 		Write(Move.Key, At, Y + 52.f * S, 22.f, HudWhite, EAlign::Center, true, true);
 		Write(bWait ? FString::Printf(TEXT("%.1f"), Cool) : FString(Move.Name), At, Y + 76.f * S, 18.f, HudSoft, EAlign::Center, false, true);
 	}

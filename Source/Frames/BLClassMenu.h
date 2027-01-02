@@ -49,4 +49,5 @@ private:
 	TWeakObjectPtr<ABLPlayerController> Owner;
 	TSharedPtr<SButton> FirstButton;
 	int32 WeaponSlot = 0;
+	int32 BodyPart = -1; // what the looks and colours go on, -1 for all of him
 };

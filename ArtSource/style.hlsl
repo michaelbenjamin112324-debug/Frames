@@ -12,12 +12,12 @@ if (Paint > 0.01) // of four patches around the pixel the calmest one wins: flat
 	{
 		float2 Way = float2(K == 0 || K == 3 ? -1.0 : 1.0, K < 2 ? -1.0 : 1.0);
 		float3 Sum = 0.0, Square = 0.0;
-		for (int I = 0; I < 3; I++) for (int J = 0; J < 3; J++)
+		for (int I = 0; I < 4; I++) for (int J = 0; J < 4; J++)
 		{
-			float3 S = SceneTextureLookup(ViewportUVToSceneTextureUV(Uv + Way * float2(I, J) * Px * Scale * 1.9, 14), 14, false).rgb;
+			float3 S = SceneTextureLookup(ViewportUVToSceneTextureUV(Uv + Way * float2(I, J) * Px * Scale * 2.3, 14), 14, false).rgb;
 			Sum += S; Square += S * S;
 		}
-		Sum /= 9.0; Square = abs(Square / 9.0 - Sum * Sum);
+		Sum /= 16.0; Square = abs(Square / 16.0 - Sum * Sum);
 		float Busy = Square.r + Square.g + Square.b;
 		if (Busy < Calm) { Calm = Busy; Best = Sum; }
 	}

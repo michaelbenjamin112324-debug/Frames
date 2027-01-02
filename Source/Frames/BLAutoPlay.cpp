@@ -71,7 +71,7 @@ void ABLCharacter::AutoPlay(float DeltaSeconds)
 
 	const bool bOnHim = bFight && FMath::Abs(FMath::FindDeltaAngleDegrees(View.Yaw, Look.Yaw)) < 3.0 && Ammo > 0;
 	if (bOnHim && !bFiring) { FirePressed(); } else if (!bOnHim && bFiring) { FireReleased(); }
-	if (Ammo == 0 || (!bFight && Ammo < 10)) { Reload(); }
+	if (Ammo == 0 || (!bFight && Ammo < 10 && !Kit->IsHanging())) { Reload(); }
 
 	Auto.Yank -= DeltaSeconds;
 	if (bOnHim && Auto.Yank <= 0.f && Yank(Eye, GetControlRotation().Vector())) { Auto.Yank = 7.f; }
@@ -85,8 +85,11 @@ void ABLCharacter::AutoPlay(float DeltaSeconds)
 	}
 
 	// Feet: slide when fast, hop out of it, now and then the hook
+	Auto.Cling -= DeltaSeconds;
+	if (Kit->IsWallRunning() && Auto.Cling <= 0.f) { CoverPressed(); if (Kit->IsHanging()) { ++Auto.Hangs; Auto.Cling = 1.6f; } }
+	else if (Kit->IsHanging() && Auto.Cling <= 0.f) { if (Auto.Hangs % 2) { JumpPressed(); JumpReleased(); } else { CoverPressed(); } Auto.Cling = 2.5f; }
 	Auto.Jump -= DeltaSeconds;
-	if (Auto.Jump <= 0.f)
+	if (Auto.Jump <= 0.f && !Kit->IsHanging())
 	{
 		Auto.bDown = !Auto.bDown;
 		if (Auto.bDown) { if (Speed > 600.f && FVector::DotProduct(GetVelocity().GetSafeNormal2D(), Go) > 0.9) { SlidePressed(); } JumpPressed(); } else { JumpReleased(); if (FMath::FRand() < 0.5f) { SlideReleased(); } }
@@ -108,7 +111,7 @@ void ABLCharacter::AutoPlay(float DeltaSeconds)
 	Auto.Top = FMath::Max(Auto.Top, Speed); Auto.Way5 += Speed * DeltaSeconds; Auto.Clock += DeltaSeconds;
 	if (Auto.Clock >= 5.f)
 	{
-		UE_LOG(LogTemp, Display, TEXT("BOTLOG me average %.0f km/h  top %.0f km/h  kills %d  deaths %d  at %s  road %d to %s"), Auto.Way5 / Auto.Clock * 0.036f, Auto.Top * 0.036f, Stats.Kills, Stats.Deaths, *Here.ToCompactString(), Auto.Path.Num(), Auto.Path.IsEmpty() ? TEXT("-") : *Auto.Path[0].ToCompactString());
+		UE_LOG(LogTemp, Display, TEXT("BOTLOG me average %.0f km/h  top %.0f km/h  hangs %d  kills %d  deaths %d  at %s  road %d to %s"), Auto.Way5 / Auto.Clock * 0.036f, Auto.Top * 0.036f, Auto.Hangs, Stats.Kills, Stats.Deaths, *Here.ToCompactString(), Auto.Path.Num(), Auto.Path.IsEmpty() ? TEXT("-") : *Auto.Path[0].ToCompactString());
 		Auto.Top = Auto.Way5 = Auto.Clock = 0.f;
 	}
 }
@@ -126,6 +129,7 @@ void ABLCharacter::SneakPlay(float DeltaSeconds)
 	{
 	case 0:
 	{
+		if (Auto.Since > 0.3f && !IsReloading() && Ammo > 5 && Auto.Since < 0.5f) { Ammo = 5; Reload(); } // to be seen doing it
 		Auto.Road -= DeltaSeconds;
 		if (Auto.Road <= 0.f)
 		{
@@ -139,7 +143,8 @@ void ABLCharacter::SneakPlay(float DeltaSeconds)
 		if (Auto.Path.IsEmpty()) { break; }
 		Look = (Auto.Path[0] - Here).GetSafeNormal2D();
 		AddMovementInput(Look);
-		if (Auto.Since > 1.6f && Kit->MayTakeCover()) { CoverPressed(); if (Kit->IsInCover()) { ++Auto.Covers; Auto.Side = FMath::RandBool() ? 1.0 : -1.0; Next(1); } }
+		if (Auto.Since > 1.6f && !Kit->IsDashing() && !Kit->IsInCover() && (Kit->MayTakeCover() || FMath::Frac(Auto.Since * 3.f) < 0.05f)) { CoverPressed(); if (Kit->IsDashing()) { ++Auto.Dashes; } }
+		if (Kit->IsInCover()) { ++Auto.Covers; Auto.Side = FMath::RandBool() ? 1.0 : -1.0; Next(1); }
 		break;
 	}
 	case 1: // along the wall
@@ -175,6 +180,7 @@ void ABLCharacter::SneakPlay(float DeltaSeconds)
 	default:
 		Look = Normal;
 		AddMovementInput(Normal);
+		if (Auto.Covers % 2 == 0 && Auto.Since > 0.1f && Kit->IsInCover()) { JumpPressed(); JumpReleased(); } // out of it at a run
 		if (Auto.Since > 0.7f) { Next(0); }
 		break;
 	}
@@ -184,6 +190,6 @@ void ABLCharacter::SneakPlay(float DeltaSeconds)
 	if (Auto.Clock >= 5.f)
 	{
 		Auto.Clock = 0.f;
-		UE_LOG(LogTemp, Display, TEXT("BOTLOG me covers %d  ends reached %d  now %s%s  noticed %.1f  kills %d  deaths %d  at %s"), Auto.Covers, Auto.Ends, Kit->IsInCover() ? (Kit->IsCoverLow() ? TEXT("behind a low wall") : TEXT("behind a wall")) : TEXT("walking"), IsLeaningOut() ? TEXT(", leaning out") : TEXT(""), Noticed, Stats.Kills, Stats.Deaths, *Here.ToCompactString());
+		UE_LOG(LogTemp, Display, TEXT("BOTLOG me covers %d  dashes %d  ends reached %d  now %s%s  noticed %.1f  kills %d  deaths %d  at %s"), Auto.Covers, Auto.Dashes, Auto.Ends, Kit->IsInCover() ? (Kit->IsCoverLow() ? TEXT("behind a low wall") : TEXT("behind a wall")) : TEXT("walking"), IsLeaningOut() ? TEXT(", leaning out") : TEXT(""), Noticed, Stats.Kills, Stats.Deaths, *Here.ToCompactString());
 	}
 }

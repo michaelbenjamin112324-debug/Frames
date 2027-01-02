@@ -63,10 +63,12 @@ int32 UBLBody::ParentOf(int32 Bone)
 
 void UBLBody::Strip()
 {
-	for (USceneComponent* One : { static_cast<USceneComponent*>(Skirt.Get()), static_cast<USceneComponent*>(Gun.Get()), static_cast<USceneComponent*>(Man.Get()) }) { if (One) { One->DestroyComponent(); } }
+	for (USceneComponent* One : { static_cast<USceneComponent*>(Skirt.Get()), static_cast<USceneComponent*>(Gun.Get()) }) { if (One) { One->DestroyComponent(); } }
+	for (UPoseableMeshComponent* One : Men) { One->DestroyComponent(); }
 	for (int32 Bone = Joints.Num() - 1; Bone >= 0; --Bone) { Joints[Bone]->DestroyComponent(); }
-	Joints.Reset(); Paints.Reset(); Rest.Reset(); Bones.Reset(); Lain.Reset();
-	Man = nullptr; Gun = nullptr; Skirt = nullptr;
+	Joints.Reset(); Paints.Reset(); Pieces.Reset(); Men.Reset(); Lain.Reset();
+	PosedAt = -100.0;
+	Gun = nullptr; Skirt = nullptr;
 }
 
 void UBLBody::Carry(int32 InGun)
@@ -92,14 +94,59 @@ void UBLBody::Carry(int32 InGun)
 	if (bNew) { Gun->RegisterComponent(); }
 }
 
+/** Whether a piece that has these parts shows this bone. The parts overlap by a bone, so that no gap opens between two suits. */
+static bool Shows(uint32 Parts, int32 Bone)
+{
+	using namespace BLWalk;
+	const auto Has = [Parts](int32 Part) { return (Parts >> Part & 1) != 0; };
+	if (Bone == Pelvis || Bone >= ThighL) { return Has(BLWeapons::BodyLegs); }
+	if (Bone <= Spine5) { return Has(BLWeapons::BodyChest) || (Bone <= Spine2 && Has(BLWeapons::BodyLegs)) || (Bone == Spine5 && Has(BLWeapons::BodyHead)); }
+	if (Bone <= Neck2) { return Has(BLWeapons::BodyHead) || Has(BLWeapons::BodyChest); }
+	if (Bone == Head) { return Has(BLWeapons::BodyHead); }
+	const int32 Arm = Bone < ClavR ? BLWeapons::BodyArmL : BLWeapons::BodyArmR;
+	return Has(Arm) || ((Bone == ClavL || Bone == ClavR) && Has(BLWeapons::BodyChest));
+}
+static constexpr uint32 GWhole = (1u << BLWeapons::NumBody) - 1;
+
 bool UBLBody::Build(const FBLUniform& InUniform, int32 InKit)
 {
-	AActor* Owner = GetOwner();
-	if (!Owner || !Joints.IsEmpty() ) { return false; }
-	USkeletalMesh* Mesh = BLLook::FindMan(GMen[InKit]);
-	if (!Mesh || !BLWalk::Ready()) { return false; }
-	Uniform = InUniform;
-	Kit = InKit;
+	FPiece All;
+	All.Look = InKit;
+	All.Parts = GWhole;
+	All.Uniform = InUniform;
+	return Assemble({ All });
+}
+
+bool UBLBody::Dress(const BLWeapons::FOutfit& Suit)
+{
+	Strip();
+	TArray<FPiece> Worn;
+	for (const int32 Part : { BLWeapons::BodyChest, BLWeapons::BodyHead, BLWeapons::BodyArmL, BLWeapons::BodyArmR, BLWeapons::BodyLegs }) // the chest first: its bones carry the rest
+	{
+		int32 Same = 0;
+		while (Same < Worn.Num() && (Worn[Same].Look != Suit.Look[Part] || Suit.Color[FMath::CountTrailingZeros(Worn[Same].Parts)] != Suit.Color[Part])) { ++Same; }
+		if (Same == Worn.Num())
+		{
+			FPiece& New = Worn.AddDefaulted_GetRef();
+			New.Look = Suit.Look[Part];
+			New.Uniform = FBLUniform::ForFrame(Suit.Look[Part], Suit.Color[Part]);
+		}
+		Worn[Same].Parts |= 1u << Part;
+	}
+	if (Worn[0].Look == 2 && Worn[0].Parts != GWhole) // the tails belong to the coat and swing around legs that may be someone else's
+	{
+		FPiece Hanger = Worn[0];
+		Hanger.Parts = GWhole;
+		Hanger.bHidden = true;
+		Worn.Add(Hanger);
+	}
+	return Assemble(MoveTemp(Worn));
+}
+
+bool UBLBody::Measure(FPiece& Piece, FVector* Where)
+{
+	const USkeletalMesh* Mesh = BLLook::FindMan(GMen[Piece.Look]);
+	if (!Mesh) { return false; }
 	const FReferenceSkeleton& Skeleton = Mesh->GetRefSkeleton();
 	TArray<FTransform> Modelled;
 	int32 Found = 0;
@@ -109,11 +156,23 @@ bool UBLBody::Build(const FBLUniform& InUniform, int32 InKit)
 		Modelled.Add(Parent == INDEX_NONE ? Skeleton.GetRefBonePose()[Index] : Skeleton.GetRefBonePose()[Index] * Modelled[Parent]);
 		int32 Bone = BLWalk::NumBones - 1;
 		while (Bone >= 0 && Skeleton.GetBoneName(Index) != BLWalk::NameOf(Bone)) { --Bone; }
-		Bones.Add(Bone); // INDEX_NONE is -1
-		Rest.Add(Bone < 0 ? Modelled[Index] : FTransform(Modelled[Index].GetRotation(), FVector::ZeroVector, Modelled[Index].GetScale3D()));
-		if (Bone >= 0) { Home[Bone] = Modelled[Index].GetLocation(); ++Found; }
+		Piece.Bones.Add(Bone); // INDEX_NONE is -1
+		Piece.Rest.Add(Bone < 0 ? Modelled[Index] : FTransform(Modelled[Index].GetRotation(), FVector::ZeroVector, Modelled[Index].GetScale3D()));
+		if (Bone >= 0) { Where[Bone] = Modelled[Index].GetLocation(); ++Found; }
 	}
-	if (Found != BLWalk::NumBones) { UE_LOG(LogTemp, Warning, TEXT("BOTLOG soldier %s has %d of %d bones: an old model?"), GMen[Kit], Found, static_cast<int32>(BLWalk::NumBones)); Bones.Reset(); Rest.Reset(); return false; }
+	if (Found != BLWalk::NumBones) { UE_LOG(LogTemp, Warning, TEXT("BOTLOG soldier %s has %d of %d bones: an old model?"), GMen[Piece.Look], Found, static_cast<int32>(BLWalk::NumBones)); }
+	return Found == BLWalk::NumBones;
+}
+
+bool UBLBody::Assemble(TArray<FPiece> InPieces)
+{
+	AActor* Owner = GetOwner();
+	if (!Owner || !Joints.IsEmpty() || !BLWalk::Ready()) { return false; }
+	Kit = InPieces[0].Look;
+	Uniform = InPieces[0].Uniform;
+	FVector Others[BLWalk::NumBones];
+	for (int32 Index = 0; Index < InPieces.Num(); ++Index) { if (!Measure(InPieces[Index], Index == 0 ? Home : Others)) { return false; } }
+	Pieces = MoveTemp(InPieces);
 	for (const bool bLeft : { false, true }) { Palm[bLeft] = MiddleOfPalm(Home, bLeft); }
 	for (int32 Bone = 0; Bone < static_cast<int32>(EBLBone::Num); ++Bone)
 	{
@@ -136,17 +195,22 @@ bool UBLBody::Build(const FBLUniform& InUniform, int32 InKit)
 		BLWalk::Blend(BLWalk::FMood(), 0.f, Standing);
 		Wrist = FQuat(Standing.Turn[BLWalk::HandR] * BLWalk::Modelled(Kit == 1, BLWalk::HandR)).Inverse(); // he aims straight ahead there
 	}
-	Man = NewObject<UPoseableMeshComponent>(Owner);
-	Man->SetMobility(EComponentMobility::Movable);
-	Man->SetupAttachment(this);
-	Man->SetSkinnedAssetAndUpdate(Mesh);
-	Man->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Man->SetGenerateOverlapEvents(false);
-	Man->SetCanEverAffectNavigation(false);
-	Man->bAffectDynamicIndirectLighting = false;
-	Man->PrimaryComponentTick.bStartWithTickEnabled = false; // Show() says when
-	Man->BoundsScale = 1.4f; // arms and coat swing further than the pose he was modelled in
-	Man->RegisterComponent();
+	for (const FPiece& Piece : Pieces)
+	{
+		UPoseableMeshComponent* Man = NewObject<UPoseableMeshComponent>(Owner);
+		Man->SetMobility(EComponentMobility::Movable);
+		Man->SetupAttachment(this);
+		Man->SetSkinnedAssetAndUpdate(BLLook::FindMan(GMen[Piece.Look]));
+		Man->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Man->SetGenerateOverlapEvents(false);
+		Man->SetCanEverAffectNavigation(false);
+		Man->bAffectDynamicIndirectLighting = false;
+		Man->PrimaryComponentTick.bStartWithTickEnabled = false; // Show() says when
+		Man->BoundsScale = 1.4f; // arms and coat swing further than the pose he was modelled in
+		if (Piece.bHidden) { Man->SetHiddenInGame(true); }
+		Man->RegisterComponent();
+		Men.Add(Man);
+	}
 	if (Kit == 2)
 	{
 		UChaosClothAssetBase* Cloth = LoadObject<UChaosClothAssetBase>(nullptr, TEXT("/Game/Cloth/CA_CoatSkirt.CA_CoatSkirt"), nullptr, LOAD_Quiet | LOAD_NoWarn);
@@ -167,18 +231,19 @@ bool UBLBody::Build(const FBLUniform& InUniform, int32 InKit)
 		if (!bCoatSaid) { bCoatSaid = true; UE_LOG(LogTemp, Display, TEXT("BOTLOG coat: %s"), Cloth ? TEXT("cloth") : Stiff ? TEXT("stiff, run Tools\\frames cloth") : TEXT("none")); }
 		if (Skirt)
 		{
+			UPoseableMeshComponent* Hanger = Men.Last(); // the whole man, hidden or not
 			Skirt->SetMobility(EComponentMobility::Movable);
-			Skirt->SetupAttachment(Man);
+			Skirt->SetupAttachment(Hanger);
 			Skirt->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Skirt->SetGenerateOverlapEvents(false);
 			Skirt->SetCanEverAffectNavigation(false);
 			Skirt->bAffectDynamicIndirectLighting = false;
-			Skirt->SetLeaderPoseComponent(Man);
+			Skirt->SetLeaderPoseComponent(Hanger);
 			Skirt->RegisterComponent();
 		}
 	}
 	static bool bSaid = false;
-	if (!bSaid) { bSaid = true; UE_LOG(LogTemp, Display, TEXT("BOTLOG soldier %s: %d bones, %d simpler copies"), GMen[Kit], Skeleton.GetNum(), Man->GetNumLODs() - 1); }
+	if (!bSaid) { bSaid = true; UE_LOG(LogTemp, Display, TEXT("BOTLOG soldier %s: %d bones, %d simpler copies"), GMen[Kit], Pieces[0].Bones.Num(), Men[0]->GetNumLODs() - 1); }
 	Carry(Carried(Kit));
 	Wear(Uniform);
 	Show();
@@ -187,34 +252,55 @@ bool UBLBody::Build(const FBLUniform& InUniform, int32 InKit)
 
 void UBLBody::Show()
 {
-	if (!Man || Bones.IsEmpty() || Man->BoneSpaceTransforms.Num() != Bones.Num()) { return; }
+	if (Men.IsEmpty()) { return; }
 	const FTransform Here(GetComponentQuat(), Joint(EBLBone::Hips)->GetComponentLocation() - GetComponentQuat().RotateVector(Home[BLWalk::Pelvis])); // goes along with a body that flies
-	Man->SetWorldTransform(Here);
 	FTransform Carry[static_cast<int32>(EBLBone::Num)];
 	for (int32 Bone = 0; Bone < Joints.Num(); ++Bone) { Carry[Bone] = Joints[Bone]->GetComponentTransform().GetRelativeTransform(Here); }
-	TArray<FTransform, TInlineAllocator<64>> Now;
-	const FReferenceSkeleton& Skeleton = Man->GetSkinnedAsset()->GetRefSkeleton();
-	for (int32 Index = 0; Index < Bones.Num(); ++Index)
+	FTransform All[BLWalk::NumBones];
+	for (int32 Bone = 0; Bone < BLWalk::NumBones; ++Bone)
 	{
-		const int32 Parent = Skeleton.GetParentIndex(Index), Bone = Bones[Index];
-		if (Bone < 0) { Now.Add(Rest[Index]); }
-		else
-		{
-			const FCarry By = Carrier(Bone);
-			FTransform At = Hangs[0][Bone] * Carry[static_cast<int32>(By.By)];
-			if (By.Share > 0.f) { const FTransform Above = Hangs[1][Bone] * Carry[static_cast<int32>(By.Next)]; At.BlendWith(Above, By.Share); }
-			Now.Add(Rest[Index] * At);
-		}
-		Man->BoneSpaceTransforms[Index] = Parent == INDEX_NONE ? Now[Index] : Now[Index].GetRelativeTransform(Now[Parent]);
+		const FCarry By = Carrier(Bone);
+		All[Bone] = Hangs[0][Bone] * Carry[static_cast<int32>(By.By)];
+		if (By.Share > 0.f) { const FTransform Above = Hangs[1][Bone] * Carry[static_cast<int32>(By.Next)]; All[Bone].BlendWith(Above, By.Share); }
 	}
-	Man->RefreshBoneTransforms();
+	for (int32 Which = 0; Which < Men.Num(); ++Which)
+	{
+		UPoseableMeshComponent* Man = Men[Which];
+		const FPiece& Piece = Pieces[Which];
+		if (Man->BoneSpaceTransforms.Num() != Piece.Bones.Num()) { continue; }
+		Man->SetWorldTransform(Here);
+		const bool bOther = (Piece.Look == 1) != (Kit == 1); // Quinn's arms on Manny, or the other way round
+		const FReferenceSkeleton& Skeleton = Man->GetSkinnedAsset()->GetRefSkeleton();
+		TArray<FTransform, TInlineAllocator<80>> Now;
+		for (int32 Index = 0; Index < Piece.Bones.Num(); ++Index)
+		{
+			const int32 Parent = Skeleton.GetParentIndex(Index), Bone = Piece.Bones[Index];
+			if (Bone < 0) { Now.Add(Piece.Rest[Index]); }
+			else
+			{
+				FTransform At = All[Bone];
+				if (bOther) { At.SetRotation(At.GetRotation() * FQuat(BLWalk::Modelled(Kit == 1, Bone).Inverse() * BLWalk::Modelled(Piece.Look == 1, Bone))); }
+				if (!Shows(Piece.Parts, Bone)) { At.SetScale3D(FVector(0.001)); }
+				Now.Add(Piece.Rest[Index] * At);
+			}
+			Man->BoneSpaceTransforms[Index] = Parent == INDEX_NONE ? Now[Index] : Now[Index].GetRelativeTransform(Now[Parent]);
+		}
+		Man->RefreshBoneTransforms();
+	}
 }
 
 void UBLBody::Wear(const FBLUniform& InUniform)
 {
 	Uniform = InUniform;
+	if (Pieces.Num() == 1) { Pieces[0].Uniform = InUniform; }
 	Paints.Reset();
-	if (UMaterialInstanceDynamic* Mat = Man ? BLLook::PaintMan(Man, GMen[Kit], Uniform) : nullptr) { Paints.Add(Mat); if (Skirt) { Skirt->SetMaterial(0, Mat); } }
+	for (int32 Which = 0; Which < Men.Num(); ++Which)
+	{
+		UMaterialInstanceDynamic* Mat = BLLook::PaintMan(Men[Which], GMen[Pieces[Which].Look], Pieces[Which].Uniform);
+		if (!Mat) { continue; }
+		Paints.Add(Mat);
+		if (Skirt && Which == 0) { Skirt->SetMaterial(0, Mat); }
+	}
 	if (Gun)
 	{
 		FBLUniform Dark = Uniform;
@@ -287,7 +373,7 @@ void UBLBody::Pose(const FBLStance& S)
 			Turn = FQuat(FVector::RightVector, Share * (Lean - S.Aim) * Head01) * FQuat(FVector::ForwardVector, -Share * Side * Head01) * Turn;
 			if (Bone < ClavL && Bone < Neck1) { Turn = FQuat(FVector::RightVector, Share * Bow) * Turn; }
 			else if (Bone <= Head && Bone >= Neck1) { Turn = FQuat(FVector::UpVector, Turned * (Bone == Neck1 ? 0.3 : Bone == Neck2 ? 0.6 : 1.0)) * Turn; }
-			else if (GunUp > 0.005f && ((Bone >= UpperL && Bone < ClavR) || Bone >= UpperR)) { Turn = FQuat(FVector::RightVector, GunUp * (Bone == UpperL || Bone == UpperR ? 0.62 : -0.98)) * Turn; } // elbows down, muzzle up: the gun comes close to his chest
+			else if (GunUp > 0.005f && ((Bone >= UpperL && Bone < ClavR) || Bone >= UpperR)) { Turn = FQuat(FVector::RightVector, GunUp * (Bone == UpperL || Bone == UpperR ? 1.05 : -0.80)) * Turn; } // elbows down, muzzle up: the gun comes close to his chest
 		}
 		const int32 Parent = BLWalk::ParentOf(Bone);
 		const FVector At = Parent == INDEX_NONE ? Home[Pelvis] + FVector(Now.Hips) * (Home[Pelvis].Z / 95.9) : All[Parent].GetLocation() + All[Parent].GetRotation().RotateVector(Home[Bone] - Home[Parent]);

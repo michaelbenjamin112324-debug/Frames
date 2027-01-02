@@ -158,8 +158,8 @@ void ABLMapGameMode::FilmMenu()
 	if (Stop % 14 != 7) { return; }
 	switch (Turn % 6)
 	{
-	case 0: Frame->SetLook((Turn / 6 + 1) % BLWeapons::NumLooks); break;
-	case 1: Frame->SetColor((Turn / 6 * 2 + 1) % BLWeapons::NumColors); break;
+	case 0: Frame->Shuffle(); break;
+	case 1: Frame->Dress(Turn / 6 % BLWeapons::NumBody, (Turn / 6 + 1) % BLWeapons::NumLooks, (Turn / 6 * 2 + 1) % BLWeapons::NumColors); break;
 	case 2: Frame->SetGun(0, (Turn / 6 * 2 + 3) % BLWeapons::NumGuns); break;
 	case 3: Frame->SetPart(0, BLWeapons::Optic, (Turn / 6 + 2) % 3); break;
 	case 4: Frame->SetTrait((Turn / 6 + 1) % BLWeapons::NumTraits); break;

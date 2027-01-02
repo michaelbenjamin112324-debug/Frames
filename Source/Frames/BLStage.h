@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "BLWeaponData.h"
 #include "BLStage.generated.h"
 
 class UBLBody;
@@ -34,7 +35,8 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> KeyLight;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> RimLight;
 	UPROPERTY() TArray<TObjectPtr<UBLBody>> Squad;
-	int32 Worn[3] = { 0, 1, 2 }; // the colour each of them has on
+	BLWeapons::FOutfit Worn; // what the middle one, the player, has on
+	bool bDressed = false;
 	UPROPERTY() TObjectPtr<USceneComponent> Turntable;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Gun;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Scope;

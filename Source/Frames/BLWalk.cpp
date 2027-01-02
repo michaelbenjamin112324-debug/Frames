@@ -72,7 +72,7 @@ namespace BLWalk
 		return FQuat4f(Round * Theirs);
 	}
 
-	static bool Read(FClip& To, const FString& Path, bool bSteps, FVector& Stood, int32 Looks = BLWalk::Looks)
+	static bool Read(FClip& To, const FString& Path, bool bSteps, FVector& Stood, int32 Many = Looks)
 	{
 		const UAnimSequence* Clip = LoadObject<UAnimSequence>(nullptr, *(GBase + Path + TEXT(".") + FPaths::GetBaseFilename(Path)));
 		if (!Clip || !Clip->GetSkeleton()) { UE_LOG(LogTemp, Warning, TEXT("BOTLOG no animation %s"), *Path); return false; }
@@ -109,10 +109,10 @@ namespace BLWalk
 			To.Metres = static_cast<float>(FMath::Min(Went > 0.3 ? Went * Cycle / Length : 2.6, Cycle * 6.3)); // one of them slides twice as far as its legs go
 		}
 		To.Seconds = static_cast<float>(Cycle);
-		To.Poses.SetNum(Looks);
-		for (int32 Look = 0; Look < Looks; ++Look)
+		To.Poses.SetNum(Many);
+		for (int32 Look = 0; Look < Many; ++Look)
 		{
-			Sample(Clip, Skeleton, Needed, bSteps || Looks == BLWalk::Looks ? FMath::Fmod(Start + Cycle * Look / Looks, Length) : Length * Look / (Looks - 1), All);
+			Sample(Clip, Skeleton, Needed, Many == Looks ? FMath::Fmod(Start + Cycle * Look / Looks, Length) : Length * Look / (Many - 1), All);
 			for (int32 Bone = 0; Bone < NumBones; ++Bone) { To.Poses[Look].Turn[Bone] = Ours(All[Where[Bone]].GetRotation()); }
 			const FVector Hips = All[Where[Pelvis]].GetLocation() - Stood;
 			To.Poses[Look].Hips = FVector3f(static_cast<float>(Hips.Y), static_cast<float>(-Hips.X), static_cast<float>(Hips.Z));

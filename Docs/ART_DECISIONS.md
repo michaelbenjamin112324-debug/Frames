@@ -2,6 +2,21 @@
 
 What was decided, why, and what was thrown away. Newest first. Mike decides, Claude builds; anyone who works on Frames starts here.
 
+## 2027-01-01, evening: six looks to choose from, cover, bodies that hold together
+
+**The look is open again.** Mike wants to try until he likes one. So the whole picture can be drawn in six ways, switched with F6 while playing or in Settings:
+Street film (as before), Ink (outlines, printed dots), Brush (flat strokes), Arena (bright and clean), Noir (grey, only hot colours stay), Poster (six inks on paper).
+One line of numbers each in `BLLook.cpp`, drawn by `ArtSource/ink.hlsl` and `style.hlsl`. Which one stays is his decision; the others go then.
+
+**Cover shows the man.** The game stays in first person. In cover (E at a wall) the camera steps behind his shoulder, because hiding is only fun when you see that you
+are hidden. Aiming leans him out and goes back to his eyes, so a shot is still a shot in first person. His leaning head can be seen and hit.
+
+**Arms with joints.** The gloves were stiff and stuck to the gun. Now there are two arms on Epic's skeleton: shoulders go with the eyes, hands with the gun, elbows
+follow. The reload is Epic's rifle reload, seen from the gun, and the magazine really comes out (`split_magazines.py` cuts it from the finished model).
+
+**Nobody jumps between poses.** When a pose changes too fast for a human joint, the difference melts away in a twentieth of a second (`BLSmooth.h`). Knees take
+landings, feet stay where they stand while he turns, toes and gun stay out of walls, and a fallen man gets up next to where he lies, never through a wall.
+
 ## 2027-01-01, the night of the people
 
 ![Three soldiers in Blender, one in the game, one in a blast, seven guns, a mural on the stage of High Wire](people_guns_walls.jpg)
@@ -35,6 +50,9 @@ street full of neon the quiet silhouette reads better than a loud one.
 (`make_graffiti.py`). They hang where a route begins, so they are signposts too.
 
 **High Wire.** The newest map is made for the moves: long walls to run along, a street to fall into, cables over it. Names, signs and shapes are ours.
+
+**Suits in parts.** Head, chest, both arms and legs come from any of the three suits, each in its own colour. The three models stand in one pose and every one
+shows only its own parts; the rest of it is shrunk to nothing inside the body. So nothing had to be modelled twice, and a new suit brings five new parts.
 
 **One frame.** There were three frames with fixed traits. Now everybody has the same frame and picks any trait, gun, look and colour. Look and ability no longer
 depend on each other.

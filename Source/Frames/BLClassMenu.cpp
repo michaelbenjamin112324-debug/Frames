@@ -28,7 +28,7 @@ UBLLoadouts* SBLClassMenu::Loadouts() const
 int32 SBLClassMenu::ColorNow() const
 {
 	const UBLLoadouts* Data = Loadouts();
-	return Data ? Data->Get().Color : 0;
+	return Data ? Data->Get().Suit.Color[BLWeapons::BodyChest] : 0;
 }
 
 BLWeapons::FWeaponSetup SBLClassMenu::WeaponNow() const
@@ -77,28 +77,62 @@ TSharedRef<SButton> SBLClassMenu::PartCard(TFunction<bool()> Active, int32 Slot,
 
 TSharedRef<SWidget> SBLClassMenu::LookRow()
 {
-	TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+	// First which part of him, then its look and its colour
+	TSharedRef<SHorizontalBox> Parts = SNew(SHorizontalBox), Row = SNew(SHorizontalBox);
+	Parts->AddSlot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).WidthOverride(84.f)[ Words([]() { return FString(TEXT("Suit")); }, 14, false, ClassGrey) ] ];
+	for (int32 Part = -1; Part < BLWeapons::NumBody; ++Part)
+	{
+		const TSharedRef<SButton> Button = Card([this, Part]() { return BodyPart == Part; }, [this, Part]() { BodyPart = Part; },
+			Words([Part]() { return FString(Part < 0 ? TEXT("All of it") : BLWeapons::BodyNames[Part]); }, 12, true, FLinearColor::White));
+		if (Part < 0) { FirstButton = Button; }
+		Parts->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[ SNew(SBox).WidthOverride(122.f)[ Button ] ];
+	}
+	Parts->AddSlot().AutoWidth().Padding(12.f, 0.f, 0.f, 0.f)
+	[
+		SNew(SBox).WidthOverride(122.f)
+		[
+			Card([]() { return false; }, [this]() { if (UBLLoadouts* Data = Loadouts()) { Data->Shuffle(); } }, Words([]() { return FString(TEXT("Shuffle")); }, 12, true, FLinearColor(1.f, 0.45f, 0.12f)))
+		]
+	];
+
+	const auto Wears = [this](int32 Look, int32 Color) // "all of it" lights up when every part has it
+	{
+		const UBLLoadouts* Data = Loadouts();
+		if (!Data) { return false; }
+		const BLWeapons::FOutfit& Suit = Data->Get().Suit;
+		for (int32 Part = 0; Part < BLWeapons::NumBody; ++Part)
+		{
+			if (BodyPart >= 0 && BodyPart != Part) { continue; }
+			if ((Look >= 0 && Suit.Look[Part] != Look) || (Color >= 0 && Suit.Color[Part] != Color)) { return false; }
+		}
+		return true;
+	};
 	Row->AddSlot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).WidthOverride(84.f)[ Words([]() { return FString(TEXT("Look")); }, 14, false, ClassGrey) ] ];
 	for (int32 Look = 0; Look < BLWeapons::NumLooks; ++Look)
 	{
-		const TSharedRef<SButton> Button = Card([this, Look]() { const UBLLoadouts* Data = Loadouts(); return Data && Data->Get().Look == Look; },
-			[this, Look]() { if (UBLLoadouts* Data = Loadouts()) { Data->SetLook(Look); } },
-			Words([Look]() { return FString(BLWeapons::Looks[Look]); }, 12, true, FLinearColor::White));
-		if (Look == 0) { FirstButton = Button; }
-		Row->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[ SNew(SBox).WidthOverride(122.f)[ Button ] ];
+		Row->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)
+		[
+			SNew(SBox).WidthOverride(122.f)
+			[
+				Card([Wears, Look]() { return Wears(Look, -1); }, [this, Look]() { if (UBLLoadouts* Data = Loadouts()) { Data->Dress(BodyPart, Look, -1); } },
+					Words([Look]() { return FString(BLWeapons::Looks[Look]); }, 12, true, FLinearColor::White))
+			]
+		];
 	}
 	for (int32 Color = 0; Color < BLWeapons::NumColors; ++Color) // a patch of each colour, the chosen one stands taller
 	{
 		Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(Color == 0 ? 18.f : 0.f, 0.f, 6.f, 0.f)
 		[
-			SNew(SBox).WidthOverride(44.f).HeightOverride_Lambda([this, Color]() { return FOptionalSize(ColorNow() == Color ? 40.f : 22.f); })
+			SNew(SBox).WidthOverride(44.f).HeightOverride_Lambda([Wears, Color]() { return FOptionalSize(Wears(-1, Color) ? 40.f : 22.f); })
 			[
 				SNew(SButton).ButtonColorAndOpacity(ABLCharacter::FrameAccent(Color))
-				.OnClicked_Lambda([this, Color]() { if (UBLLoadouts* Data = Loadouts()) { Data->SetColor(Color); } return FReply::Handled(); })
+				.OnClicked_Lambda([this, Color]() { if (UBLLoadouts* Data = Loadouts()) { Data->Dress(BodyPart, -1, Color); } return FReply::Handled(); })
 			]
 		];
 	}
-	return Row;
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)[ Parts ]
+		+ SVerticalBox::Slot().AutoHeight()[ Row ];
 }
 
 TSharedRef<SWidget> SBLClassMenu::WeaponTabs()

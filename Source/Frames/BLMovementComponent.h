@@ -11,10 +11,11 @@ namespace EBLMove
 	constexpr uint8 Grapple = 2;
 	constexpr uint8 Mantle = 3;
 	constexpr uint8 Peek = 4; // hanging at an edge, looking over it, or on the way up to it
+	constexpr uint8 Hang = 5; // on a wall by one arm, the other one shoots
 }
 
 /**
- * The shared movement kit: sprint, slide, wall run, grapple, frame grapple, mantle, vault, ledge peek and ledge launch.
+ * The shared movement kit: sprint, slide, wall run, wall hang, two grapples, frame grapple, mantle, vault, ledge peek, ledge launch and cover.
  * Every character that uses this component has all of it.
  * Units are centimetres and seconds. Single player only: nothing here is network predicted yet.
  */
@@ -77,7 +78,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrapplePull = 4200.f;
 	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrappleMaxSpeed = 2100.f;
 	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrappleMaxTime = 2.2f;
-	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrappleCooldown = 2.5f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Grapple") float GrappleCooldown = 4.f; // for each of the two hooks
+	static constexpr int32 NumHooks = 2; // let go of one, and the other is ready at once
 
 	// Frame grapple. Hook the ground close by from a standstill, or after a double jump, and the rope snaps him forward
 	// along it instead of pulling him in. A hop at the touchdown keeps the speed.
@@ -110,19 +112,44 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Kit|Ledge") float LaunchUp = 500.f;
 	UPROPERTY(EditAnywhere, Category = "Kit|Ledge") float LaunchLate = 0.28f;
 
+	// Wall hang: out of a wall run, or at any wall in the air. He stops, holds on with one arm and keeps his speed in his legs.
+	UPROPERTY(EditAnywhere, Category = "Kit|Hang") float HangStop = 7.f;       // how fast he comes to rest, per second
+	UPROPERTY(EditAnywhere, Category = "Kit|Hang") float HangHold = 4.5f;      // seconds, then his arm gives and he slides down
+	UPROPERTY(EditAnywhere, Category = "Kit|Hang") float HangSlip = 260.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Hang") float HangLoses = 130.f;    // cm/s of the kept speed lost per second
+	UPROPERTY(EditAnywhere, Category = "Kit|Hang") float HangLeast = 820.f;    // he always leaves with this much
+
+	// Dash into cover: a wall further away in front of him pulls him in, also from one cover to the next
+	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float DashReach = 560.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float DashSpeed = 1150.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float DashTime = 0.6f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float KickOutSpeed = 980.f; // jump out of cover with a direction held
+
 	// Cover: his back against a wall, low behind a low one. He slides along it to its end, and looks around or over it while he aims.
 	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverReach = 130.f;     // from his middle to the wall
 	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverLeast = 70.f;      // a wall lower than this hides nobody
 	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverTall = 150.f;      // higher than this he may stand behind it
-	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverSpeed = 260.f;
+	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverSpeed = 430.f;
 	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverGap = 4.f;         // between capsule and wall
 	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverEnd = 14.f;        // how far in front of the end of the wall he stops
 	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverOut = 62.f;        // how far he leans out of it
 	UPROPERTY(EditAnywhere, Category = "Kit|Cover") float CoverLetGo = 0.22f;     // seconds of walking away from the wall
 
 	// Called by the character
-	/** Takes cover at the closest wall, the one he looks at first. */
+	/** One key for walls. On the ground: cover, or a dash to cover further ahead. In the air or in a wall run: hangs on. */
 	bool TakeCover();
+	/** From cover to cover, or from a run into it. False when there is no wall where he wants to go. */
+	bool DashToCover();
+	bool IsDashing() const { return DashUntil > 0.0; }
+	bool Hang();
+	bool IsHanging() const { return MovementMode == MOVE_Custom && CustomMovementMode == EBLMove::Hang; }
+	/** From the hang back into the run, the way he looks. */
+	void RunOn();
+	/** Where his hand is on the wall, and the way out of it. */
+	FVector GetHangPoint() const { return HangPoint; }
+	FVector GetWallNormal() const { return WallNormal; }
+	/** Hooks that are ready. */
+	int32 GetHooks() const;
 	void LeaveCover();
 	bool IsInCover() const { return bCover; }
 	/** A wall is close enough, and he is slow enough. Looked up a few times a second. */
@@ -185,6 +212,7 @@ private:
 	void PhysGrapple(float DeltaTime, int32 Iterations);
 	void PhysMantle(float DeltaTime, int32 Iterations);
 	void PhysPeek(float DeltaTime, int32 Iterations);
+	void PhysHang(float DeltaTime, int32 Iterations);
 
 	void Hop(bool bGain);
 	/** The speed he landed with, for as long as a hop or a slide may still use it. */
@@ -248,7 +276,13 @@ private:
 
 	FVector GrapplePoint = FVector::ZeroVector;
 	float GrappleTime = 0.f;
-	double GrappleAllowedAt = 0.0;
+	double HookBackAt[NumHooks] = {};
+	int32 HookOut = 0;
+	FVector HangPoint = FVector::ZeroVector;
+	float HangTime = 0.f, HangSpeed = 0.f;
+	bool bLetGo = false;
+	FVector DashWay = FVector::ForwardVector, DashFrom = FVector::ZeroVector;
+	double DashUntil = -10.0;
 	bool bFrame = false; // this grapple is a frame grapple
 	int32 Snaps = 0;
 

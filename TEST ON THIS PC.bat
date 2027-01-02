@@ -10,7 +10,7 @@ if not errorlevel 1 (
   exit /b 1
 )
 if exist "update.zip" (
-  tar -xf "update.zip"
+  tar -xmf "update.zip"
   if errorlevel 1 (
     echo Could not unpack update.zip.
     pause

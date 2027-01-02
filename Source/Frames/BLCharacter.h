@@ -14,6 +14,7 @@ class UBLAir;
 class UCameraComponent;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
+class UStaticMesh;
 class UStaticMeshComponent;
 
 /** The class being played, as the HUD needs it. The numbers come from BLWeaponData.h. */
@@ -117,7 +118,7 @@ public:
 	/** His own eyes. The camera may be behind his shoulder while he is in cover. */
 	FVector EyeAt() const { return GetActorLocation() + EyeOff; }
 	/** Leaning out of cover: his head can be seen and hit there. */
-	bool IsLeaningOut() const { return PeekShown.SizeSquared() > 600.0; }
+	bool IsLeaningOut() const;
 	/** 0 through his eyes, 1 from behind his shoulder. */
 	float GetCoverView() const { return CoverView; }
 	/** How sure the surest enemy is of him: 0 nobody knows, 1 recognised, 2 somebody is looking at him. */
@@ -183,7 +184,7 @@ private:
 	/** Tests and films only, see BLAutoPlay.cpp. */
 	void AutoPlay(float DeltaSeconds);
 	void SneakPlay(float DeltaSeconds);
-	struct FAuto { float Think = 0.f, Jump = 0.5f, Hook = 2.f, Hang = 0.f, Top = 0.f, Way5 = 0.f, Clock = 0.f, Road = 0.f, Nade = 3.f, Yank = 5.f; TArray<FVector> Path; double Way = 0.0, Next = 0.0; bool bSees = false, bDown = false; TWeakObjectPtr<class ABLBot> Foe; int32 Phase = 0, Covers = 0, Ends = 0; float Since = 0.f; double Side = 1.0; } Auto;
+	struct FAuto { float Think = 0.f, Jump = 0.5f, Hook = 2.f, Hang = 0.f, Top = 0.f, Way5 = 0.f, Clock = 0.f, Road = 0.f, Nade = 3.f, Yank = 5.f; TArray<FVector> Path; double Way = 0.0, Next = 0.0; bool bSees = false, bDown = false; TWeakObjectPtr<class ABLBot> Foe; int32 Phase = 0, Covers = 0, Ends = 0, Hangs = 0, Dashes = 0; float Cling = 0.f; float Since = 0.f; double Side = 1.0; } Auto;
 	/** Sounds and particles that follow from how he moves. */
 	void UpdateEffects(float DeltaSeconds);
 	FVector Feet() const;
@@ -208,6 +209,11 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> SightDot;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> GunModel;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> ScopeModel;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> MagazineModel; // on its own only while he reloads
+	UPROPERTY() TObjectPtr<UStaticMesh> GunWhole;
+	UPROPERTY() TObjectPtr<UStaticMesh> GunOpen; // without its magazine
+	/** The old magazine out, a new one in. */
+	void MoveMagazine();
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> GloveR;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> GloveL;
@@ -268,8 +274,11 @@ private:
 	// Cover
 	FVector EyeOff = FVector(0, 0, 64), PeekShown = FVector::ZeroVector;
 	float CoverView = 0.f, Noticed = 0.f, NoticeLeft = 0.f, CoverShoulder = 1.f;
+	bool bWasCovered = false, bWasHanging = false;
 	bool bCoverClear = true; // far enough out to shoot
-	int32 SelfLook = -1, SelfColor = -1, SelfGun = -1;
+	BLWeapons::FOutfit SelfSuit;
+	bool bSelfDressed = false;
+	int32 SelfGun = -1;
 	float SelfYaw = 0.f, SelfSide = 1.f, SelfStride = 0.f;
 	double LastHitTime = -10.0;
 	double LastHurtTime = -10.0;

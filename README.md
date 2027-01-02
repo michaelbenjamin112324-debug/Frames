@@ -39,6 +39,9 @@ After changing any C++ file, close Unreal and run the .bat file again.
 | Switch weapon | 1, 2 or mouse wheel | Y |
 | Equipment 1 / 2 | G / F, or the side mouse buttons | RB / right stick click |
 | Spray your emblem | T | D-pad up |
+| Cover: take it, or dash into it from a few metres away | E | D-pad down |
+| Hang on by one arm and shoot with the other | E in a wall run, or at a wall in the air | D-pad down |
+| Next art style | F6 | |
 | Scoreboard (hold) | Tab | View |
 | Pause menu | P or Esc (inside the editor, Esc stops play, so use P) | Menu |
 
@@ -52,6 +55,18 @@ Slide hops: slide, tap Space, land with the slide key still held, tap Space agai
 
 Air strafing: in the air, let go of W, hold A or D and turn the view the same way. The arc picks up speed. A fresh
 direction right after a jump bends the flight.
+
+Wall hang: press E while you run along a wall, or next to any wall in the air. You hold on with your left arm and shoot with the right, a little
+less exact. Jump kicks off the way you look with the speed you came with, E runs on, slide lets go. After 4.5 seconds your arm gives.
+
+Two grapples: each hook recharges on its own, so let go of one and shoot the next. The marks over Q show how many are ready.
+
+Cover is a move, not a stop: press E towards a wall up to 5.5 m away and you dash into it, out of a run or a slide too. With a direction held, E goes on to
+the next one. Jump into the wall vaults it, jump away from it leaves at full run.
+
+Cover: press E at a wall. The camera steps behind your shoulder and you slide along the wall with your back to it, crouched if it is low.
+Hold aim at its end to lean out, or behind a low wall to look over it. Enemies hardly notice you there and do not hear your steps. The line
+above the moves says whether you are hidden. E, jump or walking away lets go.
 
 Ledge peek: hold W and Space at a wall of 1.6 m or more. You hang at the edge with your gun over it. A and D go along
 the edge, letting go of Space climbs over, letting go of W or pressing slide drops.
@@ -121,7 +136,8 @@ All these numbers, and the field of view, are at the top of BLCharacter.cpp.
 
 ## Frames and balance
 Play opens the frame screen. There is one frame and it is yours: any two guns, any attachments that fit, any one trait, two
-pieces of equipment, and a look (Plated, Runner or Long coat) in one of six colours. Looks change nothing but the look.
+pieces of equipment, and a suit in five parts: head, chest, left arm, right arm and legs,
+each from Plated, Runner or Long coat and in one of six colours. Shuffle rolls a new one. Looks change nothing but the look.
 
 | Trait | What it does |
 |---|---|

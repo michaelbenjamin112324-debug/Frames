@@ -15,7 +15,7 @@
 #include "Widgets/Text/STextBlock.h"
 
 /** Shown in the corner of the main menu, so it is clear which copy is running. */
-static const TCHAR* const BuildLabel = TEXT("Build 19: people on real skeletons, new guns, a coat that swings");
+static const TCHAR* const BuildLabel = TEXT("Build 20: people on real skeletons, new guns, a coat that swings");
 
 static const FLinearColor MenuOrange(1.f, 0.28f, 0.03f);
 
@@ -72,8 +72,9 @@ void SBLMenu::Construct(const FArguments& InArgs)
 		AddRow(Side, TEXT("Sprint"), TEXT("Shift"));
 		AddRow(Side, TEXT("Jump, double jump"), TEXT("Space"));
 		AddRow(Side, TEXT("Slide"), TEXT("Ctrl or C"));
-		AddRow(Side, TEXT("Take cover, aim to peek"), TEXT("E at a wall"));
+		AddRow(Side, TEXT("Cover, or dash into it"), TEXT("E towards a wall"));
 		AddRow(Side, TEXT("Wall run, then kick off"), TEXT("Jump at a wall, tap Space"));
+		AddRow(Side, TEXT("Hang on by one arm, shoot"), TEXT("E in a wall run"));
 		AddRow(Side, TEXT("Equipment"), TEXT("G and F"));
 		AddRow(Side, TEXT("Spray your emblem"), TEXT("T"));
 		AddRow(Side, TEXT("Slide hop, builds speed"), TEXT("Slide, tap Space, repeat"));
@@ -81,7 +82,7 @@ void SBLMenu::Construct(const FArguments& InArgs)
 		AddRow(Side, TEXT("Climb, vault"), TEXT("W at a ledge"));
 		AddRow(Side, TEXT("Look over a ledge"), TEXT("Hold W and Space at it"));
 		AddRow(Side, TEXT("Ledge launch"), TEXT("Tap Space as you climb"));
-		AddRow(Side, TEXT("Grapple"), TEXT("Hold Q"));
+		AddRow(Side, TEXT("Grapple, twice in a row"), TEXT("Hold Q"));
 		AddRow(Side, TEXT("Frame grapple"), TEXT("Stand still, Q at the ground"));
 		AddRow(Side, TEXT("Switch weapon"), TEXT("1, 2 or wheel"));
 		AddRow(Side, TEXT("Scoreboard"), TEXT("Hold Tab"));

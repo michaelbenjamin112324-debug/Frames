@@ -6,14 +6,14 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "BLLoadouts.generated.h"
 
-/** What is written to disk: two weapons (a gun and its attachments), the equipment, the trait, the look and the colour. */
+/** What is written to disk: two weapons (a gun and its attachments), the equipment, the trait, then look and colour of each part of his body. */
 UCLASS()
 class FRAMES_API UBLLoadoutSave : public USaveGame
 {
 	GENERATED_BODY()
 
 public:
-	UPROPERTY() int32 Version = 5; // 3 and 4 held three frames and which one was picked; 3 had no trait
+	UPROPERTY() int32 Version = 6; // 5 had one look and one colour for all of him, 3 and 4 held three frames and which one was picked; 3 had no trait
 	UPROPERTY() TArray<int32> Numbers;
 };
 
@@ -30,8 +30,9 @@ public:
 	/** The gun that is already in the other hand changes places with this one. */
 	void SetGun(int32 WeaponSlot, int32 Gun);
 	void SetTrait(int32 Trait);
-	void SetLook(int32 Look);
-	void SetColor(int32 Color);
+	/** Part of BLWeapons::EBody, or -1 for all of him. A look or colour of -1 stays as it is. */
+	void Dress(int32 Part, int32 Look, int32 Color);
+	void Shuffle();
 	void SetPart(int32 WeaponSlot, int32 Slot, int32 Choice);
 	/** False when it does not fit this gun. */
 	bool CanPart(int32 WeaponSlot, int32 Slot, int32 Choice) const;

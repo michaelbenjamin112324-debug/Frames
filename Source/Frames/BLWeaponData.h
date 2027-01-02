@@ -188,6 +188,25 @@ namespace BLWeapons
 	/** A frame: how he looks and what he starts with. Any frame can carry any two guns, any fitting attachments and any trait. */
 	constexpr const TCHAR* Looks[NumLooks] = { TEXT("Plated"), TEXT("Runner"), TEXT("Long coat") };
 
+	/** What can be swapped on him. Each piece has its own look and colour; the chest's colour is also his light, his gun's stripe and his screen. */
+	enum EBody { BodyHead, BodyChest, BodyArmL, BodyArmR, BodyLegs, NumBody };
+	constexpr const TCHAR* BodyNames[NumBody] = { TEXT("Head"), TEXT("Chest"), TEXT("Left arm"), TEXT("Right arm"), TEXT("Legs") };
+	struct FOutfit
+	{
+		int Look[NumBody] = {};
+		int Color[NumBody] = {};
+		constexpr bool operator==(const FOutfit& Other) const
+		{
+			for (int Part = 0; Part < NumBody; ++Part) { if (Look[Part] != Other.Look[Part] || Color[Part] != Other.Color[Part]) { return false; } }
+			return true;
+		}
+		/** Part -1: the whole suit. */
+		constexpr void Set(int Part, int InLook, int InColor)
+		{
+			for (int One = 0; One < NumBody; ++One) { if (Part < 0 || Part == One) { if (InLook >= 0) { Look[One] = InLook; } if (InColor >= 0) { Color[One] = InColor; } } }
+		}
+	};
+
 	struct FWeaponSetup
 	{
 		int Gun = AR;
@@ -199,8 +218,7 @@ namespace BLWeapons
 		FWeaponSetup Weapons[2];
 		int Gear[NumGear] = { 1, 2 };
 		int Trait = SecondWind;
-		int Look = 0;
-		int Color = 0;
+		FOutfit Suit;
 	};
 
 	/** Equipment. Damage at the centre and at the edge; Radius in metres. */
@@ -225,7 +243,7 @@ namespace BLWeapons
 		{ TEXT("Claymore"),       TEXT("Goes off when an enemy walks in front"),    1, 170.f, 40.f, 5.f, 0.f,  0.f,  30.f },
 	};
 
-	constexpr FFrameSetup Default{ { { AR, { 0, 1, 0, 0, 0 } }, { Shotgun, { 0, 0, 0, 0, 0 } } }, { Knife, Grenade }, SecondWind, 0, 0 };
+	constexpr FFrameSetup Default{ { { AR, { 0, 1, 0, 0, 0 } }, { Shotgun, { 0, 0, 0, 0, 0 } } }, { Knife, Grenade }, SecondWind, {} };
 
 	/** How many attachments a gun carries. There is no budget: every one pays for itself with its drawback. */
 	constexpr int Fitted(const FWeaponSetup& Weapon)
@@ -256,8 +274,11 @@ namespace BLWeapons
 		}
 		if (Setup.Gear[0] == Setup.Gear[1]) { Setup.Gear[1] = Setup.Gear[0] == Knife ? Grenade : Knife; }
 		if (Setup.Trait < 0 || Setup.Trait >= NumTraits) { Setup.Trait = Own.Trait; }
-		if (Setup.Look < 0 || Setup.Look >= NumLooks) { Setup.Look = Own.Look; }
-		if (Setup.Color < 0 || Setup.Color >= NumColors) { Setup.Color = Own.Color; }
+		for (int Part = 0; Part < NumBody; ++Part)
+		{
+			if (Setup.Suit.Look[Part] < 0 || Setup.Suit.Look[Part] >= NumLooks) { Setup.Suit.Look[Part] = 0; }
+			if (Setup.Suit.Color[Part] < 0 || Setup.Suit.Color[Part] >= NumColors) { Setup.Suit.Color[Part] = 0; }
+		}
 		return Setup;
 	}
 

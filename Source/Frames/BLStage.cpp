@@ -58,7 +58,7 @@ void ABLStage::BeginPlay()
 		UBLBody* Body = NewObject<UBLBody>(this);
 		Body->SetupAttachment(Camera);
 		Body->RegisterComponent();
-		Body->Build(FBLUniform::ForFrame(Index, Index), Index);
+		if (Index != 1) { Body->Build(FBLUniform::ForFrame(Index, Index), Index); } // the one in the middle is the player
 		Squad.Add(Body);
 	}
 	Show(Showing); // the menu may have asked before this ran
@@ -89,7 +89,7 @@ void ABLStage::Show(EShow What)
 void ABLStage::ShapeGun()
 {
 	const UBLLoadouts* Data = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBLLoadouts>() : nullptr;
-	const int32 Color = Data ? Data->Get().Color : 0;
+	const int32 Color = Data ? Data->Get().Suit.Color[BLWeapons::BodyChest] : 0;
 	const BLWeapons::FWeaponSetup Setup = Data ? Data->Get().Weapons[WeaponSlot] : BLWeapons::Default.Weapons[0];
 	FString Now = FString::Printf(TEXT("%d %d"), Color, static_cast<int32>(Setup.Gun));
 	for (const int32 Part : Setup.Parts) { Now += FString::Printf(TEXT(" %d"), Part); }
@@ -152,12 +152,12 @@ void ABLStage::Tick(float DeltaSeconds)
 	Age += DeltaSeconds;
 	const bool bClass = Showing == EShow::Class;
 	const UBLLoadouts* Data = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBLLoadouts>() : nullptr;
-	const int32 Chosen = Data ? Data->Get().Look : 0, Color = Data ? Data->Get().Color : 0;
-	if (bClass && Squad.IsValidIndex(Chosen) && Worn[Chosen] != Color) { Worn[Chosen] = Color; Squad[Chosen]->Wear(FBLUniform::ForFrame(Chosen, Color)); }
+	const BLWeapons::FOutfit Suit = Data ? Data->Get().Suit : BLWeapons::FOutfit();
+	if (Squad.Num() > 1 && (!bDressed || !(Worn == Suit))) { bDressed = true; Worn = Suit; Squad[1]->Dress(Suit); }
 	for (int32 Index = 0; Index < Squad.Num(); ++Index)
 	{
 		UBLBody* Body = Squad[Index];
-		const bool bShow = !bClass || Index == Chosen;
+		const bool bShow = !bClass || Index == 1;
 		if (Body->IsVisible() != bShow) { Body->SetVisibility(bShow, true); }
 		const double Off = bClass ? 0.0 : Index - 1.0;
 		Body->SetRelativeLocationAndRotation(bClass ? FVector(262, 66, -134) : FVector(405 + FMath::Abs(Off) * 74, 64 + Off * 92, -112), FRotator(0.0, 180.0 + (bClass ? -24.0 : 16.0 - Off * 9.0), 0.0));

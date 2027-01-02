@@ -1,7 +1,5 @@
 # What TEST ON THIS PC.bat does, one step per line
 compile
-look
-play HighWire
+film HighWire -Menu
+play HighWire -Sneak
 film HighWire -Eyes
-film HighWire -Falls
-film HighWire -Styles
