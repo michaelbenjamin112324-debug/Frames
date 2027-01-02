@@ -15,21 +15,14 @@
 
 `.gitignore` and `.gitattributes` are ready: they leave out everything Unreal makes by itself, and send the big files to Git LFS, GitHub's storage for large files.
 
-### The first time
-
-If this folder already belongs to a repository (it has a hidden `.git` folder), do steps 1 to 3 and go on with "Every time after that".
+### Once on a new PC
 
 1. Install [GitHub Desktop](https://desktop.github.com). It brings Git and Git LFS with it. Sign in with your GitHub account.
-2. To keep your email address out of the history: on GitHub, **Settings > Emails > Keep my email addresses private**. Then in GitHub Desktop, **File > Options > Git**, choose the address that ends in `noreply.github.com`.
-3. **File > Add local repository**, and choose the folder that holds `Frames.uproject`.
-4. It says this is not a repository yet. Click **create a repository**. Leave "Initialize with a README" off, and set Git ignore and License to **None**. The project has its own.
-5. Look at the list of changes before you go on:
-   - About 1250 files, 445 MB. Much more means something is wrong.
-   - There must be nothing from `Binaries`, `Intermediate`, `Saved` or `References`.
+2. **File > Add local repository**, and choose the folder that holds `Frames.uproject`.
+3. Look at the list of changes before you commit:
+   - There must be nothing from `Binaries`, `Intermediate`, `Saved`, `References` or `Mannequins`.
    - Open `.gitattributes`. It must still mention `lfs`. If it does not, copy the text of `Docs/notes/gitattributes.txt` into it.
-6. Type a summary, such as `Frames with four slum maps`, and click **Commit to main**.
-7. Click **Publish repository**. Leave **Keep this code private** on.
-8. On github.com, open any `.uasset` file. It should say "Stored with Git LFS".
+4. Go on with "Every time after that". Afterwards open any `.uasset` file on github.com: it should say "Stored with Git LFS".
 
 ### Every time after that
 
