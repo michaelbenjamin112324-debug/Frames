@@ -1,6 +1,5 @@
 # What 3 TEST ON THIS PC.bat does, one step per line
 compile
-play HighWire
 film HighWire -Eyes -Hang
 package
 play HighWire -Packaged

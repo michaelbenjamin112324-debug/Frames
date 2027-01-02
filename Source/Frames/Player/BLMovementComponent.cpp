@@ -953,10 +953,14 @@ bool UBLMovementComponent::Hang()
 	HangSpeed = FMath::Clamp(static_cast<float>(Velocity.Size2D()), HangLeast, HopMaxSpeed);
 	HangTime = 0.f;
 	bLetGo = false;
-	Velocity = FVector(Along.X, Along.Y, FMath::Clamp(Velocity.Z, -150.0, 150.0));
-	const FVector Rest = Along.GetClampedToMaxSize2D(1400.0) / HangStop; // he comes to rest here: the hand goes there first
-	const FVector Ahead = (Along.SizeSquared2D() > 2500.0 ? Along : FVector::VectorPlaneProject(Eyes, WallNormal)).GetSafeNormal2D(); // and a little in front of him, where he sees it
-	HangPoint = High.ImpactPoint + Rest + Ahead * 52.0 - FVector::UpVector * 10.0;
+	// He comes to rest a little behind his hand, where he sees it, and the hand goes no further than the wall does
+	const FVector Ahead = (Along.SizeSquared2D() > 2500.0 ? Along : FVector::VectorPlaneProject(Eyes, WallNormal)).GetSafeNormal2D(), Up = Here + FVector::UpVector * 75.0;
+	const double InFront = 52.0;
+	double Far = FMath::Min(Along.Size2D(), 1400.0) / HangStop + InFront;
+	FHitResult Hold;
+	while (Far > 0.0 && !TraceWorld(Up + Ahead * Far, Up + Ahead * Far - WallNormal * (WallReach + 40.f), Hold)) { Far -= 15.0; }
+	HangPoint = (Far > 0.0 ? Hold : High).ImpactPoint - FVector::UpVector * 10.0;
+	Velocity = Ahead * (FMath::Max(0.0, Far - InFront) * HangStop) + FVector::UpVector * FMath::Clamp(Velocity.Z, -150.0, 150.0);
 	SetMovementMode(MOVE_Custom, EBLMove::Hang);
 	return true;
 }
