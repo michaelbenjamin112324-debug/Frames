@@ -58,8 +58,8 @@ void ABLGraffiti::BeginPlay()
 		{
 			++Layer;
 			if (Spot.Picture != Picture) { continue; }
-			const FVector Right(Spot.Right[0], Spot.Right[1], Spot.Right[2]), Down(-Spot.Up[0], -Spot.Up[1], -Spot.Up[2]);
-			const FVector Normal = FVector::CrossProduct(Right, Down);
+			const FVector Right = FVector(Spot.Right[0], Spot.Right[1], Spot.Right[2]).GetSafeNormal(), Down = -FVector(Spot.Up[0], Spot.Up[1], Spot.Up[2]).GetSafeNormal(); // the table is rounded
+			const FVector Normal = FVector::CrossProduct(Right, Down).GetSafeNormal();
 			// Each lies a hair above the one before, so they never flicker through each other
 			Places.Add(Seat(FVector(Spot.At[0], Spot.At[1], Spot.At[2]) + Normal * (0.4 + Layer * 0.004), Right, Down, Normal, Spot.Wide, Spot.High));
 		}
